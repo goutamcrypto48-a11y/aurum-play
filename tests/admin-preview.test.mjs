@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {createAdminPreviewServer} from '../admin-preview/server.mjs';
+import {games} from '../dist/catalog.js';
+async function withServer(run){const server=createAdminPreviewServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));try{await run(server.address().port);}finally{await new Promise(resolve=>server.close(resolve));}}
+function request(port,path='/',options={}){return new Promise((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port,path,...options},res=>{let body='';res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));});req.on('error',reject);req.end();});}
+test('admin preview serves its separate read-only shell with restrictive CSP',()=>withServer(async port=>{const res=await request(port);assert.equal(res.status,200);assert.match(res.body,/Read-only preview/);assert.match(res.body,/No authenticated admin session/);assert.match(res.headers['content-security-policy'],/connect-src 'none'/);assert.match(res.headers['content-security-policy'],/frame-ancestors 'none'/);}));
+test('admin preview exposes only explicitly allowed public assets, no user or secret paths',()=>withServer(async port=>{for(const path of ['/dist/store.js','/api/users','/api/coins','/.env','/../package.json','/admin-preview/server.mjs','/catalog.js?extra=1'])assert.equal((await request(port,path)).status,404,path);for(const path of ['/admin.js','/admin.css','/catalog.js'])assert.equal((await request(port,path)).status,200,path);}));
+test('admin preview rejects untrusted host and mutating requests',()=>withServer(async port=>{assert.equal((await request(port,'/',{headers:{host:'other.example'}})).status,403);for(const method of ['POST','PUT','DELETE','PATCH'])assert.equal((await request(port,'/',{method})).status,405);const head=await request(port,'/',{method:'HEAD'});assert.equal(head.status,200);assert.equal(head.body,'');}));
+test('current public catalog contains five game families and seventeen duration choices',()=>{assert.equal(games.length,5);assert.equal(games.reduce((n,g)=>n+g.durations.length,0),17);});

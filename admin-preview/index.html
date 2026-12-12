@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Aurum Play | Admin development preview</title>
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<aside><div class="brand"><span class="mark">A</span><div><strong>AURUM</strong><small>ADMIN WORKSPACE</small></div></div><nav aria-label="Administration sections"><a href="#overview" aria-current="page">Overview</a><a href="#catalog">Game catalog</a><a href="#moderation">Moderation</a><a href="#security">Access &amp; security</a></nav><p class="note">Local development only<br>No live customer data</p></aside>
+<main id="main" tabindex="-1">
+<header><div><p class="eyebrow">OPERATIONS / DEVELOPMENT</p><h1>Platform overview</h1><p>Review the existing free-to-play project before connecting services.</p></div><span class="status">Read-only preview</span></header>
+<div class="notice"><strong>Separate development workspace</strong><p>No authenticated admin session, production access, payments, or live customer records. This page is not included in the customer build.</p></div>
+<section id="overview" aria-labelledby="overview-heading"><div class="section-heading"><h2 id="overview-heading">Project health</h2><span>From current source</span></div><div class="metrics"><article><small>Practice games</small><strong id="game-count">&mdash;</strong><span>Catalog entries</span></article><article><small>Duration options</small><strong id="duration-count">&mdash;</strong><span>Defined in game catalog</span></article><article><small>Connected backend</small><strong class="small-value">Not connected</strong><span>New client project required</span></article></div></section>
+<section id="catalog" aria-labelledby="catalog-heading"><div class="section-heading"><h2 id="catalog-heading">Game catalog</h2><span>Read-only</span></div><label for="search">Search existing games</label><input id="search" type="search" placeholder="Search by name" autocomplete="off"><p id="catalog-count" role="status" aria-live="polite"></p><div id="catalog-list" class="catalog-list"></div></section>
+<section id="moderation" aria-labelledby="moderation-heading"><div class="section-heading"><h2 id="moderation-heading">Community moderation</h2><span>Not connected</span></div><article class="panel"><h3>Support and safety records</h3><p>There is no live inbox or user list in this workspace. A verified admin role and an authorized client database are required before viewing records.</p></article></section>
+<section id="security" aria-labelledby="security-heading"><div class="section-heading"><h2 id="security-heading">Access &amp; security</h2></div><div class="panel"><dl><div><dt>Customer data</dt><dd>Not accessible</dd></div><div><dt>Admin authentication</dt><dd>Pending new client identity provider</dd></div><div><dt>Live match records</dt><dd>Not connected</dd></div><div><dt>Admin actions</dt><dd>Disabled</dd></div><div><dt>Financial services</dt><dd>Not implemented</dd></div></dl></div></section>
+<footer>Aurum Play &middot; Independent free-to-play development workspace</footer>
+</main><script type="module" src="/admin.js"></script>
+</body></html>

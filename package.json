@@ -1,0 +1,16 @@
+{
+  "name": "aurum-play-practice-staging",
+  "version": "0.3.1",
+  "private": true,
+  "type": "module",
+  "description": "Standalone free practice preview and local nonfinancial account settings staging",
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "admin:preview": "node admin-preview/server.mjs",
+    "account:staging": "node account-staging/server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
