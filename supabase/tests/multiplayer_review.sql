@@ -77,6 +77,16 @@ begin
  if public.practice_center('read',null,'{}')#>>'{inbox,0,message}' is not null then raise exception 'Unexpected inbox access'; end if;
  perform set_config('request.jwt.claims',ca,true);
  if public.practice_center('read',null,'{}')#>>'{inbox,0,message}' is distinct from 'Synthetic check' then raise exception 'Missing notice'; end if;
+ r:=public.practice_hub('timer_start',gen_random_uuid(),'{"game":"wingo","variant":"exact","pick":7,"position":1,"seconds":30}');
+ perform set_config('request.jwt.claims',cb,true);
+ if public.practice_hub('read',null,'{}')#>>'{timer,id}' is not null then raise exception 'Timed pick leak'; end if;
+ perform set_config('request.jwt.claims',ca,true);
+ begin
+  perform public.practice_hub('timer_end',gen_random_uuid(),jsonb_build_object('id',r#>>'{timer,id}'));
+  raise exception 'Early play';
+ exception when raise_exception then if sqlerrm<>'Countdown active' then raise; end if;
+ end;
+ perform public.practice_hub('timer_cancel',gen_random_uuid(),jsonb_build_object('id',r#>>'{timer,id}'));
  start_at:=clock_timestamp();
  for i in 1..50 loop perform public.practice_hub('read',null,'{}'); end loop;
  perform set_config('aurum.fixture_elapsed',round(extract(epoch from clock_timestamp()-start_at)*1000,2)::text,true);

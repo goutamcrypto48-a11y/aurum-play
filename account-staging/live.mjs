@@ -4,10 +4,16 @@ export function subscribe({origin,publishableKey,userId,token,expiresAt},refresh
  const url=origin.replace('https:','wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(publishableKey)+'&vsn=1.0.0';
  let stopped=false,socket,retry,heartbeat,timeout,attempt=0,sequence=1,pending=null;
  function clear(){clearTimeout(timeout);clearInterval(heartbeat);clearTimeout(retry);pending=null;}
+ function reconnect(){
+  clear();status(false);
+  if(stopped||Date.now()>=expiresAt)return;
+  retry=setTimeout(connect,Math.min(30000,1000*2**attempt++)+Math.random()*500);
+ }
  function connect(){
   if(stopped||Date.now()>=expiresAt)return;
   status(false);
-  const ws=socket=new WebSocket(url);
+  let ws;
+  try{ws=socket=new WebSocket(url);}catch{return reconnect();}
   const send=(topic,event,payload,ref,join_ref=null)=>ws.send(JSON.stringify({topic,event,payload,ref,join_ref}));
   timeout=setTimeout(()=>ws.close(),12000);
   ws.onopen=()=>{
@@ -35,8 +41,7 @@ export function subscribe({origin,publishableKey,userId,token,expiresAt},refresh
   };
   ws.onclose=()=>{
    if(stopped||ws!==socket)return;
-   clear();status(false);
-   retry=setTimeout(connect,Math.min(30000,1000*2**attempt++)+Math.random()*500);
+   reconnect();
   };
  }
  connect();

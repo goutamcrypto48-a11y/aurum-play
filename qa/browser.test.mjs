@@ -28,7 +28,7 @@ async function click(p,t){
  if(await hidden.count())await p.locator('[aria-controls=more-sections]').click();
  await p.getByRole('button',{name:t,exact:true}).first().click();
 }
-const visible=(p,t)=>p.getByText(t,{exact:false}).first().waitFor({state:'visible'});
+const visible=(p,t)=>p.getByText(t,{exact:false}).filter({visible:true}).first().waitFor({state:'visible'});
 const field=(p,name,value)=>p.locator('input[name="'+name+'"]:visible').first().fill(String(value));
 async function viewport(p){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -164,6 +164,13 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await field(b,'display_name','Blue Jay');await click(b,'Save preferences');await visible(b,'Preferences saved.');
  assert.equal((await pg.as('bob','select display_name from public.practice_profiles'))[0].display_name,'Blue Jay');
  await click(b,'Toggle dark mode');await viewport(b);
+ await click(b,'Games');await b.locator('[data-game=wingo]').click();
+ await b.locator('[name=seconds]').selectOption('30');await click(b,'Lock timed pick');
+ await visible(b,'remaining');assert.equal(await b.locator('[data-act=timer_end] button').isDisabled(),true);
+ await click(b,'Home');await click(b,'Games');await visible(b,'Cancel timed round');
+ await pg.db.query("update aurum.timed_rounds set ready_at=clock_timestamp()-interval '2 seconds' where owner_id=$1",[identities.bob.id]);
+ await click(b,'Home');await click(b,'Refresh');await visible(b,'Updated.');await click(b,'Games');
+ await click(b,'Reveal result');await visible(b,'Your pick · 0');await viewport(b);
  await click(a,'Challenges');await a.locator('[data-act=create] select[name=code]').selectOption(code);
  await click(a,'Create challenge');await visible(a,'Share privately');
  await click(b,'Challenges');await click(b,'Accept challenge');await field(b,'pick',5);await click(b,'Lock answer');await visible(b,'Answer locked');

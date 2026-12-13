@@ -6,4 +6,6 @@
 
 The local mobile lobby, game choices and Compound UI have been reviewed. Verify the production domain on real devices after the outstanding Auth, hosting and acceptance gates. No custom gateway implementation is authorized for this stage.
 
-Daily Cup and additional solo selections shipped to staging. Remaining gameplay includes timed online variants, larger events and device acceptance. Confirm receipt, socket reconnect and countdown expiry using two physical devices. Verify an actual staff TOTP challenge before any release. Check permission and quota for the hosted concurrency run and rehearse provider recovery.
+Daily Cup and additional solo selections shipped to staging. All 17 timed solo choices are on staging. Remaining gameplay includes larger events, multiplayer variant parity and device acceptance. Confirm receipt, socket reconnect and countdown expiry using two physical devices. Verify an actual staff TOTP challenge before any release. Check permission and quota for the hosted concurrency run and rehearse provider recovery.
+
+The next acceptance step is to confirm exact Auth redirects and exercise signup, email confirmation and recovery using approved test inboxes and an independent staff authenticator. Repeat account isolation and reconnect over the actual provider on two devices. Hosted batches executed sequentially. Repeat with measured overlap using approved sessions, validate restore from a protected provider export and verify available private Actions minutes. Keep Vercel last.

@@ -1,6 +1,6 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
 export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings','Demo'];
-import {games,gallery,play,compound,choiceLabel} from './practice.mjs';
+import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
 function task(d,inCompound=false){
@@ -45,7 +45,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(view==='Compound')return banner+compound(d,task(d,true));
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games')return banner+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games')return banner+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,d.stats);
  if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+

@@ -155,3 +155,8 @@ textarea{display:block;width:100%;font:inherit;padding:12px;border:1px solid var
  #tabs [aria-expanded=true]{background:#e9d6b1;color:#4a3314}
 }
 @media(min-width:1011px){#tabs button{padding:10px 8px;font-size:.87rem}}
+.timer-panel{background:linear-gradient(115deg,#fffcf5,#f7e6ca);border-color:#e5c893}
+.timer-panel .row form{flex:1;margin:0;min-width:120px}
+.timer-panel [data-act=timer_cancel] button{background:white;color:#70450c;border-color:#bc9860}
+.arena fieldset+label{margin-top:14px}
+#timer-hint{padding:8px 0}

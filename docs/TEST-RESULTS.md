@@ -24,3 +24,11 @@
 ## Daily Cup after d2dbde5
 
 npm run verify 70 passed including byte-identical archived runtime. npm run test:db 20 passed including new variants against game-rules.js, tied ranking, timeout, forged score rejection and replay. npm run test:browser 5 passed with profile insert/update, isolation, colour and 5D choices, More menu and a perfect tournament entry. Separate builds passed. Local PostgreSQL 100 reads p50 103 ms, p95 125 ms and successful cold restore. Rehearsal and post-apply rollback test passed on staging including counters, staff notification isolation and rejection of a falsified tournament score. Post-apply 50 serial reads took 33.41 ms inside the database. No Auth, staff or signal fixtures remained. Only informational advisor results. See screens/README.md.
+
+## Timed practice after a1d02c3
+
+- npm run verify 73 passed. Both builds and module syntax checks passed. Client coverage includes 17 timer choices, a blocked WebSocket, heartbeat loss, stale messages and stop on sign-out.
+- npm run test:db 22 passed. npm run test:browser 5 passed. Tested a locked choice, restored countdown, early and duplicate reveal, cancellation, refusal of cross-user access and the correct server pick. Browser timer test advanced a disposable database timestamp. No external messages or account changes.
+- PostgreSQL 17 concurrency and cold restore passed. Local 100 reads in 135 ms wall time, p50 102 ms, p95 132 ms. These timings are not hosted measurements.
+- Isolated staging read_batch.sql ran four times with 25 reads each. Durations ranged from 23 to 53 ms per batch inside PostgreSQL. Server timestamps did not overlap. No users, players or ledger entries persisted. The ninth migration passed the expanded rollback scenario before and after application. The post-apply 50 serial reads took 56.65 ms. Zero Auth users, staff or signal fixtures remained. Advisor results were informational only.
+- python3 qa/anonymous.py confirmed HTTP 401 with permission denial 42501 on the actual player, Cup, notification, staff eligibility and staff hub endpoints. Live email, authenticator, signed-in subscriptions and physical devices remain unverified. The manual GitHub workflow was not dispatched.

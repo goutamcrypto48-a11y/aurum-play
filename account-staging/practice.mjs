@@ -17,6 +17,24 @@ export const gallery=(rail=false)=>'<div class="gallery'+(rail?' game-rail':'')+
  `<button data-game="${id}">${id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img alt="" src="/assets/'+id+'.webp">'}${title}</button>`).join('')+
  '<button data-tab="Friends"><span class="xo-art" aria-hidden="true">× ○ ×</span>Tic-tac-toe</button></div>';
 
+export const durations={
+ wingo:[30,60,180,300],k3:[60,180,300,600],fived:[60,180,300,600],trx:[60,180,300,600],motorace:[60]
+};
+function timeOptions(id){
+ const periods=durations[id];
+ if(!periods)return '';
+ return '<label>Round time<select name="seconds"><option value="0">Instant</option>'+
+   periods.map(s=>'<option value="'+s+'">'+(s<60?s+' seconds':s/60+' min')+'</option>').join('')+
+   '</select></label><small id="timer-hint" hidden>Selection locked for the chosen time. Return here to reveal or cancel without scoring.</small>';
+}
+export function timedPanel(t){
+ if(!t)return '';
+ const game=games.find(g=>g[0]===t.selection.game);
+ const id=hidden('id',t.id);
+ return '<section class="panel timer-panel"><small>TIMED PRACTICE</small><h2>'+esc(game?.[1])+' · '+esc(choiceLabel(t.selection))+'</h2>'+
+   '<strong id="round-time" class="clock"></strong><p>One timed round at a time. Reveal after the countdown to record a round. Cancelling discards this pick.</p>'+
+   '<div class="row">'+form('timer_end',id+'<button disabled>Reveal result</button>')+form('timer_cancel',id,'Cancel timed round')+'</div></section>';
+}
 const choices={color:['Red','Green','Violet'],size:['Small','Big'],parity:['Even','Odd']};
 function variants(id){
  const kinds=id==='motorace'?['exact']:['exact','size',...(['wingo','trx'].includes(id)?['color']:['parity'])];
@@ -62,7 +80,7 @@ export function play(d,id,level='easy',pick,mode=0){
    if(kind==='color')guide='Even digits are red and odd digits are green. Zero and five also count as violet.';
    if(kind==='exact'&&id==='fived')guide='Choose a number for '+target+', counting from the left. The server reveals all five together.';
    const layout=kind!=='exact'?'group-grid':id==='k3'?'dice-grid':'';
-   controls=selector+form('play',hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>`,'Play round');
+   controls=selector+form('play',hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>${d.timer?'':timeOptions(id)}`,'Play round');
  }
  return `<section class="panel arena"><div class="game-title">${face}<div><small>SOLO PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
  <p>${guide} No points at stake.</p>${controls}${last?outcome(last):''}</section>`;

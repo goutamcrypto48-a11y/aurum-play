@@ -30,3 +30,7 @@ The commit containing this entry adds live.mjs, updates account-staging, staff/p
 ## Daily Cup and game variants after d2dbde5
 
 Added the 20261213084058_daily_cup staging migration, expanded supabase/tests/multiplayer_review.sql and added qa/cup.test.mjs. Updated package.json, qa/browser.test.mjs, account-staging player UI, service worker and game controls, plus docs and mobile screenshots. Fixed the hidden profile form. Local 70 regression, 20 database, 5 browser scenarios and concurrency with cold restore passed. Staging rollback checks passed before and after migration. Next verify live session acceptance and load within existing quotas. The commit containing this entry is the checkpoint.
+
+## Timed rounds and access checks after a1d02c3
+
+Implemented the 17 archived durations and a single resumable server-side choice per player in account-staging and 20261213084819_timed_rounds. Hardened reconnect and added qa/anonymous.py, timers, socket and UI regression tests, a rollback read batch and additional multiplayer assertions. Updated package.json, docs and the K3 screenshot. Current revision is the main commit containing this entry. 73 standard, 22 database, 5 browser tests passed plus concurrency, local restore, hosted SQL rehearsal and live anonymous denial checks. Remote staging history contains nine migrations. Chrome extension context and approved test identities remain unavailable. Next run provider email and device acceptance followed by hosted concurrency, recovery and release checks in docs/REMAINING-WORK.md. Real payments stay off.

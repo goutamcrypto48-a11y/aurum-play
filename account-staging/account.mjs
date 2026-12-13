@@ -154,6 +154,12 @@ function draw(){
   if($('play-style'))$('play-style').onchange=e=>{
     style=Number(e.target.value);pick=undefined;draw();$('play-style').focus({preventScroll:true});
   };
+  const duration=el.querySelector('select[name=seconds]');
+  if(duration)duration.onchange=()=>{
+    const timed=Number(duration.value)>0;
+    duration.form.querySelector('button').textContent=timed?'Lock timed pick':'Play round';
+    $('timer-hint').hidden=!timed;
+  };
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
@@ -164,7 +170,9 @@ function draw(){
   el.querySelectorAll('form[data-act]').forEach(form=>form.onsubmit=e=>{
     e.preventDefault();
     const fields=Object.fromEntries(new FormData(form));
-    const action=e.submitter?.value||form.dataset.act;
+    let action=e.submitter?.value||form.dataset.act;
+    if(action==='play'&&Number(fields.seconds)>0)action='timer_start';
+    else if(action==='play')delete fields.seconds;
     run(async()=>{
       if(fields.amount!==undefined){
         if(!/^\d{1,11}(\.\d{1,2})?$/.test(fields.amount))throw new Error('Use up to two decimal places.');
@@ -182,6 +190,9 @@ function draw(){
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
       retry=null;
+      if(action==='timer_end'){
+        selected=data.timer.selection.game;style=0;pick=undefined;
+      }
       if(scope==='cup')cup=next;
       else if(scope==='center')center=next;
       else if(scope==='challenge'){
@@ -191,7 +202,8 @@ function draw(){
       if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
       draw();message(action==='read'?'Updated.':action==='play'||action==='puzzle'||action==='start'?'':'Saved.');
-      if(tab==='Games'&&action==='play'){
+      if(action==='timer_start')el.querySelector('.timer-panel')?.scrollIntoView({block:'nearest'});
+      if(tab==='Games'&&['play','timer_end'].includes(action)){
         el.querySelector('.round-end')?.scrollIntoView({block:'nearest'});
         if(profile.elements.sound_enabled.checked)playTone(data.games?.[0]?.won);
       }
@@ -286,6 +298,11 @@ function clock(el,expires,buttons){
   if(!seconds)document.querySelectorAll(buttons).forEach(b=>b.disabled=true);
 }
 function countdown(){
+  if(tab==='Games'&&data?.timer&&$('round-time')){
+    const left=Math.ceil((Date.parse(data.timer.ready_at)-api.serverTime())/1000);
+    $('round-time').textContent=left>0?Math.floor(left/60)+'∶'+String(left%60).padStart(2,'0')+' remaining':'Ready to reveal';
+    document.querySelector('[data-act=timer_end] button').disabled=left>0;
+  }
   if(tab==='Daily Cup'&&cup){
     if(cup.prompts)clock($('cup-time'),cup.deadline,'[data-act=submit] button');
     const start=document.querySelector('[data-act=start] button');

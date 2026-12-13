@@ -30,3 +30,14 @@ test('open review hides duplicate submission and paid days show upcoming rate',(
  const screen=render(d,'Compound');
  assert.match(screen,/Next eligible reward estimate · 2/);assert.match(screen,/Credited \+3/);
 });
+test('all 17 timed solo options match the archived game durations',async()=>{
+ const {GAME_CONFIG}=await import('../source-import/dist/game-rules.js');
+ const {durations}=await import('../account-staging/practice.mjs');
+ for(const [game,{durations:expected}] of Object.entries(GAME_CONFIG)){
+   assert.deepEqual(durations[game],expected);
+   const html=play({games:[]},game);
+   assert.ok(html.includes('name="seconds"'));
+   for(const n of expected)assert.ok(html.includes('<option value="'+n+'">'));
+ }
+ assert.equal(Object.values(durations).flat().length,17);
+});
