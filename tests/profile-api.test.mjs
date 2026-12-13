@@ -23,3 +23,29 @@ test('online rooms require an authenticated verified session',async()=>{const {a
 test('room creation and moves use fixed RPC, session token and revision',async()=>{const {api,calls}=mock([[200,auth],[200,verified],[200,room],[200,{...room,status:'active',board:'X........',next_mark:'O',revision:2,invite:null}]]);await api.signIn('test@example.invalid','mock-password');assert.deepEqual(await api.roomAction('create'),room);const moved=await api.roomAction('move',{roomId:other,cell:1,revision:1});assert.equal(moved.board,'X........');assert.equal(calls[3].url,STAGING_ORIGIN+'/rest/v1/rpc/practice_room_action');assert.equal(calls[3].headers.Authorization,'Bearer mock-access-token');assert.deepEqual(JSON.parse(calls[3].body),{p_action:'move',p_room_id:other,p_invite:null,p_cell:1,p_revision:1});});
 test('invalid room commands are rejected without sending a request',async()=>{const {api,calls}=mock([]);for(const [action,args] of [['admin',{}],['join',{invite:'bad'}],['move',{roomId:other,cell:10,revision:0}],['cancel',{roomId:other,revision:-1}]])await assert.rejects(api.roomAction(action,args));assert.equal(calls.length,0);});
 test('room adapter rejects malformed and wrong-room responses',async()=>{for(const data of [{...room,id:uid},{...room,board:'invalid!!'},{...room,invite:uid,status:'active'}]){const {api}=mock([[200,auth],[200,verified],[200,data]]);await api.signIn('test@example.invalid','mock-password');await assert.rejects(api.roomAction('get',{roomId:other}),/Invalid room response/);}});
+test('registration requires explicit consent and recovery codes stay outside the player session',async()=>{
+ const {api,calls}=mock([[200,{}],[200,{}],[200,auth],[200,{}],[204]]);
+ await assert.rejects(api.register('example@example.invalid','secure fixture',false));assert.equal(calls.length,0);
+ await api.register('example@example.invalid','secure fixture',true);
+ await api.sendReset('example@example.invalid');
+ await api.confirmCode('example@example.invalid','123456','new fixture secret');
+ assert.equal(api.isSignedIn(),false);assert.equal(calls[3].method,'PUT');
+ assert.ok(calls[4].url.endsWith('scope=global'));assert.equal(JSON.parse(calls[2].body).type,'recovery');
+});
+test('MFA challenge uses a new access token only after successful verification',async()=>{
+ const {api,calls}=mock([[200,auth],[200,{...verified,factors:[{factor_type:'totp',status:'verified',id:uid}]}],[200,{id:other}],[200,{...auth,access_token:'upgraded'}],[200,{role:'finance'}]]);
+ const login=await api.signIn('user@example.invalid','fixture');
+ assert.equal(login.factor,uid);await api.verifyFactor(uid,'123456');
+ await api.hub('read',{},other,'staff');
+ assert.equal(calls.at(-1).headers.Authorization,'Bearer upgraded');
+ assert.ok(calls.at(-1).url.endsWith('/staff_hub'));
+ await assert.rejects(api.hub('read',{},other,'unknown'));
+});
+test('hub fixes the endpoint and does not authorize malformed responses',async()=>{
+ const {api,calls}=mock([[200,auth],[200,verified],[200,{player:{code:uid}}],[200,{role:'owner'}],[200,{controlled:false}]]);
+ await api.signIn('user@example.invalid','fixture');
+ await api.hub('topup',{amount:10000},uid);
+ assert.deepEqual(JSON.parse(calls.at(-1).body),{act:'topup',p:{amount:10000},k:uid});
+ await assert.rejects(api.hub('read',{},uid,'staff'));
+ await assert.rejects(api.hub('read',{},uid,'demo'));
+});

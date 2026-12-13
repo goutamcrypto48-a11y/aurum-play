@@ -1,20 +1,16 @@
-# Aurum Play - V3 White & Champagne
+# Aurum Play • White & Champagne
 
-Private nonfinancial practice-mode development snapshot. The original standalone preview in dist remains unchanged. The complete editable customer runtime and tests are available in source-import. The independent verified account and friends staging and read-only local admin preview remain isolated from practice credits.
+Free practice only. The original V3 arcade remains byte-identical. The verified player hub and staff console use the isolated staging project's Auth and PostgreSQL functions. No payments, stakes on verified games, bank transfers or cash value.
 
-## Run locally (Node.js 20+; no package dependencies)
+## Local development
 
-- npm run dev -- --host 127.0.0.1 : original standalone preview (5173)
-- npm run customer:dev -- --host 127.0.0.1 : editable customer app (5173; use only one preview at a time)
-- npm run admin:preview : loopback-only read-only admin (5181)
-- npm run account:staging : loopback-only verified account and friends preview (5182)
-- npm run test : all customer, account, admin and standalone integrity tests
-- npm run verify : tests, editable source checks, standalone build and byte comparison
+Use Node 22 or newer. Set AURUM_STAGING_PUBLISHABLE_KEY in the process environment for the verified clients. Never use a secret or service key.
 
-The account staging adapter accepts only the isolated Supabase project's publishable key through AURUM_STAGING_PUBLISHABLE_KEY. Use existing verified staging accounts. No service-role keys, credentials, or tokens belong in GitHub. No public signup or password recovery. Sessions are memory-only. Practice credits are non-redeemable and local; online tic-tac-toe uses no credits or stakes.
+- npm run account:staging starts the player hub on 127.0.0.1 port 5182.
+- npm run staff:staging starts the separate console on 127.0.0.1 port 5183. A staff row and verified authenticator are required.
+- npm run customer:dev starts the editable offline arcade on port 5173. npm run dev serves its standalone version. Use only one at a time.
+- npm run admin:preview is the legacy read-only mock, separate from staff operations.
+- npm run verify checks the baseline and client tests and rebuilds the standalone preview.
+- npm ci --prefix qa installs locked test dependencies. Run npm run test:db and npm run test:browser. Set CHROMIUM_PATH to a Chromium executable if outside /usr/bin/chromium.
 
-## Status
-
-61 automated tests passed in the hash-verified local branch layout, and the standalone rebuilt byte-for-byte. The complete runtime source is now present on this branch; PNG masters are retained separately in the user's original archive. Hosted CI, live login and two-browser tests, unified customer auth and production admin authorization, and deployment remain incomplete. Local admin and account servers must not be publicly deployed. No payments, purchased coins, cash value, financial Compound or payouts. Keep all client projects isolated; Vercel remains last.
-
-See docs/CURRENT-STATE.md for the latest checkpoint.
+See docs/CURRENT-STATE.md and docs/DEPLOYMENT.md before any release. Do not publicly deploy local servers.

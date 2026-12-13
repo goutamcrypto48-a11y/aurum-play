@@ -5,3 +5,13 @@ function get(port,path='/',options={}){return new Promise((resolve,reject)=>{con
 test('account shell and strict project-scoped CSP, no credentials collected by default',()=>withServer({},async port=>{const response=await get(port);assert.equal(response.status,200);assert.match(response.body,/form id="login" hidden/);assert.match(response.headers['content-security-policy'],/connect-src 'self' https:\/\/xjhikjtwxucpzewlferh\.supabase\.co/);assert.match(response.headers['content-security-policy'],/frame-ancestors 'none'/);assert.equal((await get(port,'/config.json')).status,503);for(const path of ['/account.css','/account.mjs','/profile-api.mjs'])assert.equal((await get(port,path)).status,200);}));
 test('rejects untrusted host, mutation methods, filesystem paths',()=>withServer({},async port=>{assert.equal((await get(port,'/',{headers:{host:'evil.example'}})).status,403);assert.equal((await get(port,'/',{method:'POST'})).status,405);for(const path of ['/.env','/server.mjs','/../dist/store.js','/api/users','/config.json?x=1'])assert.equal((await get(port,path)).status,404);assert.equal((await get(port,'/',{method:'HEAD'})).body,'');}));
 test('only a valid publishable key is served in explicit configuration',()=>{assert.throws(()=>createAccountStagingServer({publishableKey:'sb_secret_do_not_expose'}));return withServer({publishableKey:'sb_publishable_test_01234567890'},async port=>{const r=await get(port,'/config.json');assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.body),{origin:'https://xjhikjtwxucpzewlferh.supabase.co',publishableKey:'sb_publishable_test_01234567890'});assert.equal(r.headers['cache-control'],'no-store');});});
+test('customer and staff builds have distinct routes, panels and isolated assets',async()=>{
+ for(const staff of [false,true])await withServer({staff},async port=>{
+   const panel=await get(port,'/panel.mjs'),home=await get(port);
+   assert.equal(panel.body.includes('Sandbox reviews'),staff);
+   assert.equal(home.body.includes('id="signup"'),!staff);
+   assert.equal((await get(port,'/classic/')).status,staff?404:200);
+   assert.equal((await get(port,'/assets/hero.webp')).status,staff?404:200);
+   assert.equal((await get(port,'/../staff/panel.mjs')).status,404);
+ });
+});

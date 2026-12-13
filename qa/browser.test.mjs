@@ -1,0 +1,109 @@
+// Disposable loopback builds only. Mock Auth + PostgREST transport, real migrated PostgreSQL RPCs.
+import {test,before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from '@playwright/test';
+import {setup,identities} from './db.mjs';
+import {createAccountStagingServer} from '../account-staging/server.mjs';
+import {STAGING_ORIGIN} from '../account-staging/profile-api.mjs';
+let pg,browser,player,staff;
+const servers=[],errors=[];
+async function serve(isStaff){
+ const server=createAccountStagingServer({publishableKey:'sb_publishable_mock_01234567890123456789',staff:isStaff});
+ servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));return 'http://127.0.0.1:'+server.address().port;
+}
+before(async()=>{
+ pg=await setup();
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true});
+ player=await serve(false);staff=await serve(true);
+});
+after(async()=>{await browser?.close();servers.forEach(s=>s.close());await pg?.db.close();});
+const click=(p,t)=>p.getByRole('button',{name:t,exact:true}).first().click();
+const visible=(p,t)=>p.getByText(t,{exact:false}).first().waitFor({state:'visible'});
+const field=(p,name,value)=>p.locator('input[name="'+name+'"]:visible').first().fill(String(value));
+async function viewport(p){
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+}
+async function open(name,width,isStaff=false){
+ const p=await browser.newPage({viewport:{width,height:850}});p.setDefaultTimeout(3500);
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,120));});
+ const {id}=identities[name],factor=crypto.randomUUID();
+ await p.route(STAGING_ORIGIN+'/**',async route=>{
+   const req=route.request(),url=new URL(req.url()),path=url.pathname;
+   const body=req.postDataJSON()||{};
+   const reply=(json,status=200)=>route.fulfill({status,json,headers:{'Access-Control-Allow-Origin':isStaff?staff:player}});
+   try{
+     if(path==='/auth/v1/token'||path.endsWith('/verify'))return reply({access_token:'fixture',expires_in:3600});
+     if(path.endsWith('/challenge'))return reply({id:crypto.randomUUID()});
+     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+     if(path.startsWith('/auth/v1/'))return reply({});
+     if(path==='/rest/v1/practice_profiles')return reply([]);
+     if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
+     if(path.endsWith('/practice_demo'))return reply((await pg.as(name,'select public.practice_demo($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('_hub'))return reply(await pg.hub(name,body.act,body.p,body.k,isStaff));
+     throw new Error('Unrecognized fixture endpoint');
+   }catch(e){console.error(e.message);errors.push(e.message);return reply({},400);}
+ });
+ await p.goto(isStaff?staff:player);await p.locator('#login').waitFor();await viewport(p);
+ return p;
+}
+async function login(p,isStaff=false){
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();
+ if(isStaff){await field(p,'code','123456');await click(p,'Verify');await visible(p,'Export metrics');return;}
+ await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
+ await click(p,'Maybe later');await visible(p,'Solo record');await viewport(p);
+}
+test('registration, confirmation and recovery forms',async()=>{
+ const p=await open('eve',375);
+ for(const start of ['Register','Forgot password?']){
+  await click(p,start);await field(p,'email','test@example.invalid');
+  if(start==='Register'){await field(p,'password','signup fixture only');await p.locator('#signup input[type=checkbox]').check();await click(p,'Send verification code');}
+  else await click(p,'Request a reset code');
+  await field(p,'code','123456');
+  if(start!=='Register')await field(p,'password','new fixture only');
+  await click(p,'Confirm code');await visible(p,'Email verified');
+ }
+ await p.close();assert.deepEqual(errors,[]);
+});
+test('mobile customer all games, desktop staff review and two signed-in browsers',async()=>{
+ const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
+ await login(a);await login(b);await login(s,true);
+ await click(a,'Wallet');await field(a,'amount',100);await click(a,'Simulate top-up');await visible(a,'Sandbox purchase');
+ await a.locator('[data-act=convert] input').fill('200');await click(a,'Submit request');await visible(a,'Practice points reserved');
+ await click(s,'Requests');await click(s,'Refresh');await visible(s,'under review');
+ for(const label of ['under review','approved','completed']){
+   await s.locator('[data-status='+label.replace(' ','_')+']').waitFor();await field(s,'reason','Sandbox QA review');await click(s,label);
+   await s.locator('[data-status='+label.replace(' ','_')+']').waitFor({state:'detached'});
+ }
+ await click(a,'Refresh');await visible(a,'completed');
+ await click(a,'Compound');await field(a,'amount','1000');await click(a,'Allocate');await visible(a,'Next eligible reward estimate · 30');
+ await click(a,'Games');
+ for(const id of ['wingo','k3','fived','motorace','trx']){
+  await a.locator('[data-game='+id+']').click();await click(a,'Play round');await visible(a,'Your pick');await viewport(a);
+ }
+ await a.locator('[data-game=sum]').click();
+ await click(a,'New puzzle');await a.locator('input[name=pick]').waitFor();
+ const q=(await pg.hub('alice')).puzzle;await field(a,'pick',q.a+q.b);await click(a,'Check answer');await visible(a,'Correct');
+ await click(a,'Compound');await visible(a,'Credited +30');
+ await click(a,'Friends');await click(b,'Friends');
+ const code=(await pg.hub('bob')).player.code;
+ await field(a,'code',code);await click(a,'Send request');await visible(a,'Player · sent');
+ await click(b,'Refresh');await click(b,'Accept');await visible(b,'Invite to game');
+ await click(a,'Refresh');await click(a,'Invite to game');await visible(a,'waiting · You are X');
+ await click(b,'Refresh');await click(b,'Join invited room');await visible(b,'Friend’s turn');
+ await a.locator('[data-room=get]').first().click();await visible(a,'Your turn');
+ for(const [i,cell] of [1,4,2,5,3].entries()){
+  const current=i%2?b:a,other=i%2?a:b;
+  await current.getByRole('button',{name:'Cell '+cell+', empty'}).click();
+  await visible(current,i===4?'You won':'Friend’s turn');await click(other,'Refresh room');
+  await visible(other,i===4?'Your friend won':'Your turn');
+ }
+ await viewport(b);await viewport(s);await viewport(a);
+ await click(s,'Demo');await click(s,'Create private demo');await visible(s,'Waiting for consent');
+ const invite=(await pg.db.query('select code from aurum.demos')).rows[0].code;
+ await click(a,'Demo');await field(a,'code',invite);await a.locator('[name=consent]').check();await click(a,'Enter controlled game');await visible(a,'Player result');
+ await click(s,'Refresh demo');await click(s,'Win');await visible(s,'Player result · win');await click(a,'Refresh demo');await visible(a,'Player result · win');
+ await click(a,'Sign out');await a.locator('#login').waitFor();assert.equal(await a.locator('#content').innerText(),'');
+ assert.deepEqual(errors,[]);
+});

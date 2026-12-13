@@ -1,7 +1,8 @@
 # Feature status
 
-- Preserved and tested offline V3 and all original artwork.
-- Database tested locally only. Private profiles, consent, isolated balances, holds, status events, promotional adjustments, daily task rules, puzzle and choice games, friendship and room invitations, blocking, support, staff MFA check, moderation, admin logs and reports.
-- Outstanding UI and live acceptance. Optional MFA enrollment, device controls, referrals, public rankings, tournaments, spectator permissions, matchmaking, complete game variants online, isolated demo rooms, additional task types, localization and performance validation remain open.
-- Cash and real purchase services disabled.
-- Staging RPC smoke and profile isolation passed under transaction fixtures. Private demo rooms added for consenting testers. UI pending.
+- Offline V3 and its artwork preserved. Authenticated app has six no-stake quick games, friend tic-tac-toe, history, invitations, reporting and blocking. Full offline variants remain separate.
+- Practice only. Four balance buckets, idempotent ledger, simulated purchases, conversion holds and status events, server-computed tasks, UTC resets, 3% default Compound, reward history and pause controls. Promotional and test balances cannot fund requests.
+- Auth and account UI includes registration, email confirmation, recovery, authenticator, session logout, profile, support, self-exclusion and consent. Live acceptance pending.
+- Staff UI includes permission-checked metrics, search, adjustments, suspension, review, tickets, announcements, audit, task settings, controlled demos and CSV metrics. Staff identity setup pending.
+- Open work includes device inventory, referrals, achievements, rankings, tournaments, spectator permissions, matchmaking, full online game variants, more task types, richer moderation, content and notification management, localization, offline install validation, accessibility review, concurrency and recovery.
+- Real purchases and payouts disabled.

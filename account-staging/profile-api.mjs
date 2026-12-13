@@ -1,4 +1,4 @@
-// Independent account-settings adapter. No game balances, payments or privileged keys.
+// Verified client. Only publishable configuration, in-memory sessions and fixed RPCs.
 export const STAGING_ORIGIN = 'https://xjhikjtwxucpzewlferh.supabase.co';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields = 'user_id,display_name,locale,reduced_motion,sound_enabled,created_at';
@@ -35,7 +35,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(attempt!==generation)throw new Error('Sign-in cancelled.');
     if(!user||!uuid.test(user.id)||user.is_anonymous!==false||!user.email_confirmed_at)throw new Error('A verified, non-anonymous account is required.');
     session={token:data.access_token,userId:user.id,expiresAt:clock()+Math.min(data.expires_in,3600)*1000};
-    return {id:user.id};
+    const factor=user.factors?.find(f=>f.factor_type==='totp'&&f.status==='verified');
+    return factor?{id:user.id,factor:factor.id}:{id:user.id};
   }
   function profilePath(id){return '/rest/v1/practice_profiles?user_id=eq.'+encodeURIComponent(id)+'&select='+fields;}
   function assertCurrent(s){if(session!==s)throw new Error('Account session changed.');}
@@ -65,6 +66,71 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
       return {id:r.id,mark:r.mark,board:r.board,next_mark:r.next_mark,status:r.status,winner:r.winner,revision:r.revision,expires_at:r.expires_at,invite:r.invite};
     });
   }
+  function address(email){
+    if(typeof email!=='string'||email.length>254||!/^\S+@\S+\.\S+$/.test(email.trim()))throw new Error('Enter a valid email.');
+    return email.trim();
+  }
+  function passwordCheck(value){
+    if(typeof value!=='string'||value.length<12||value.length>128)throw new Error('Use 12–128 characters for the new password.');
+    return value;
+  }
+  function otp(value){
+    if(!/^\d{6,10}$/.test(value))throw new Error('Enter the code from your email or authenticator.');
+    return value;
+  }
+  async function register(email,password,accepted){
+    if(accepted!==true)throw new Error('Read and accept the practice terms and privacy notice.');
+    clear();
+    await request('/auth/v1/signup',{method:'POST',body:{email:address(email),password:passwordCheck(password)}});
+  }
+  async function sendReset(email){
+    clear();
+    await request('/auth/v1/recover',{method:'POST',body:{email:address(email)}});
+  }
+  async function confirmCode(email,code,password){
+    clear();
+    const recovery=password!==undefined;
+    if(recovery)passwordCheck(password);
+    const data=await request('/auth/v1/verify',{method:'POST',body:{email:address(email),token:otp(code),type:recovery?'recovery':'signup'}});
+    const token=data?.access_token;
+    if(typeof token!=='string'||!token)throw new Error('Cannot verify the code.');
+    try{
+      if(recovery)await request('/auth/v1/user',{method:'PUT',token,body:{password}});
+    }finally{
+      await request('/auth/v1/logout?scope='+(recovery?'global':'local'),{method:'POST',token});
+    }
+  }
+  async function enroll(){
+    return authenticated(async s=>{
+      const data=await request('/auth/v1/factors',{method:'POST',token:s.token,body:{factor_type:'totp',friendly_name:'Aurum '+crypto.randomUUID().slice(0,6)}});
+      if(!uuid.test(data?.id)||!data?.totp?.secret)throw new Error('Unable to enroll this authenticator.');
+      return {id:data.id,secret:data.totp.secret};
+    });
+  }
+  async function verifyFactor(id,code){
+    if(!uuid.test(id)||!/^\d{6}$/.test(code))throw new Error('Enter your six-digit authenticator code.');
+    return authenticated(async s=>{
+      const path='/auth/v1/factors/'+id;
+      const c=await request(path+'/challenge',{method:'POST',token:s.token,body:{}});
+      assertCurrent(s);
+      if(!uuid.test(c?.id))throw new Error('Invalid challenge.');
+      const data=await request(path+'/verify',{method:'POST',token:s.token,body:{challenge_id:c.id,code}});
+      assertCurrent(s);
+      if(!data?.access_token||!Number.isFinite(data.expires_in)||data.expires_in<=0)throw new Error('Verification failed.');
+      s.token=data.access_token;s.expiresAt=clock()+Math.min(data.expires_in,3600)*1000;
+    });
+  }
+  async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
+    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['demo','practice_demo']]).get(scope);
+    if(!path||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    return authenticated(async s=>{
+      const r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});
+      if(!r||typeof r!=='object'||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
+        (scope==='staff'&&!['super','finance','moderator','support'].includes(r.role))||(scope==='demo'&&r.controlled!==true))throw new Error('Invalid service response.');
+      return r;
+    });
+  }
+  const signOutOthers=()=>authenticated(s=>request('/auth/v1/logout?scope=others',{method:'POST',token:s.token}));
   async function signOut(){const old=session;clear();if(old)await request('/auth/v1/logout?scope=local',{method:'POST',token:old.token});}
-  return Object.freeze({signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  return Object.freeze({register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }

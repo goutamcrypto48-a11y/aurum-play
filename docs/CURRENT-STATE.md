@@ -5,3 +5,5 @@ Use main. PR #1 is merged, the old branch is behind 09e8e99. Check remote head f
 The original runtime contains five game families with 17 durations. Online tic-tac-toe is separate. The seven WebPs include two non-game images. The hub migration adds a seventh game, Sum Sprint, plus server-validated practice choices for all five local families. No real payments, payout, stakes or investment services.
 
 Four migrations applied to isolated staging. Latest version 20261213073858. Do not replay migrations or publish loopback servers. Vercel last.
+
+The authenticated player application uses account-staging with staff/ as an independent build. Browser checks use a disposable database and simulated Auth. Email provider enabled with confirmation required. Authenticated live email, MFA, two real sessions and deployment have not been verified. See README.md for commands.

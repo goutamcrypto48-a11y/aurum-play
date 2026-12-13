@@ -1,5 +1,5 @@
-# Next steps
+# Remaining work
 
-1. Implement the authenticated hub and separate staff UI, auth onboarding, recovery and browser tests.
-2. Verify delivery templates, real Auth sessions and staff enrollment on isolated staging xjhikjtwxucpzewlferh. Four migrations applied. Chrome extension context unavailable.
-3. Verify real email, MFA, two browser sessions, revocation, concurrent mutations, quotas and manual CI before release. Expand coverage per FEATURE-CHECKLIST.md. No public deployment yet.
+1. Verify email code templates and delivery on xjhikjtwxucpzewlferh. Establish two consenting player test accounts, separate trusted staff enrollment and authenticator verification. Run real login, recovery, MFA, invitation and ordered review tests. Chrome extension context unavailable. Staging had no users on inspection.
+2. Complete concurrency, performance, recovery rehearsal, responsive visual review and expanded gameplay per FEATURE-CHECKLIST.md. Verify free Actions minutes and run manual verification.
+3. Only after acceptance and hosting eligibility, deploy separate static builds to authorized targets with security headers and verify health, login, logout, gameplay and rollback. No paid resources.

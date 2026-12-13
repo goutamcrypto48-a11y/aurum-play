@@ -7,3 +7,6 @@ Added supabase/migrations/20261213072720_practice_hub.sql, qa/db.mjs, qa/hub.tes
 
 ## Isolated staging after 0fd36a3
 Verified zero users/rooms/profiles and matched both archived migrations to stored statements. Rehearsed new SQL with rollback. Applied only the two new migrations, aligned Git filenames with remote timestamps. Modified qa/db.mjs, qa/hub.test.mjs and supabase/tests for session-aware RLS, MFA and controlled demo coverage. Nine database scenarios passed. Next build both clients and verify email delivery and two accounts.
+
+## Client checkpoint after 418b80a
+Added account-staging hub, separate staff/ panel, scripts/build-hub.mjs, tests for profile API and routes, qa/browser.test.mjs, scripts and docs. Preserved original dist and source-import. Both builds and 65 client, 9 database and 2 browser tests passed. Verified email provider settings and unauthenticated denial on five staging endpoints. Browser transport used fixtures. Next configure email codes and test with consenting users on staging, provision the first authorized MFA staff account, and complete release checks.

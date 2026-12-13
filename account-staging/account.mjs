@@ -1,20 +1,149 @@
 import {createProfileApi} from './profile-api.mjs';
-const login=document.querySelector('#login'),profile=document.querySelector('#profile');
-const title=document.querySelector('#screen-title'),note=document.querySelector('#configuration-note'),status=document.querySelector('#status');
-let api,busy=false;
+import {render,sections} from './panel.mjs';
+import {demoPanel} from './shared.mjs';
+const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
+const status=$('status'),login=$('login'),profile=$('profile');
+let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
+let retry=null,selected=null,page=0;
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
-function screen(signedIn){login.hidden=signedIn;profile.hidden=!signedIn;title.textContent=signedIn?'Your preferences':'Sign in';if(!signedIn)login.reset();roomScreen(signedIn);}
-function fill(row){profile.reset();profile.elements.display_name.value=row?.display_name||'';profile.elements.locale.value=row?.locale||'en';profile.elements.reduced_motion.checked=row?.reduced_motion??false;profile.elements.sound_enabled.checked=row?.sound_enabled??true;}
-async function run(work){if(busy||!api)return;busy=true;document.querySelectorAll('form button').forEach(button=>button.disabled=true);message('Working…');try{await work();}catch(error){if(!api.isSignedIn())screen(false);message(error.message||'Request failed.',true);}finally{busy=false;document.querySelectorAll('form button').forEach(button=>button.disabled=false);}}
-login.addEventListener('submit',event=>{event.preventDefault();run(async()=>{const values=new FormData(login);const email=String(values.get('email')),password=String(values.get('password'));login.elements.password.value='';await api.signIn(email,password);login.reset();fill(null);screen(true);fill(await api.readProfile());message('Signed in. Your account preferences are separate from practice credits.');});});
-profile.addEventListener('submit',event=>{event.preventDefault();run(async()=>{const data=new FormData(profile);const row=await api.saveProfile({display_name:String(data.get('display_name')),locale:String(data.get('locale')),reduced_motion:data.has('reduced_motion'),sound_enabled:data.has('sound_enabled')});fill(row);message('Preferences saved.');});});
-document.querySelector('#signout').addEventListener('click',()=>run(async()=>{try{await api.signOut();message('Signed out.');}catch{message('Local session cleared; remote logout could not be confirmed.',true);}finally{profile.reset();screen(false);}}));
+function signedOut(){
+  epoch++;data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  roomScreen(false);
+  for(const el of document.forms)el.reset();
+  $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
+  $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
+  $('intro').hidden=$('access').hidden=false;
+  $('access-options').hidden=staff;
+  mode('login');
+}
+function mode(name){
+  for(const id of ['login','signup','reset','confirm'])if($(id))$(id).hidden=name!==id;
+  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Check your email'})[name];
+  document.querySelectorAll('[data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
+}
+function fill(row){
+  profile.reset();const el=profile.elements;
+  el.display_name.value=row?.display_name||'';el.locale.value=row?.locale||'en';
+  el.reduced_motion.checked=row?.reduced_motion??false;el.sound_enabled.checked=row?.sound_enabled??true;
+  document.body.classList.toggle('reduced',el.reduced_motion.checked);
+}
+async function run(work){
+  if(busy||!api)return;
+  busy=true;document.querySelector('main').inert=true;message('Working…');
+  try{await work();if(status.textContent==='Working…')message('');}
+  catch(error){
+    if(!api.isSignedIn())signedOut();
+    message(error.status===403?'Access unavailable. Check account permissions and verification.':error.message||'Please retry.',true);
+  }finally{busy=false;document.querySelector('main').inert=false;}
+}
+function bind(id,fn){$(id)?.addEventListener('submit',event=>{
+  event.preventDefault();const fields=Object.fromEntries(new FormData(event.target));
+  if(id!=='profile')event.target.reset();run(()=>fn(fields));
+});}
+function showFactor(id,secret){
+  factor=id;$('intro').hidden=$('workspace').hidden=$('access').hidden=true;
+  $('factor').hidden=$('exit').hidden=false;
+  $('setup').hidden=!secret;$('setup').textContent=secret?'Enter this setup key in your authenticator app. Keep it private. '+secret:'';
+}
+async function load(){
+  $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
+  $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
+  if(staff&&!factor){const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);}
+  data=await api.hub('read',{},undefined,staff?'staff':'player');
+  if(!staff&&!data.needsAcceptance){
+    fill(await api.readProfile());
+    if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
+  }
+  draw();
+}
+bind('login',async({email,password})=>{
+  const user=await api.signIn(email,password);
+  if(user.factor)return showFactor(user.factor);
+  await load();
+});
+bind('factor',async({code})=>{await api.verifyFactor(factor,code);await load();});
+bind('profile',async values=>{
+  fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
+  message('Preferences saved.');
+});
+for(const id of ['signup','reset'])bind(id,async({email,password})=>{
+  recovery=id==='reset';confirmEmail=email;
+  if(recovery)await api.sendReset(email);else await api.register(email,password,true);
+  $('new-password').hidden=!recovery;$('confirm').elements.password.required=recovery;
+  mode('confirm');message('If eligible, you’ll receive an email. Enter the code here.');
+});
+bind('confirm',async({code,password})=>{
+  await api.confirmCode(confirmEmail,code,recovery?password:undefined);
+  mode('login');message('Email verified. Sign in with your password.');
+});
+document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
+$('others').onclick=()=>run(async()=>{await api.signOutOthers();message('Signed out other devices.');});
+$('enroll').onclick=()=>run(async()=>{const f=await api.enroll();showFactor(f.id,f.secret);});
+$('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut();}finally{signedOut();}});
+function draw(){
+  $('workspace').hidden=false;
+  $('tabs').replaceChildren(...(data.needsAcceptance?[]:sections).map(name=>{
+    const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
+    b.onclick=()=>{tab=name;selected=null;message('');draw();};return b;
+  }));
+  $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
+  const el=$('content');
+  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page);
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw();});
+  el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{selected=b.dataset.game;draw();});
+  el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
+  el.querySelectorAll('form[data-act]').forEach(form=>form.onsubmit=e=>{
+    e.preventDefault();
+    const fields=Object.fromEntries(new FormData(form));
+    const action=e.submitter?.value||form.dataset.act;
+    run(async()=>{
+      if(fields.amount!==undefined){
+        if(!/^\d{1,11}(\.\d{1,2})?$/.test(fields.amount))throw new Error('Use up to two decimal places.');
+        fields.amount=Math.round(Number(fields.amount)*100);
+      }
+      if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
+      if(action==='review')fields.status=e.submitter.dataset.status;
+      const scope=tab==='Demo'?'demo':staff?'staff':'player';
+      const fingerprint=JSON.stringify([scope,action,fields]);
+      if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
+      const next=await api.hub(action,fields,retry.key,scope);
+      retry=null;
+      if(scope==='demo')demo=next;
+      else{data=next;page=Number(fields.page||0);}
+      if(action==='accept'){await load();$('welcome')?.showModal();return;}
+      draw();message(action==='read'?'Updated.':'Saved.');
+    });
+  });
+  $('welcome-skip')?.addEventListener('click',()=>$('welcome').close());
+  $('welcome-add')?.addEventListener('click',()=>{tab='Wallet';draw();});
+  $('export')?.addEventListener('click',()=>{
+    const csv=['metric,value',...Object.entries(data.metrics).map(([key,n])=>key+','+Number(n))].join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download='practice-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+  countdown();
+}
+function countdown(){
+  if(!$('countdown'))return;
+  const t=Math.max(0,Date.parse(data.reset)-Date.now());
+  $('countdown').textContent=t?new Date(t).toISOString().slice(11,19):'Refresh for today';
+}
+async function refresh(){
+  const current=epoch;
+  if(!api?.isSignedIn()||!data||busy)return;
+  try{
+    const next=await api.hub('read',{page},undefined,staff?'staff':'player');
+    if(current===epoch&&!busy){data=next;if(tab==='Friends'&&!$('content').contains(document.activeElement))draw();}
+  }catch{if(!api.isSignedIn())signedOut();}
+}
+setInterval(()=>{if(!$('exit').hidden&&!api?.isSignedIn()){signedOut();message('Session expired. Sign in again.');}countdown();},1000);
+window.addEventListener('online',()=>{refresh();if(room)roomRun('get',{roomId:room.id});});
 const roomPanel=document.querySelector('#online-room'),roomDetail=document.querySelector('#room-detail'),roomBoard=document.querySelector('#room-board'),roomError=document.querySelector('#room-error');
 let room=null,roomBusy=false,roomEpoch=0;
 function roomScreen(signedIn){roomPanel.hidden=!signedIn;if(!signedIn){room=null;roomEpoch++;roomPanel.querySelectorAll('form').forEach(form=>form.reset());roomError.textContent='';renderRoom();}}
 function renderRoom(){
   roomDetail.hidden=!room;roomPanel.querySelectorAll('button,input').forEach(el=>el.disabled=roomBusy);
-  if(!room){roomBoard.replaceChildren();return;}
+  if(!room){roomBoard.replaceChildren();for(const id of ['room-id','room-invite','room-state'])document.getElementById(id).textContent='';return;}
   const open=['waiting','active'].includes(room.status),turn=room.status==='active'&&room.mark===room.next_mark;
   document.querySelector('#room-id').textContent='Room ID: '+room.id;
   document.querySelector('#room-invite').textContent=room.invite?'Invitation code: '+room.invite:'';
@@ -25,13 +154,18 @@ function renderRoom(){
 async function roomRun(action,args={},quiet=false){
   if(roomBusy||!api?.isSignedIn())return;
   const epoch=roomEpoch;roomBusy=true;roomError.textContent='';renderRoom();
-  try{const next=await api.roomAction(action,args);if(epoch===roomEpoch&&api.isSignedIn()){room=next;}}
-  catch(error){if(epoch===roomEpoch){if(!api.isSignedIn())screen(false);else if(!quiet)roomError.textContent=error.message+' Refresh before retrying.';}}
+  try{const next=await api.roomAction(action,args);if(epoch===roomEpoch&&api.isSignedIn()){room=next;if(action==='move'||action==='cancel')refresh();}}
+  catch(error){if(epoch===roomEpoch){if(!api.isSignedIn())signedOut();else if(!quiet)roomError.textContent=error.message+' Refresh before retrying.';}}
   finally{roomBusy=false;if(epoch===roomEpoch)renderRoom();}
 }
 document.querySelector('#room-create').addEventListener('click',()=>roomRun('create'));
 for(const [id,action,field] of [['room-join','join','invite'],['room-reopen','get','roomId']])document.querySelector('#'+id).addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;roomRun(action,{[field]:String(new FormData(form).get(field)).trim()});});
 document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomRun('get',{roomId:room.id}));
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
-setInterval(()=>{if(!document.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
-try{const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});if(!response.ok)throw new Error('Staging configuration unavailable.');const config=await response.json();api=createProfileApi(config);note.hidden=true;screen(false);}catch{note.textContent='Not configured. Start the local server with the new staging project publishable key. No credentials are collected until configured.';}
+setInterval(()=>{if(!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
+try{
+  const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
+  if(!response.ok)throw new Error();
+  api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
+}catch{$('configuration-note').textContent='Online practice is unavailable. Sign-in is disabled until configuration is verified.';}
+if(!staff&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
