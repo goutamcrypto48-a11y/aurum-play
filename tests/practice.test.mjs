@@ -41,3 +41,15 @@ test('all 17 timed solo options match the archived game durations',async()=>{
  }
  assert.equal(Object.values(durations).flat().length,17);
 });
+
+test('player experience has no demo or simulated purchase or new conversion controls',async()=>{
+ const {sections}=await import('../account-staging/panel.mjs');
+ const {routes}=await import('../account-staging/routes.mjs');
+ assert.ok(!sections.includes('Demo'));
+ assert.equal(routes(false).has('/classic/'),false);
+ assert.ok(routes(false).has('/arcade/'));
+ const d={settings:{bps:200},player:{practice:100000,promo:100,compound:10000,sandbox:5000},requests:[{id:'a',amount:500,status:'pending',events:[]}],today:{task:'round',required:1,rounds:1,bps:300,reward:300,paid_at:'today'},ledger:[]};
+ const h=render(d,'Wallet');assert.doesNotMatch(h,/data-act="(?:topup|convert)"|Simulate top-up|₹1/);
+ assert.match(h,/Historical sandbox credits/);assert.match(h,/data-act="cancel"/);
+ assert.match(h,/Transaction history/);assert.match(h,/no monetary value/);
+});

@@ -59,3 +59,6 @@ Added a shared strict email callback parser, explicit signup consent value, OTP 
 - Adds eight nonfinancial skill games, original DOM/CSS boards, responsive lobby, search/categories, local scores, sound toggle, and game-specific instructions. Four in a Row is local two-player; no new account wallet or online multiplayer behavior is implied.
 - Links Arcade Club from the existing account entry and player dashboard; gives the existing authenticated solo arenas distinct visual identities. Keeps classic offline bundle, database and Auth unchanged.
 - Rule tests and route isolation tests included. Preview build and real-device acceptance must be checked separately. No real payments or prizes.
+
+### Player UI cleanup — 13 December 2026
+Removed controlled demonstration tab/helper/client endpoint, simulated purchase and new conversion controls, and the old offline prototype route from the player build. Existing account ledger and legacy sandbox credits/requests remain visible, including cancellation of eligible pending requests. Eight functional free skill games and account-connected games remain. Auth and the non-redeemable virtual economy are unchanged. Older builds and backend sandbox test endpoints are not removed by this UI cleanup. No payment or cash functionality activated.

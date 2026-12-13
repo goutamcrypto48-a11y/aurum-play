@@ -15,7 +15,7 @@ export function routes(staff){
    add('/arcade/','arcade/index.html');
    for(const name of ['style.css','app.mjs','rules.mjs'])add('/arcade/'+name);
    for(const name of ['fived','hero','k3','motorace','rewards','trx','wingo','sum','tictactoe'])add('/assets/'+name+'.webp','../source-import/dist/assets/'+name+'.webp');
-   add('/classic/','../dist/index.html');add('/manifest.webmanifest');add('/sw.js');
+   add('/manifest.webmanifest');add('/sw.js');
  }
  return map;
 }

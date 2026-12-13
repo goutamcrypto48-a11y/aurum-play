@@ -44,8 +44,13 @@ test('MFA challenge uses a new access token only after successful verification',
 test('hub fixes the endpoint and does not authorize malformed responses',async()=>{
  const {api,calls}=mock([[200,auth],[200,verified],[200,{player:{code:uid}}],[200,{role:'owner'}],[200,{controlled:false}]]);
  await api.signIn('user@example.invalid','fixture');
- await api.hub('topup',{amount:10000},uid);
- assert.deepEqual(JSON.parse(calls.at(-1).body),{act:'topup',p:{amount:10000},k:uid});
+ await api.hub('read',{},uid);
+ assert.deepEqual(JSON.parse(calls.at(-1).body),{act:'read',p:{},k:uid});
+ const prior=calls.length;
+ await assert.rejects(api.hub('topup',{amount:10000},uid),/Invalid command/);
+ await assert.rejects(api.hub('convert',{amount:10000},uid),/Invalid command/);
+ await assert.rejects(api.hub('read',{},uid,'demo'),/Invalid command/);
+ assert.equal(calls.length,prior);
  await assert.rejects(api.hub('read',{},uid,'staff'));
  await assert.rejects(api.hub('read',{},uid,'demo'));
 });

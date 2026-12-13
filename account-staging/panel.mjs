@@ -1,5 +1,5 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
-export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings','Demo'];
+export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings'];
 import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
@@ -36,11 +36,10 @@ function activityPanel(a,stats){
 export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(d.needsAcceptance)return card('Start free practice','<p>Practice terms & privacy · v1</p><p>Use your own account and play fairly. All credits are virtual. We store profile, device sessions, activity and request records to operate practice games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice.</label>','Enter practice'));
  const a=d.player,t=d.today||d.settings;
- const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+metric('Test purchases',points(a.sandbox))+metric('Compound',points(a.compound))+'</div>';
+ const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+(a.sandbox?metric('Historical sandbox credits',points(a.sandbox)):'')+metric('Compound',points(a.compound))+'</div>';
  const alert=d.settings.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
- if(view==='Wallet')return banner+metrics+card('Add coins','<p>Sandbox only · Proposed ₹1 per coin, minimum 100. No charge. Test purchases stay separate.</p>'+form('topup',amount('Test coins',100,'1').replace('min="100"','min="100" max="100000"'),'Simulate top-up'))+
- card('Convert My Coins','<p>Reserves practice points for a sandbox review. Rejection or cancellation returns them. Completion consumes the hold. No payout.</p>'+(d.requests?.some(r=>['pending','approved','under_review'].includes(r.status))?'<p>You already have an open request. See its status below.</p>':a.practice>=100?form('convert',amount('Practice points').replace('min="1"','min="1" max="'+a.practice/100+'"'),'Submit request'):'<p>At least one available practice point is required.</p>'))+requests(d)+
+ if(view==='Wallet')return banner+metrics+card('Virtual wallet','<p>Your recorded game points have no monetary value. Purchases, cash conversion and withdrawals are unavailable.</p>')+requests(d)+
  card('Transaction history',ledger(d.ledger)+(page?form('read',hidden('page',page-1),'Newer'):'')+(d.ledger?.length===20?form('read',hidden('page',page+1),'Older'):''));
  if(view==='Compound')return banner+compound(d,task(d,true));
  if(view==='Daily Cup')return banner+cupPanel(cup);
@@ -48,16 +47,16 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(view==='Games')return banner+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+'<a class="arcade-promo" href="/arcade/"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>8 original challenges · No wallet or sign-in needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,d.stats);
- if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
+ if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. Virtual points cannot be exchanged for cash. Historical sandbox requests remain visible for review.</p></details>'+
  form('ticket','<label>Contact support<input name="message" minlength="3" maxlength="500" required></label>','Send ticket')+list(d.tickets,t=>esc(t.message)+' · '+esc(t.reply||'Awaiting reply'))+
- form('exclude','<label class="check"><input type="checkbox" required>Pause games and top-ups for 24 hours. I cannot undo this.</label>','Start break'));
- return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>10,000 free practice points are ready. Optional sandbox top-ups start at 100 test coins at a proposed ₹1 each. No charge or payouts.</p><div class="row"><button id="welcome-add">Explore top-ups</button><button id="welcome-skip">Maybe later</button></div></dialog>
+ form('exclude','<label class="check"><input type="checkbox" required>Pause games for 24 hours. I cannot undo this.</label>','Start break'));
+ return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Your account is ready. Your available virtual practice points: ${points(a.practice)}. Points have no cash value.</p><div class="row"><button id="welcome-add">View wallet</button><button id="welcome-skip">Start playing</button></div></dialog>
  <section class="lobby-hero"><div><small>AVAILABLE PRACTICE POINTS</small><h1>${points(a.practice)}</h1><p>Virtual only · No cash value</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
  <div class="quick-links"><button data-tab="Compound"><small>Compound</small><strong>${points(a.compound)}</strong><span>Earned +${points(a.earned)}</span></button>
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
- <button data-tab="Wallet"><small>Total virtual coins</small><strong>${points(a.practice+a.promo+a.sandbox)}</strong><span>Includes test &amp; promo</span></button></div>
+ <button data-tab="Wallet"><small>Total virtual coins</small><strong>${points(a.practice+a.promo)}</strong><span>Available practice &amp; promotional points</span></button></div>
  <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>8 original challenges · No wallet or sign-in needed</span></span><b aria-hidden="true">→</b></a>`+
- '<div class="split">'+task(d)+card('Solo record','<h2>'+d.stats.won+' wins · '+(d.stats.played-d.stats.won)+' losses</h2><p>'+d.stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>'+requests(d)+'<a href="/classic/" target="_blank" rel="noopener">Open offline arcade · independent local progress ↗</a>';
+ '<div class="split">'+task(d)+card('Solo record','<h2>'+d.stats.won+' wins · '+(d.stats.played-d.stats.won)+' losses</h2><p>'+d.stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>'+requests(d);
 }
 function challengePanel(state,friends){
  const c=state.current;
