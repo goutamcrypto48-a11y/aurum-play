@@ -52,6 +52,19 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     }
     return checkedRow(rows,s.userId);
   });}
+  async function roomAction(action,{roomId=null,invite=null,cell=null,revision=null}={}){
+    if(!['create','join','get','move','cancel'].includes(action))throw new Error('Invalid room action.');
+    if(action==='join'&&!uuid.test(invite||''))throw new Error('Enter a valid invitation code.');
+    if(['get','move','cancel'].includes(action)&&!uuid.test(roomId||''))throw new Error('Invalid room ID.');
+    if(['move','cancel'].includes(action)&&(!Number.isSafeInteger(revision)||revision<0))throw new Error('Refresh the room first.');
+    if(action==='move'&&(!Number.isInteger(cell)||cell<1||cell>9))throw new Error('Invalid cell.');
+    const body={p_action:action,p_room_id:roomId,p_invite:invite,p_cell:cell,p_revision:revision};
+    return authenticated(async s=>{
+      const r=await request('/rest/v1/rpc/practice_room_action',{method:'POST',body,token:s.token});
+      if(!r||!uuid.test(r.id||'')||(roomId&&r.id!==roomId)||!['X','O'].includes(r.mark)||!['X','O'].includes(r.next_mark)||!['waiting','active','finished','cancelled'].includes(r.status)||typeof r.board!=='string'||!/^[.XO]{9}$/.test(r.board)||!Number.isSafeInteger(r.revision)||r.revision<0||![null,'X','O','draw'].includes(r.winner)||!Number.isFinite(Date.parse(r.expires_at))||(r.invite!==null&&(!uuid.test(r.invite||'')||r.mark!=='X'||r.status!=='waiting')))throw new Error('Invalid room response.');
+      return {id:r.id,mark:r.mark,board:r.board,next_mark:r.next_mark,status:r.status,winner:r.winner,revision:r.revision,expires_at:r.expires_at,invite:r.invite};
+    });
+  }
   async function signOut(){const old=session;clear();if(old)await request('/auth/v1/logout?scope=local',{method:'POST',token:old.token});}
-  return Object.freeze({signIn,readProfile,saveProfile,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  return Object.freeze({signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }
