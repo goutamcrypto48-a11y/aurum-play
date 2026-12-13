@@ -10,7 +10,7 @@ export function routes(staff){
  add('/',prefix+'index.html');add('/panel.mjs',prefix+'panel.mjs');
  for(const path of ['account.css','live.mjs','account.mjs','profile-api.mjs','shared.mjs','auth-input.mjs'])add('/'+path);
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
- if(staff){add('/staff.css','../staff/staff.css');add('/preview/','../staff/preview.html');add('/preview.mjs','../staff/preview.mjs');}
+ if(staff)add('/staff.css','../staff/staff.css');
  if(!staff){
    add('/practice.mjs');
    add('/arcade/','arcade/index.html');
