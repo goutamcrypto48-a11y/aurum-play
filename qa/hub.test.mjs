@@ -1,16 +1,16 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup,identities} from './db.mjs';
-let db,as,hub,room,a,b,e;
+let db,as,hub,room,seedLegacyRequest,a,b,e;
 const admin=(act,p={},job='super',claims)=>hub(job,act,{reason:'Test fixture',...p},crypto.randomUUID(),true,claims);
 const accept=name=>hub(name,'accept',{version:'practice-v1'});
-before(async()=>{({db,as,hub,room}=await setup());});
+before(async()=>{({db,as,hub,room,seedLegacyRequest}=await setup());});
 after(async()=>db?.close());
 test('transactional smoke scenarios roll back all identity and ledger fixtures',async()=>{
  const {readFile}=await import('node:fs/promises');
  const counts=async()=> (await db.query('select (select count(*) from auth.users) users,(select count(*) from aurum.ledger) entries')).rows;
  const before=await counts();
- for(const name of ['hub_smoke','multiplayer_review','read_batch','staff_expansion']){
+ for(const name of ['hub_smoke','multiplayer_review','read_batch','staff_expansion','legacy_credit_guard']){
    await db.exec(await readFile(new URL('../supabase/tests/'+name+'.sql',import.meta.url),'utf8'));
    assert.deepEqual(await counts(),before);
  }
@@ -27,13 +27,16 @@ test('fresh profile needs terms, no identity spoof, no direct writes, no staff r
  assert.equal((await accept('alice')).player.practice,1000000);
  assert.equal((await hub('bob','read',{code:a.player.code})).player.code,b.player.code);
 });
-test('separate sandbox bucket, range checks, stable idempotency and conflicting replays',async()=>{
- const k=crypto.randomUUID();
- for(const amount of [0,9999,10001,2000000000,-5,2.1])await assert.rejects(hub('bob','topup',{amount}));
- for(let i=0;i<2;i++)assert.equal((await hub('bob','topup',{amount:10000},k)).player.sandbox,10000);
- await assert.rejects(hub('bob','topup',{amount:20000},k),/conflict/);
+test('retired credit actions fail closed and cannot change an account ledger',async()=>{
+ const k=crypto.randomUUID(),before=await hub('bob');
+ for(const amount of [0,9999,10000,10001,20000,2000000000,-5,2.1]){
+  for(const act of ['topup','convert'])await assert.rejects(hub('bob',act,{amount},k),/Legacy simulated purchases and conversions are disabled/);
+ }
+ await assert.rejects(as('bob',"select aurum.hub('topup',$1,$2::jsonb)",[k,'{"amount":10000}']),/Legacy simulated purchases and conversions are disabled/);
  await assert.rejects(hub('bob','allocate',{amount:1000001}));
- assert.equal((await hub('bob')).player.practice,1000000);
+ const after=await hub('bob');
+ assert.deepEqual(after.ledger,before.ledger);assert.equal(after.player.sandbox,before.player.sandbox);
+ assert.equal(after.player.practice,before.player.practice);
 });
 test('three daily settlements, no task no reward, repeated claims and missed-day protection',async()=>{
  let v=await hub('alice','allocate',{amount:1000000});
@@ -62,8 +65,8 @@ test('server derives all six solo outcomes, one-time skill puzzle and invalid se
  assert.equal((await hub('eve','play',p)).today.skill,1);
  await assert.rejects(hub('eve','play',p));
 });
-test('holds are atomic, cannot double-submit or cancel another player, review requires ordered status and reason',async()=>{
- const request=async()=> (await hub('bob','convert',{amount:10000})).requests[0].id;
+test('historical holds remain atomic, cannot cancel another player, review requires ordered status and reason',async()=>{
+ const request=()=>seedLegacyRequest('bob',10000);
  const review=(id,status,reason='Reviewed by finance')=>admin('review',{id,status,reason},'finance');
  let id=await request();
  await assert.rejects(request());
@@ -137,20 +140,11 @@ test('pause switch, exclusion, rate limit and ledger reconciliation',async()=>{
  const rows=await db.query('select id from aurum.players p where (practice,promo,compound,sandbox) is distinct from (select row(sum(practice)::bigint,sum(promo)::bigint,sum(compound)::bigint,sum(sandbox)::bigint) from aurum.ledger where owner_id=p.id)');
  assert.equal(rows.rows.length,0);
 });
-test('MFA guard and separate controlled demo require consent and never change wallet or stats',async()=>{
- const demo=async(name,act,p={})=>(await as(name,'select public.practice_demo($1,$2,$3) d',[act,crypto.randomUUID(),JSON.stringify(p)]))[0].d;
+test('MFA guard and retired controlled demo deny access to every client role',async()=>{
  const before=await hub('alice');
- await assert.rejects(demo('alice','create'));
- const {code}=await demo('super','create');
- await assert.rejects(demo('alice','join',{code}));
- let d=await demo('alice','join',{code,consent:'controlled-demo-v1'});
- await assert.rejects(demo('eve','read',{code}));
- await assert.rejects(demo('alice','win',{code,revision:1,stars:7}));
- for(const act of ['win','loss','draw','ready']){
-   d=await demo('super',act,{code,revision:d.revision,stars:7});
-   assert.equal(d.result,act);assert.equal(d.stars,act==='ready'?0:7);
+ for(const who of ['alice','bob','eve','super','finance','moderator','support']){
+  for(const rpc of ['public.practice_demo','aurum.demo'])await assert.rejects(as(who,'select '+rpc+'($1,$2,$3::jsonb)',['read',crypto.randomUUID(),'{}']),/permission denied/);
  }
- await demo('alice','closed',{code,revision:d.revision});
  const after=await hub('alice');
  assert.deepEqual(after.ledger,before.ledger);assert.deepEqual(after.stats,before.stats);
  await db.query("insert into auth.mfa_factors values($1,'verified')",[identities.alice.id]);
