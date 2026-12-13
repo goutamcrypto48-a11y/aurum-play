@@ -56,6 +56,7 @@ create table aurum.events (
  id bigint generated always as identity primary key, request_id uuid not null references aurum.requests,
  actor uuid not null references auth.users, status text not null, note text not null, at timestamptz not null default now()
 );
+create index event_actor on aurum.events(actor);
 create index event_history on aurum.events(request_id,id);
 create table aurum.results (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references aurum.players,
@@ -83,6 +84,8 @@ create table aurum.tickets (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references aurum.players,
  subject_id uuid references aurum.players, message text not null, reply text, at timestamptz not null default now()
 );
+create index block_target on aurum.blocks(target);
+create index ticket_reported on aurum.tickets(subject_id);
 create index ticket_history on aurum.tickets(owner_id,at desc);
 create index ticket_queue on aurum.tickets(at) where reply is null;
 
@@ -97,7 +100,8 @@ revoke all on all sequences in schema aurum from public,anon,authenticated,servi
 create function aurum.identity() returns uuid language plpgsql set search_path='' as $$
 declare u uuid := auth.uid();
 begin
- if u is null or auth.jwt()->>'is_anonymous' is distinct from 'false'
+ if (auth.jwt()->>'aal' is distinct from 'aal2' and exists(select from auth.mfa_factors where user_id=u and status='verified'))
+ or u is null or auth.jwt()->>'is_anonymous' is distinct from 'false'
  or not exists (select 1 from auth.users a join auth.sessions s on s.user_id=a.id
  where a.id=u and not a.is_anonymous and a.email_confirmed_at is not null
  and (a.banned_until is null or a.banned_until<=now()) and s.id=(auth.jwt()->>'session_id')::uuid
@@ -208,19 +212,24 @@ create function aurum.summary(u uuid,page_no integer) returns jsonb language sql
 $$;
 
 create function aurum.hub(act text,k uuid,p jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
- #variable_conflict use_variable
+
 declare
- u uuid:=aurum.identity(); target uuid; a aurum.players; cfg aurum.rules; d aurum.days;
+ u uuid:=aurum.identity(); peer_id uuid; a aurum.players; cfg aurum.rules; d aurum.days;
  today date:=(now() at time zone 'UTC')::date; amount bigint; rid uuid; bonus bigint;
  skill_ok boolean:=false; msg text:=btrim(p->>'message'); scale int;
 begin
  if exists(select from aurum.staff where id=u) then raise exception 'Use a separate player account'; end if;
  select * into strict cfg from aurum.rules;
+ if act is null then raise exception 'Invalid command'; end if;
  if act='accept' and p->>'version'='practice-v1' and aurum.once_only(u,k,act,p) then
    insert into aurum.players(id) values(u) on conflict do nothing;
    if found then perform aurum.post(u,k,'welcome','Welcome practice points',1000000); end if;
  end if;
- select * into a from aurum.players where id=u for update;
+ if act='read' then
+   select * into a from aurum.players where id=u;
+ else
+   select * into a from aurum.players where id=u for update;
+ end if;
  if not found then
    if act='read' then return '{"needsAcceptance":true}'::jsonb; end if;
    raise exception 'Consent required';
@@ -251,29 +260,29 @@ begin
  elsif act='exclude' then
    update aurum.players set excluded_until=greatest(excluded_until,now()+interval '24 hours') where id=u;
  elsif act in ('friend','confirm','decline','block','report','invite','remove') then
-   select id into strict target from aurum.players where code=(p->>'code')::uuid and id<>u and not suspended;
-   perform pg_advisory_xact_lock(hashtextextended(least(u,target)::text||greatest(u,target)::text,982));
+   select id into strict peer_id from aurum.players where code=(p->>'code')::uuid and id<>u and not suspended;
+   perform pg_advisory_xact_lock(hashtextextended(least(u,peer_id)::text||greatest(u,peer_id)::text,982));
    if act='block' then
-     insert into aurum.blocks values(u,target) on conflict do nothing;
-     delete from aurum.friends where (sender,receiver) in ((u,target),(target,u));
-     delete from aurum.invites i using aurum_social.rooms r where r.id=i.room_id and (r.host_id,i.receiver) in ((u,target),(target,u));
+     insert into aurum.blocks values(u,peer_id) on conflict do nothing;
+     delete from aurum.friends where (sender,receiver) in ((u,peer_id),(peer_id,u));
+     delete from aurum.invites i using aurum_social.rooms r where r.id=i.room_id and (r.host_id,i.receiver) in ((u,peer_id),(peer_id,u));
    elsif act='report' then
      if coalesce(length(msg),0) not between 3 and 500 then raise exception 'Report required'; end if;
-     insert into aurum.tickets(owner_id,subject_id,message) values(u,target,msg);
-   elsif exists(select from aurum.blocks bl where (owner_id,bl.target) in ((u,target),(target,u))) then raise exception 'Unavailable';
+     insert into aurum.tickets(owner_id,subject_id,message) values(u,peer_id,msg);
+   elsif exists(select from aurum.blocks bl where (owner_id,bl.target) in ((u,peer_id),(peer_id,u))) then raise exception 'Unavailable';
    elsif act='friend' then
      if (select count(*) from aurum.friends where sender=u or receiver=u)>=100 then raise exception 'Friend limit'; end if;
-     insert into aurum.friends(sender,receiver) values(u,target);
+     insert into aurum.friends(sender,receiver) values(u,peer_id);
    elsif act='confirm' then
-     update aurum.friends set accepted=true where sender=target and receiver=u and not accepted;
+     update aurum.friends set accepted=true where sender=peer_id and receiver=u and not accepted;
      if not found then raise exception 'No invitation'; end if;
    elsif act='invite' then
-     if not exists(select from aurum.friends where (sender,receiver) in ((u,target),(target,u)) and accepted)
+     if not exists(select from aurum.friends where (sender,receiver) in ((u,peer_id),(peer_id,u)) and accepted)
        then raise exception 'Friend required'; end if;
      rid:=(aurum_social.room_action('create',null,null,null,null)->>'id')::uuid;
-     insert into aurum.invites values(rid,target);
+     insert into aurum.invites values(rid,peer_id);
    else
-     delete from aurum.friends where (sender=target and receiver=u) or (sender=u and receiver=target);
+     delete from aurum.friends where (sender=peer_id and receiver=u) or (sender=u and receiver=peer_id);
    end if;
  elsif act='ticket' then
    if coalesce(length(msg),0) not between 3 and 500 then raise exception 'Message required'; end if;
@@ -363,7 +372,7 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid:=aurum.identity(); r aurum_social.rooms;
 begin
  if not exists(select from aurum.players where id=u and not suspended and coalesce(excluded_until<=now(),true))
- or exists(select from aurum.rules where maintenance) then raise exception 'Play unavailable'; end if;
+ or exists(select from aurum.rules where maintenance) or exists(select from aurum.staff where id=u) then raise exception 'Play unavailable'; end if;
  if act<>'create' then
    select * into strict r from aurum_social.rooms where case when act='join' then invite=inv else id=rid end for update;
    if (act='join' and exists(select from aurum.invites where room_id=r.id and receiver<>u)) or
@@ -387,3 +396,16 @@ revoke all on function public.practice_hub(text,uuid,jsonb),public.staff_hub(tex
 grant execute on function aurum.hub(text,uuid,jsonb),aurum.staff_hub(text,uuid,jsonb),aurum.room_gate(text,uuid,uuid,int,int),
  public.practice_hub(text,uuid,jsonb),public.staff_hub(text,uuid,jsonb) to authenticated;
 
+
+-- Restrict the legacy profile API to an active verified session as well.
+create function aurum.can_edit_profile() returns boolean language plpgsql stable security definer set search_path='' as $$
+declare u uuid:=aurum.identity();
+begin
+ return not exists(select from aurum.players where id=u and suspended)
+    and not exists(select from aurum.staff where id=u);
+exception when insufficient_privilege then return false;
+end $$;
+revoke all on function aurum.can_edit_profile() from public,anon,authenticated,service_role;
+grant execute on function aurum.can_edit_profile() to authenticated;
+create policy active_session on public.practice_profiles as restrictive for all to authenticated
+ using ((select aurum.can_edit_profile())) with check ((select aurum.can_edit_profile()));

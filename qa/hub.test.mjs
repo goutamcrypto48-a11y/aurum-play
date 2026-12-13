@@ -118,3 +118,23 @@ test('pause switch, exclusion, rate limit and ledger reconciliation',async()=>{
  const rows=await db.query('select id from aurum.players p where (practice,promo,compound,sandbox) is distinct from (select row(sum(practice)::bigint,sum(promo)::bigint,sum(compound)::bigint,sum(sandbox)::bigint) from aurum.ledger where owner_id=p.id)');
  assert.equal(rows.rows.length,0);
 });
+test('MFA guard and separate controlled demo require consent and never change wallet or stats',async()=>{
+ const demo=async(name,act,p={})=>(await as(name,'select public.practice_demo($1,$2,$3) d',[act,crypto.randomUUID(),JSON.stringify(p)]))[0].d;
+ const before=await hub('alice');
+ await assert.rejects(demo('alice','create'));
+ const {code}=await demo('super','create');
+ await assert.rejects(demo('alice','join',{code}));
+ let d=await demo('alice','join',{code,consent:'controlled-demo-v1'});
+ await assert.rejects(demo('eve','read',{code}));
+ await assert.rejects(demo('alice','win',{code,revision:1,stars:7}));
+ for(const act of ['win','loss','draw','ready']){
+   d=await demo('super',act,{code,revision:d.revision,stars:7});
+   assert.equal(d.result,act);assert.equal(d.stars,act==='ready'?0:7);
+ }
+ await demo('alice','closed',{code,revision:d.revision});
+ const after=await hub('alice');
+ assert.deepEqual(after.ledger,before.ledger);assert.deepEqual(after.stats,before.stats);
+ await db.query("insert into auth.mfa_factors values($1,'verified')",[identities.alice.id]);
+ await assert.rejects(hub('alice','read',{},null,false,{aal:'aal1'}));
+ assert.deepEqual(await as('alice','select * from public.practice_profiles',[],{aal:'aal1'}),[]);
+});

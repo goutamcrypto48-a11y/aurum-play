@@ -4,3 +4,6 @@ Started at main 09e8e99 after PR #1. All 69 retrieved blobs matched GitHub. Curr
 
 ## Practice hub migration
 Added supabase/migrations/20261213072720_practice_hub.sql, qa/db.mjs, qa/hub.test.mjs, pinned QA dependencies, package script and checkpoint documents. Verified the unchanged runtime, eight isolated PostgreSQL scenarios and the archived profile isolation test. No remote database writes. Next connect the customer and staff UIs to these RPCs and verify live access to the isolated project.
+
+## Isolated staging after 0fd36a3
+Verified zero users/rooms/profiles and matched both archived migrations to stored statements. Rehearsed new SQL with rollback. Applied only the two new migrations, aligned Git filenames with remote timestamps. Modified qa/db.mjs, qa/hub.test.mjs and supabase/tests for session-aware RLS, MFA and controlled demo coverage. Nine database scenarios passed. Next build both clients and verify email delivery and two accounts.
