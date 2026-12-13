@@ -107,3 +107,22 @@ body.night{color:#fcf4e1;background:#181711;--brand:#89602b;--line:#574730}
 @media(min-width:761px){
  .lobby-hero{background-image:linear-gradient(90deg,#120d15 0%,#120d15 22%,transparent 55%),url('/assets/hero.webp');background-position:center,right center;background-size:100% 100%,auto 130%}
 }
+
+/* Match status, in-app messages and staff reports */
+#network,.clock{display:inline-flex;align-items:center;gap:8px;border-radius:20px;background:#f7eedc;color:#70501c;padding:7px 14px;font-size:.84rem;margin-bottom:12px;font-variant-numeric:tabular-nums}
+#network:before{content:"";width:8px;height:8px;background:currentColor;border-radius:50%}
+#network[data-live=true]{color:#14694a;background:#e3f7ed}
+.clock[data-urgent=true]{background:#fff0e5;color:#9f360d}
+.availability{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.availability>div{border:1px solid var(--line);border-radius:14px;padding:14px}
+textarea{display:block;width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:12px}
+.loading main:before{content:'';display:block;position:fixed;inset:0 0 auto;z-index:10;height:4px;background:linear-gradient(90deg,#f4dcab,#a37021,#f4dcab);background-size:200%;animation:loading 1.2s linear infinite}
+.loading #content:empty{height:14rem;border-radius:18px;background:linear-gradient(110deg,#f5eee1 25%,#fffaf3 45%,#f5eee1 65%);background-size:200%;animation:loading 1.2s linear infinite}
+@keyframes loading{to{background-position:-200% 0}}
+@media(max-width:760px){
+ #tabs:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;overflow:visible;padding:6px}
+ #tabs button{min-height:44px;min-width:0;padding:5px 1px;font-size:clamp(.74rem,3.4vw,.9rem);overflow-wrap:anywhere}
+ #tabs button:last-child:nth-child(3n+1){grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){.loading main:before{animation:none}}
+.reduced.loading main:before{animation:none}

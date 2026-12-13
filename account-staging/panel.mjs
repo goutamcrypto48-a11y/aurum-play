@@ -1,5 +1,5 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
-export const sections=['Home','Games','Challenges','Wallet','Compound','Friends','Activity','Settings','Demo'];
+export const sections=['Home','Games','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings','Demo'];
 import {games,gallery,play,compound} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
@@ -64,7 +64,7 @@ function challengePanel(state,friends){
  const options=games.map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');
  const pickGame='<label>Game<select name="game">'+options+'</select></label>';
  const choices=(friends||[]).filter(f=>f.state==='friends').map(f=>'<option value="'+esc(f.code)+'">'+esc(f.name)+' · '+esc(f.code.slice(0,6))+'</option>').join('');
- const create=card('Play together','<p>Two players choose in private. A single correct answer wins. Matching results draw. No stakes, prizes or wallet changes. Rooms expire after 30 minutes.</p>'+
+ const create=card('Play together','<p>Two players choose in private. A single correct answer wins. Matching results draw. No stakes, prizes or wallet changes. Invitations last 30 minutes. Once matched, both players have 90 seconds. An expired game awards no win.</p>'+
  form('create',pickGame+'<label>Who can join?<select name="code"><option value="">Anyone with my private code</option>'+choices+'</select></label>','Create challenge')+
  '<details><summary>Find an opponent</summary>'+form('queue',pickGame,'Join matchmaking')+'</details>'+
  '<details><summary>Join by code or watch</summary>'+form('join','<label>Private invitation<input name="invite" required maxlength="36"></label>','Join challenge')+
@@ -76,6 +76,7 @@ function challengePanel(state,friends){
  let body='<p>'+esc(c.phase)+' · '+esc(c.side)+' · Expires '+when(c.expires)+'</p>';
  if(c.phase==='waiting')body+=c.invite?'<small>Share privately</small><p>'+esc(c.invite)+'</p>':'<p>Looking for an opponent…</p>';
  if(c.phase==='active'){
+   body+='<strong class="clock" id="pick-time"></strong>';
    const min=game[3]??2,max=game[4]??200;
    body+='<p>'+esc(c.prompt||game[2])+'</p>';
    if(!viewer)body+=c.submitted?'<p>Answer locked. Waiting for the other player.</p>':form('pick',id+'<label>Your answer ('+min+'–'+max+')<input name="pick" type="number" required min="'+min+'" max="'+max+'"></label>','Lock answer');

@@ -1,5 +1,5 @@
 import {STAGING_ORIGIN} from './profile-api.mjs';
-export const headers={'Cache-Control':'no-store','Content-Security-Policy':`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' ${STAGING_ORIGIN}; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
+export const headers={'Cache-Control':'no-store','Content-Security-Policy':`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' ${STAGING_ORIGIN} ${STAGING_ORIGIN.replace('https:','wss:')}; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 export function routes(staff){
  const map=new Map();
  const add=(path,file=path.slice(1))=>{
@@ -8,7 +8,7 @@ export function routes(staff){
  };
  const prefix=staff?'../staff/':'';
  add('/',prefix+'index.html');add('/panel.mjs',prefix+'panel.mjs');
- for(const path of ['account.css','account.mjs','profile-api.mjs','shared.mjs'])add('/'+path);
+ for(const path of ['account.css','live.mjs','account.mjs','profile-api.mjs','shared.mjs'])add('/'+path);
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
  if(!staff){
    add('/practice.mjs');

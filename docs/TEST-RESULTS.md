@@ -13,3 +13,10 @@
 - Rehearsed and applied private challenges, then verified all six staging migration bodies against local files after normalization. Two-player fixture rerun tested a sealed pick and draw, tic-tac-toe and request review. 50 serial SQL reads in 27.77 ms. Zero users, staff, challenges or ledger rows after rollback. Both new activity and challenge endpoints returned 401 / 42501 to anonymous requests. Advisors only INFO for 19 private RLS tables without direct policies and 8 unused indexes. CI was not dispatched.
 - Email access update passed 66 standard, 12 database and 4 Chromium tests. Simulated link exchange checked the S256 proof, same-origin redirect, query cleanup, reset password mismatch and replay denial. Both static builds passed. No emails sent.
 - Player experience checkpoint passed npm run verify (70), test:db (12) and test:browser (4), plus separate static builds. Checked 360px lobby, number selection and Compound preview. The browser moved 1,000 from a 9,800-point balance and verified +30 after play. The 25% shortcut previewed 2,450. Tested rounding at half a hundredth and exclusion of sandbox/promotional balances. The separate 100-connection PostgreSQL run took 174 ms with a 173 ms p95 locally. Cold restore passed. See [mobile screenshots](screens/README.md).
+
+## Live practice after 10a53e0
+
+- npm run verify 70 passed. Both clients built. npm audit --prefix qa returned zero findings.
+- npm run test:db 17 passed. npm run test:browser 5 passed including mock socket delivery with no manual refresh and refusal to enroll unassigned staff. Browser transport and claims are simulated.
+- Local PostgreSQL concurrency 100 reads, p50 116 ms and p95 138 ms, plus a cold restore and duplicate write tests. Timings are local.
+- Rehearsed live_practice on isolated staging in a rollback transaction. After applying once, multiplayer_review.sql passed again with 50 sequential reads in 27.13 ms. Confirmed zero auth users, zero staff and zero counters afterwards and one publication entry. Advisors returned informational findings for unused indexes and RLS without a policy. Private tables deny direct client access.

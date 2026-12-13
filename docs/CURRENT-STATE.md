@@ -4,7 +4,7 @@ Use main. PR #1 is merged, the old branch is behind 09e8e99. Check remote head f
 
 The original runtime contains five game families with 17 durations. Online tic-tac-toe is separate. The seven WebPs include two non-game images. The hub migration adds a seventh game, Sum Sprint, plus server-validated practice choices for all five local families. No real payments, payout, stakes or investment services.
 
-Six migrations applied to isolated staging. Latest version 20261213075534. Do not replay migrations or publish loopback servers. Vercel last.
+Seven migrations applied to isolated staging. Latest version 20261213083544. Do not replay migrations or publish loopback servers. Vercel last.
 
 The authenticated player application uses account-staging with staff/ as an independent build. Browser checks use a disposable database and simulated Auth. Email provider enabled with confirmation required. Authenticated live email, MFA, two real sessions and deployment have not been verified. See README.md for commands.
 
@@ -15,3 +15,5 @@ The Challenges tab provides six simultaneous-pick multiplayer modes alongside th
 Player signup and password reset support email links with browser-bound PKCE as well as numeric email templates. Links use the exact player origin with trailing slash. Real delivery and the allowed redirect list are unverified. A custom gateway is deferred. Keep all top-ups and admin reviews simulated.
 
 The online lobby now opens a game directly. Compound estimates use integer hundredths with half-up rounding and show the remaining practice balance before an irreversible allocation. Full mobile screenshots are in [screens](screens/README.md). Offline V3 stays byte-identical. Real collections, redeemable coins and payouts remain disabled. Custom payments are outside this checkpoint.
+
+The live practice checkpoint follows 10a53e0. Seven game switches, seven-day solo reporting, referral decisions and private messages are under super staff Control. Players see Inbox. The two-minute turn and 90-second sealed-pick clocks expire without a winner. Realtime publishes owner-specific revision counters only. Server RPCs recheck access. Staff eligibility is checked before starting enrollment. Auth, websocket delivery on physical devices and hosting remain unverified.

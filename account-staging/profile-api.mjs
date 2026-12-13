@@ -1,4 +1,5 @@
 // Verified client. Only publishable configuration, in-memory sessions and fixed RPCs.
+import {subscribe} from './live.mjs';
 export const STAGING_ORIGIN = 'https://xjhikjtwxucpzewlferh.supabase.co';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields = 'user_id,display_name,locale,reduced_motion,sound_enabled,created_at';
@@ -10,8 +11,8 @@ export function normalizePreferences(value) {
 }
 export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher=globalThis.fetch, clock=Date.now}={}) {
   if(origin !== STAGING_ORIGIN || typeof publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(publishableKey)) throw new Error('Configure the isolated staging project with its publishable key.');
-  let session=null, generation=0;
-  function clear(){session=null;recoverySession=null;generation++;}
+  let session=null, generation=0,stop,offset=0;
+  function clear(){stop?.();stop=null;session=null;recoverySession=null;generation++;}
   function requireSession(){if(!session || clock()>=session.expiresAt){clear();throw new Error('Sign in again to continue.');}return session;}
   async function request(path,{method='GET',body,token,prefer}={}){
     const headers={apikey:publishableKey,Accept:'application/json'};
@@ -20,6 +21,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(prefer)headers.Prefer=prefer;
     let response;
     try{response=await fetcher(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});}catch{throw new Error('Account service unavailable. Please retry.');}
+    const serverTime=Date.parse(response.headers?.get?.('date'));
+    if(Number.isFinite(serverTime))offset=serverTime+500-clock();
     if(response.status===401){throw Object.assign(new Error('Authentication failed or session expired.'),{status:401});}
     if(!response.ok){throw Object.assign(new Error(response.status===429?'Too many requests. Please try later.':'Account request could not be completed.'),{status:response.status});}
     if(response.status===204)return null;
@@ -177,7 +180,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['demo','practice_demo'],['challenge','practice_challenge']]).get(scope);
+    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['demo','practice_demo'],['center','practice_center'],['challenge','practice_challenge']]).get(scope);
     if(!path||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       const r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});
@@ -194,5 +197,11 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   const signOutOthers=()=>authenticated(s=>request('/auth/v1/logout?scope=others',{method:'POST',token:s.token}));
   async function signOut(){const old=session;clear();if(old)await request('/auth/v1/logout?scope=local',{method:'POST',token:old.token});}
   pendingProof();
-  return Object.freeze({exchangeEmailLink,finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  const staffEligible=()=>authenticated(s=>request('/rest/v1/rpc/practice_staff_eligible',{method:'POST',body:{},token:s.token}));
+  function live(refresh,status){
+    const s=requireSession();stop?.();
+    if(typeof WebSocket!=='function')return;
+    stop=subscribe({origin,publishableKey,...s},()=>{if(session===s)refresh();},status);
+  }
+  return Object.freeze({serverTime:()=>clock()+offset,staffEligible,live,exchangeEmailLink,finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }

@@ -1,5 +1,5 @@
 import {esc,when,points,card,list,metric,form,hidden,refresh,ledger} from './shared.mjs';
-export const sections=['Overview','Customers','Requests','Support','Rules','Audit','Demo'];
+export const sections=['Overview','Customers','Requests','Support','Control','Rules','Audit','Demo'];
 const reason='<label>Reason or reply<input name="reason" required minlength="3" maxlength="240"></label>';
 const restricted=card('Restricted','Your role does not include this action.');
 export function render(d,tab){

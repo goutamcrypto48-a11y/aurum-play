@@ -6,7 +6,13 @@ import {setup,identities} from './db.mjs';
 import {createAccountStagingServer} from '../account-staging/server.mjs';
 import {STAGING_ORIGIN} from '../account-staging/profile-api.mjs';
 let pg,browser,player,staff;
-const servers=[],errors=[];
+const servers=[],errors=[],sockets=new Map();
+function wake(name){
+ const id=identities[name].id,connection=sockets.get(id);
+ if(!connection)throw new Error('Missing subscription');
+ const {ws,topic}=connection;
+ ws.send(JSON.stringify({topic,event:'postgres_changes',payload:{data:{record:{owner_id:id,revision:2}}}}));
+}
 async function serve(isStaff){
  const server=createAccountStagingServer({publishableKey:'sb_publishable_mock_01234567890123456789',staff:isStaff});
  servers.push(server);await new Promise(r=>server.listen(0,'127.0.0.1',r));return 'http://127.0.0.1:'+server.address().port;
@@ -28,6 +34,18 @@ async function open(name,width,isStaff=false){
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,120));});
  const {id}=identities[name],factor=crypto.randomUUID();
+ await p.routeWebSocket(/.*/,ws=>{
+   assert.equal(ws.url().includes('fixture'),false);
+   ws.onMessage(raw=>{
+    const {event,topic,payload,ref}=JSON.parse(raw);
+    if(event==='phx_join'){
+      assert.equal(payload.access_token,'fixture');
+      assert.equal(payload.config.postgres_changes[0].filter,'owner_id=eq.'+id);
+      sockets.set(id,{ws,topic});
+      ws.send(JSON.stringify({topic,event:'system',payload:{extension:'postgres_changes',status:'ok'}}));
+    }else ws.send(JSON.stringify({topic,event:'phx_reply',ref,payload:{status:'ok'}}));
+   });
+ });
  await p.route(STAGING_ORIGIN+'/**',async route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;
    const body=req.postDataJSON()||{};
@@ -35,10 +53,12 @@ async function open(name,width,isStaff=false){
    try{
      if(path==='/auth/v1/token'||path.endsWith('/verify'))return reply({access_token:'fixture',expires_in:3600});
      if(path.endsWith('/challenge'))return reply({id:crypto.randomUUID()});
-     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
      if(path.startsWith('/auth/v1/'))return reply({});
      if(path==='/rest/v1/practice_profiles')return reply([]);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
+     if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
+     if(path.endsWith('/practice_center'))return reply((await pg.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_challenge'))return reply((await pg.as(name,'select public.practice_challenge($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_activity'))return reply((await pg.as(name,'select public.practice_activity() a'))[0].a);
      if(path.endsWith('/practice_demo'))return reply((await pg.as(name,'select public.practice_demo($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
@@ -109,7 +129,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  for(const [i,cell] of [1,4,2,5,3].entries()){
   const current=i%2?b:a,other=i%2?a:b;
   await current.getByRole('button',{name:'Cell '+cell+', empty'}).click();
-  await visible(current,i===4?'You won':'Friend’s turn');await click(other,'Refresh room');
+  await visible(current,i===4?'You won':'Friend’s turn');wake(i%2?'alice':'bob');
   await visible(other,i===4?'Your friend won':'Your turn');
  }
  await viewport(b);await viewport(s);await viewport(a);
@@ -119,7 +139,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await click(a,'Challenges');await a.locator('[data-act=create] select[name=code]').selectOption(code);
  await click(a,'Create challenge');await visible(a,'Share privately');
  await click(b,'Challenges');await click(b,'Accept challenge');await field(b,'pick',5);await click(b,'Lock answer');await visible(b,'Answer locked');
- await click(a,'Open match');await field(a,'pick',5);await click(a,'Lock answer');await visible(a,'Draw ·');await viewport(a);
+ wake('alice');await visible(a,'remaining');await field(a,'pick',5);await click(a,'Lock answer');await visible(a,'Draw ·');await viewport(a);
  await click(s,'Demo');await click(s,'Create private demo');await visible(s,'Waiting for consent');
  const invite=(await pg.db.query('select code from aurum.demos')).rows[0].code;
  await click(a,'Demo');await field(a,'code',invite);await a.locator('[name=consent]').check();await click(a,'Enter controlled game');await visible(a,'Player result');
@@ -139,6 +159,13 @@ test('authorized grant, rejection notification, hold release and safe support re
  await grant.locator('button[value=grant]').click();await visible(s,'Saved.');
  assert.equal((await pg.hub('eve')).player.promo,75000);
  await s.locator('form[data-act=grant]').first().waitFor();
+ await click(s,'Control');await visible(s,'Seven-day solo report');
+ await s.locator('[data-act=notify] input').fill(code);
+ await s.locator('[data-act=notify] textarea').fill('Practice <b>hello</b>');
+ await click(e,'Inbox');await visible(e,'up to date');
+ await click(s,'Send notification');await visible(s,'Saved.');wake('eve');
+ await visible(e,'Practice <b>hello</b>');await click(e,'Mark as read');await visible(e,'Saved.');
+ await viewport(e);await viewport(s);
  await click(e,'Wallet');await click(e,'Refresh');await visible(e,'First practice bonus');
  await e.locator('[data-act=convert] input').fill('333');await click(e,'Submit request');await visible(e,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');
@@ -197,5 +224,14 @@ test('signup and recovery links bind to the requesting browser, strip query and 
    await p.goto(callback);await visible(p,'Open the latest email link');
    assert.equal(exchanged.length,sent);assert.equal(await p.locator('#workspace').isVisible(),false);
  }
+ await p.close();assert.deepEqual(errors,[]);
+});
+test('ordinary customer at staff login never starts TOTP enrollment',async()=>{
+ const p=await open('eve',375,true);
+ const factors=[];
+ p.on('request',r=>{if(r.url().endsWith('/factors'))factors.push(true);});
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await visible(p,'Access unavailable');
+ assert.equal(await p.locator('#workspace').isVisible(),false);assert.deepEqual(factors,[]);
  await p.close();assert.deepEqual(errors,[]);
 });

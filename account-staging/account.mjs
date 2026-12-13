@@ -1,11 +1,12 @@
 import {createProfileApi} from './profile-api.mjs';
 import {render,sections} from './panel.mjs';
-import {demoPanel} from './shared.mjs';
+import {demoPanel,centerPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 const callback=new URLSearchParams(location.search).get('code');
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
+let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
@@ -15,6 +16,9 @@ function go(name){
     run(async()=>{data=await api.hub('read');tab=name;draw();});return;
   }
   challengeEpoch++;
+  if(name==='Control'||name==='Inbox'){
+    run(async()=>{center=await api.hub('read',{},undefined,'center');tab=name;draw();});return;
+  }
   if(name==='Challenges'){
     run(async()=>{duel=await api.hub('read',{},undefined,'challenge');watchKey=null;tab=name;draw();});return;
   }
@@ -24,7 +28,7 @@ function go(name){
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
-  epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  clearTimeout(signalTimer);center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -46,12 +50,13 @@ function fill(row){
 }
 async function run(work){
   if(busy||!api)return;
-  busy=true;document.querySelector('main').inert=true;message('Working…');
+  busy=true;document.querySelector('main').inert=true;
+  const loading=setTimeout(()=>document.body.classList.add('loading'),180);message('Working…');
   try{await work();if(status.textContent==='Working…')message('');}
   catch(error){
     if(!api.isSignedIn()&&$('access').hidden)signedOut();
     message(error.status===403?'Access unavailable. Check account permissions and verification.':error.message||'Please retry.',true);
-  }finally{busy=false;document.querySelector('main').inert=false;}
+  }finally{clearTimeout(loading);document.body.classList.remove('loading');busy=false;document.querySelector('main').inert=false;}
 }
 function bind(id,fn){$(id)?.addEventListener('submit',event=>{
   event.preventDefault();const fields=Object.fromEntries(new FormData(event.target));
@@ -65,11 +70,17 @@ function showFactor(id,secret){
 async function load(){
   $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
   $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
-  if(staff&&!factor){const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);}
+  if(staff&&!factor){
+    try{
+      if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
+      const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);
+    }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+  }
   data=await api.hub('read',{},undefined,staff?'staff':'player');
   if(!staff&&!data.needsAcceptance){
     fill(await api.readProfile());
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
+    api.live(signal,updateNetwork);
   }
   draw();
 }
@@ -103,7 +114,7 @@ $('enroll').onclick=()=>run(async()=>{const f=await api.enroll();showFactor(f.id
 $('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut();}finally{signedOut();}});
 function draw(){
   $('workspace').hidden=false;
-  $('tabs').replaceChildren(...(data.needsAcceptance?[]:sections).map(name=>{
+  $('tabs').replaceChildren(...(data.needsAcceptance?[]:sections.filter(name=>name!=='Control'||data.role==='super')).map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
     b.setAttribute('aria-current',tab===name?'page':'false');
     b.onclick=()=>{selected=null;message('');go(name);};return b;
@@ -114,7 +125,8 @@ function draw(){
   }
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
-  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel,level,pick);
+  updateNetwork(live);
+  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel,level,pick);
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
@@ -137,12 +149,14 @@ function draw(){
       if(tab==='Games'&&action==='play')pick=Number(fields.pick);
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
-      const scope=tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
+      if(action==='toggle')fields.enabled=fields.enabled==='true';
+      const scope=['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
       const fingerprint=JSON.stringify([scope,action,fields]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
       retry=null;
-      if(scope==='challenge'){
+      if(scope==='center')center=next;
+      else if(scope==='challenge'){
         challengeEpoch++;duel=next;watchKey=action==='watch'?fields.viewer:null;
       }else if(scope==='demo')demo=next;
       else{data=next;page=Number(fields.page||0);}
@@ -157,6 +171,11 @@ function draw(){
   });
   $('welcome-skip')?.addEventListener('click',()=>$('welcome').close());
   $('welcome-add')?.addEventListener('click',()=>{tab='Wallet';draw();});
+  $('export-games')?.addEventListener('click',()=>{
+    const lines=['game,players,rounds,wins',...(center.report||[]).filter(r=>/^[a-z0-9]+$/.test(r.game)).map(r=>[r.game,+r.players,+r.rounds,+r.wins].join(','))];
+    const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));
+    link.download='solo-seven-days.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  });
   $('export')?.addEventListener('click',()=>{
     const csv=['metric,value',...Object.entries(data.metrics).map(([key,n])=>key+','+Number(n))].join('\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
@@ -187,7 +206,35 @@ async function pollChallenge(){
     }else message('Reconnecting to practice…');
   }finally{polling=false;}
 }
-setInterval(pollChallenge,6500);
+function updateNetwork(connected){
+  live=connected;
+  const el=$('network');if(!el)return;
+  el.hidden=!['Friends','Challenges','Inbox'].includes(tab);
+  el.dataset.live=String(connected&&!watchKey);
+  el.textContent=connected&&!watchKey?'Live updates':'Periodic updates';
+}
+function signal(){
+  clearTimeout(signalTimer);
+  signalTimer=setTimeout(async()=>{
+    if(!api.isSignedIn()||document.hidden)return;
+    if(roomBusy||busy||polling)return signal();
+    if(tab==='Challenges')pollChallenge();
+    if(tab==='Friends'){
+      if(room)roomRun('get',{roomId:room.id},true);
+      refresh();
+    }
+    if(tab==='Inbox'){
+      const version=epoch;
+      try{
+        const next=await api.hub('read',{},undefined,'center');
+        if(version===epoch&&!busy&&tab==='Inbox'&&!$('content').contains(document.activeElement)){center=next;draw();}
+      }catch{if(!api.isSignedIn())signedOut();}
+    }
+  },160);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!staff)signal();});
+setInterval(()=>{if(!live||watchKey)pollChallenge();},6500);
+setInterval(()=>{if(!staff&&['Challenges','Friends','Inbox'].includes(tab))signal();},30000);
 window.addEventListener('online',pollChallenge);
 let audio;
 function playTone(won){
@@ -200,7 +247,16 @@ function playTone(won){
     osc.connect(volume).connect(audio.destination);osc.start(start);osc.stop(start+.26);
   }catch{} // Browser audio policies can prevent playback.
 }
+function clock(el,expires,buttons){
+  if(!el)return;
+  const seconds=Math.max(0,Math.ceil((Date.parse(expires)-api.serverTime())/1000));
+  el.textContent=seconds?Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0')+' remaining':'Time expired · no winner';
+  el.dataset.urgent=String(seconds<=15);
+  if(!seconds)document.querySelectorAll(buttons).forEach(b=>b.disabled=true);
+}
 function countdown(){
+  if(room?.status==='active')clock($('turn-time'),room.expires_at,'#room-board button');
+  if(duel?.current?.phase==='active')clock($('pick-time'),duel.current.expires,'[data-act=pick] button');
   if(!$('countdown'))return;
   const t=Math.max(0,Date.parse(data.reset)-Date.now());
   $('countdown').textContent=t?new Date(t).toISOString().slice(11,19):'Refresh for today';
@@ -226,6 +282,7 @@ const roomPanel=document.querySelector('#online-room'),roomDetail=document.query
 let room=null,roomBusy=false,roomEpoch=0;
 function roomScreen(signedIn){roomPanel.hidden=!signedIn;if(!signedIn){room=null;roomEpoch++;roomPanel.querySelectorAll('form').forEach(form=>form.reset());roomError.textContent='';renderRoom();}}
 function renderRoom(){
+  if($('turn-time'))$('turn-time').hidden=room?.status!=='active';
   roomDetail.hidden=!room;roomPanel.querySelectorAll('button,input').forEach(el=>el.disabled=roomBusy);
   if(!room){roomBoard.replaceChildren();for(const id of ['room-id','room-invite','room-state'])document.getElementById(id).textContent='';return;}
   const open=['waiting','active'].includes(room.status),turn=room.status==='active'&&room.mark===room.next_mark;
@@ -234,6 +291,7 @@ function renderRoom(){
   document.querySelector('#room-state').textContent=room.status==='waiting'?'Waiting for your friend. You are X.':room.status==='active'?(turn?'Your turn ('+room.mark+')':'Friend’s turn. You are '+room.mark):room.status==='finished'?(room.winner==='draw'?'Draw.':room.winner===room.mark?'You won.':'Your friend won.'):'Room closed.';
   document.querySelector('#room-cancel').disabled=roomBusy||!open;
   roomBoard.replaceChildren(...Array.from(room.board,(mark,index)=>{const b=document.createElement('button');b.type='button';b.textContent=mark==='.'?'—':mark;b.setAttribute('aria-label','Cell '+(index+1)+(mark==='.'?', empty':', '+mark));b.disabled=roomBusy||!turn||mark!=='.';b.addEventListener('click',()=>roomRun('move',{roomId:room.id,cell:index+1,revision:room.revision}));return b;}));
+  countdown();
 }
 async function roomRun(action,args={},quiet=false){
   if(roomBusy||!api?.isSignedIn())return;
@@ -246,7 +304,7 @@ document.querySelector('#room-create').addEventListener('click',()=>roomRun('cre
 for(const [id,action,field] of [['room-join','join','invite'],['room-reopen','get','roomId']])document.querySelector('#'+id).addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;roomRun(action,{[field]:String(new FormData(form).get(field)).trim()});});
 document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomRun('get',{roomId:room.id}));
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
-setInterval(()=>{if(!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
+setInterval(()=>{if(!live&&!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
 try{
   if(!staff)practice=await import('./practice.mjs');
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});

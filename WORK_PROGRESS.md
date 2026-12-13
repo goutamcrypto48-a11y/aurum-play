@@ -22,3 +22,7 @@ Updated account-staging login, API, index and callback routing. Extended tests/a
 
 ## Player app after e3aa4a2
 Updated account-staging/{account.css,account.mjs,index.html,panel.mjs,practice.mjs,routes.mjs}, tests/practice.test.mjs, qa/browser.test.mjs and docs/screens. Added direct game entry, selectable picks, rules and result displays, optional audio, practice-only allocation preview, history and refresh at UTC rollover. Fixed duplicate request UI. 70 + 12 + 4 tests and both builds passed. 100-connection local run and cold restore passed. No schema or hosting changes. Next verify provider allowlists, consenting accounts and staff MFA. See docs/REMAINING-WORK.md. Identify this checkpoint by the latest main commit touching WORK_PROGRESS.md.
+
+## Live practice and staff controls after 10a53e0
+
+The commit containing this entry adds live.mjs, updates account-staging, staff/panel.mjs, qa/browser.test.mjs, qa/live.test.mjs and package.json, and records the applied staging migration 20261213083544. Covers private clocks and change signals, staff eligibility, game switches, notification inbox, referrals and seven-day CSV. Updated all five checkpoint documents. 70 standard, 17 database and 5 browser tests passed, plus local concurrency and cold restore. Next implement timed daily skill competition and game variants while waiting for real email and browser acceptance.
