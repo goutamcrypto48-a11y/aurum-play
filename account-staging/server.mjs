@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {createProfileApi,STAGING_ORIGIN} from './profile-api.mjs';
 import {routes,headers} from './routes.mjs';
+import {readEmailCallback} from './auth-input.mjs';
 export function createAccountStagingServer({staff=false,publishableKey=process.env.AURUM_STAGING_PUBLISHABLE_KEY||''}={}){
  const files=routes(staff);
  const config=publishableKey?{origin:STAGING_ORIGIN,publishableKey}:null;
@@ -12,7 +13,7 @@ export function createAccountStagingServer({staff=false,publishableKey=process.e
   const host=req.headers.host||'';if(host!=='127.0.0.1:'+req.socket.localPort)return reply(403,'Loopback staging only');
   if(!['GET','HEAD'].includes(req.method))return reply(405,'Read-only static server',undefined,{Allow:'GET, HEAD'});
   if(req.url==='/config.json')return config?reply(200,JSON.stringify(config),'application/json; charset=utf-8'):reply(503,'Staging not configured');
-  const callback=!staff&&/^\/\?code=[a-zA-Z0-9_.-]{16,512}$/.test(req.url);
+  const callback=req.url.startsWith('/?')&&readEmailCallback(req.url.slice(1),'',staff).code;
   const route=files.get(callback?'/':req.url);if(!route)return reply(404,'Not found');
   try{return reply(200,await readFile(route[0]),route[1],req.url==='/classic/'?{'Content-Security-Policy':"frame-ancestors 'none'; connect-src 'none'"}:{});}catch{return reply(500,'Staging unavailable');}
  });

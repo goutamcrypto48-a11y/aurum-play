@@ -1,8 +1,9 @@
 import {createProfileApi} from './profile-api.mjs';
+import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.mjs';
 import {render,sections} from './panel.mjs';
 import {demoPanel,centerPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
-const callback=new URLSearchParams(location.search).get('code');
+const callback=readEmailCallback(location.search,location.hash,staff);
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
@@ -32,6 +33,7 @@ function go(name){
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
+  confirmEmail=undefined;recovery=false;
   clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
@@ -66,7 +68,8 @@ async function run(work){
   }finally{clearTimeout(loading);document.body.classList.remove('loading');busy=false;document.querySelector('main').inert=false;}
 }
 function bind(id,fn){$(id)?.addEventListener('submit',event=>{
-  event.preventDefault();const fields=Object.fromEntries(new FormData(event.target));
+  event.preventDefault();if(busy||!api)return;
+  const fields=Object.fromEntries(new FormData(event.target));
   if(id!=='profile')event.target.reset();run(()=>fn(fields));
 });}
 function showFactor(id,secret){
@@ -94,6 +97,10 @@ async function load(){
 }
 bind('login',async({email,password})=>{
   const user=await api.signIn(email,password);
+  if(staff){
+    try{if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});}
+    catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+  }
   if(user.factor)return showFactor(user.factor);
   await load();
 });
@@ -102,18 +109,23 @@ bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
   message('Preferences saved.');
 });
-for(const id of ['signup','reset'])bind(id,async({email,password})=>{
-  recovery=id==='reset';confirmEmail=email;
-  if(recovery)await api.sendReset(email);else await api.register(email,password,true);
-  $('new-password').hidden=!recovery;$('confirm').elements.password.required=recovery;
+for(const id of ['signup','reset'])bind(id,async({email,password,accepted})=>{
+  const isRecovery=id==='reset';
+  if(isRecovery)await api.sendReset(email);else await api.register(email,password,hasSignupConsent(accepted));
+  recovery=isRecovery;confirmEmail=email;
+  $('new-password').hidden=!recovery;
+  for(const name of ['password','again']){
+    const input=$('confirm').elements[name];input.disabled=!recovery;input.required=recovery;
+  }
   mode('confirm');message('If eligible, you’ll receive an email. Open its link in this browser, or enter the code below.');
 });
 bind('change',async({password,again})=>{
-  if(password!==again)throw new Error('The two passwords do not match.');
-  await api.finishRecovery(password);mode('login');message('Password updated. Sign in again.');
+  await api.finishRecovery(matchingPassword(password,again));mode('login');message('Password updated. Sign in again.');
 });
-bind('confirm',async({code,password})=>{
-  await api.confirmCode(confirmEmail,code,recovery?password:undefined);
+bind('confirm',async({code,password,again})=>{
+  if(!confirmEmail)throw new Error('Request a new email before entering a code.');
+  await api.confirmCode(confirmEmail,code,recovery?matchingPassword(password,again):undefined);
+  confirmEmail=undefined;recovery=false;
   mode('login');message('Email verified. Sign in with your password.');
 });
 document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
@@ -363,8 +375,9 @@ try{
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
-  if(!staff&&callback)await run(async()=>{
-    const kind=await api.exchangeEmailLink(callback);
+  if(callback.invalid)message('Invalid or expired email link. Request a new email from this browser.',true);
+  if(callback.code)await run(async()=>{
+    const kind=await api.exchangeEmailLink(callback.code);
     mode(kind==='recover'?'change':'login');
     message(kind==='recover'?'Choose a new password within ten minutes.':'Email verified. Sign in with your password.');
   });

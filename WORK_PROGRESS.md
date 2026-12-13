@@ -46,3 +46,6 @@ Implemented the 17 archived durations and a single resumable server-side choice 
 - Latest main commit c657536 adds supabase/tests/auth_readiness.sql. No GitHub status checks or workflow_dispatch run are available for this commit. The workflow remains manual-only.
 - Remaining blockers: connected Chrome session is not exposing tabs in this turn; provider dashboard settings and actual email/MFA need a real interactive session and consenting identities. Two-device Realtime, hosted concurrency and restore, responsive visual acceptance and deployment remain open.
 - Vercel remains intentionally last. No public game URL exists yet. All balances are practice-only with no cash value; payments, purchases and payouts remain disabled.
+
+## Auth input hardening after eca49bdb
+Added a shared strict email callback parser, explicit signup consent value, OTP recovery password confirmation, and an early staff eligibility check before existing authenticator challenges. Updated local static routes and browser regression fixtures. Four focused Node input-validation tests passed locally; the complete private repository browser suite and provider acceptance still require execution. No Supabase provider settings or real users changed. Vercel unchanged.

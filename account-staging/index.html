@@ -17,10 +17,10 @@
 <div class="row"><button data-mode="login">Sign in</button><button data-mode="signup">Register</button><button data-mode="reset">Forgot password?</button></div>
 <form id="signup" hidden><label>Email<input name="email" type="email" autocomplete="username" required></label>
 <label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
-<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice below.</label><button>Send verification email</button></form>
+<label class="check"><input type="checkbox" name="accepted" value="yes" required>I accept the practice terms and privacy notice below.</label><button>Send verification email</button></form>
 <form id="reset" hidden><label>Account email<input name="email" type="email" required></label><button>Request reset email</button></form>
 <form id="confirm" hidden><label>Email code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
-<label id="new-password">New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"></label><button>Confirm code</button></form>
+<div id="new-password" hidden><label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" disabled></label><label>Repeat password<input type="password" name="again" minlength="12" maxlength="128" autocomplete="new-password" disabled></label></div><button>Confirm code</button></form>
 <form id="change" hidden><label>Choose a new password<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Repeat password<input type="password" name="again" required minlength="12" maxlength="128" autocomplete="new-password"></label><button>Update password</button></form>
 <details id="terms"><summary>Practice terms &amp; privacy · v1</summary><p>Use your own account. No purchases, wagering, cash conversion or payouts are available. Play fairly and keep invite codes private.</p><p>We use your verified email, profile, session, play history and activity records to operate this sandbox and investigate reports. Friends see your name and recent activity status. Authorized staff can review account and request records. Contact support from Settings about your data.</p></details>
 </div></section>

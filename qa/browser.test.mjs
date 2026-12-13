@@ -94,7 +94,11 @@ test('registration, confirmation and recovery forms',async()=>{
   if(start==='Register'){await field(p,'password','signup fixture only');await p.locator('#signup input[type=checkbox]').check();await click(p,'Send verification email');}
   else await click(p,'Request reset email');
   await field(p,'code','123456');
-  if(start!=='Register')await field(p,'password','new fixture only');
+  if(start!=='Register'){
+    await field(p,'password','new fixture only');await field(p,'again','wrong fixture');
+    await click(p,'Confirm code');await visible(p,'do not match');
+    await field(p,'code','123456');await field(p,'password','new fixture only');await field(p,'again','new fixture only');
+  }
   await click(p,'Confirm code');await visible(p,'Email verified');
  }
  await p.close();assert.deepEqual(errors,[]);
@@ -249,6 +253,9 @@ test('signup and recovery links bind to the requesting browser, strip query and 
    const [redirect,body]=issued.at(-1);
    assert.equal(redirect,player+'/');assert.equal(body.code_challenge_method,'s256');
    const callback=redirect+'?code='+code;
+   const beforeInvalid=exchanged.length;
+   await p.goto(callback+'#unexpected');await visible(p,'Invalid or expired email link');
+   assert.equal(exchanged.length,beforeInvalid);
    await p.goto(callback);
    await visible(p,signup?'Email verified':'Choose a new password within');
    assert.equal(p.url(),player+'/');

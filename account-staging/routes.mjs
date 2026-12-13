@@ -8,7 +8,7 @@ export function routes(staff){
  };
  const prefix=staff?'../staff/':'';
  add('/',prefix+'index.html');add('/panel.mjs',prefix+'panel.mjs');
- for(const path of ['account.css','live.mjs','account.mjs','profile-api.mjs','shared.mjs'])add('/'+path);
+ for(const path of ['account.css','live.mjs','account.mjs','profile-api.mjs','shared.mjs','auth-input.mjs'])add('/'+path);
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
  if(!staff){
    add('/practice.mjs');
