@@ -6,7 +6,7 @@ declare
  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); f uuid:=gen_random_uuid();
  sa uuid:=gen_random_uuid(); sb uuid:=gen_random_uuid(); sf uuid:=gen_random_uuid();
  ca text; cb text; cf text; pa jsonb; pb jsonb; r jsonb; rid uuid; req uuid;
- steps int[]:=array[1,4,2,5,3]; start_at timestamptz;
+ steps int[]:=array[1,4,2,5,3]; start_at timestamptz; challenge_id uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at,is_anonymous)
  select x,'fixture-'||x||'@example.invalid',now(),false from unnest(array[a,b,f]) x;
@@ -34,6 +34,16 @@ begin
  end loop;
  if r->>'winner' is distinct from 'X' then raise exception 'Incorrect match result'; end if;
  if public.practice_activity()#>>'{daily,0,score}' is distinct from '3' then raise exception 'Standings mismatch'; end if;
+ r:=public.practice_challenge('create',gen_random_uuid(),jsonb_build_object('game','k3','code',pb#>>'{player,code}'));
+ challenge_id:=(r#>>'{current,id}')::uuid;
+ perform set_config('request.jwt.claims',cb,true);
+ perform public.practice_challenge('join',gen_random_uuid(),jsonb_build_object('invite',r#>>'{current,invite}'));
+ perform public.practice_challenge('pick',gen_random_uuid(),jsonb_build_object('id',challenge_id,'pick',9));
+ perform set_config('request.jwt.claims',ca,true);
+ r:=public.practice_challenge('read',null,jsonb_build_object('id',challenge_id));
+ if r#>>'{current,guestPick}' is not null then raise exception 'Revealed early'; end if;
+ r:=public.practice_challenge('pick',gen_random_uuid(),jsonb_build_object('id',challenge_id,'pick',9));
+ if r#>>'{current,winner}' is distinct from 'draw' then raise exception 'Expected a draw'; end if;
  pa:=public.practice_hub('convert',gen_random_uuid(),'{"amount":10000}');
  req:=(pa#>>'{requests,0,id}')::uuid;
  perform set_config('request.jwt.claims',cb,true);

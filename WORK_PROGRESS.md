@@ -13,3 +13,6 @@ Added account-staging hub, separate staff/ panel, scripts/build-hub.mjs, tests f
 
 ## Activity after 1de76d7
 Added 20261213074923_player_activity.sql, supabase/tests/multiplayer_review.sql, qa/concurrency.mjs and expanded account-staging, QA, package scripts and docs. Tested and applied only player_activity. Staging fixtures rolled back. Local tests passed for 100 concurrent reads, conflicting holds, repeated requests, restore, rematch, device list and standings. Next expand multiplayer and verify real email/MFA. Live Auth is still untested.
+
+## Multiplayer checkpoint after 6cd960d
+Added supabase/migrations/20261213075534_private_challenges.sql, extended supabase/tests/multiplayer_review.sql, player panel and API, browser and challenge QA, email templates, package scripts and docs. All six applied SQL bodies matched the local source after normalization. Rehearsed and applied only the pending challenges migration. 65 + 12 + 3 automated tests passed and the 100-client concurrency and local restore harness passed separately. Both static builds passed. Chrome extension session and real email and staff identities remain unavailable. Next verify and configure email templates, then run real staging signup, recovery, MFA and two-player acceptance.

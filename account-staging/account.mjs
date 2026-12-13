@@ -4,15 +4,20 @@ import {demoPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
+let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let retry=null,selected=null,page=0,activity=null,reminder;
 function go(name){
+  challengeEpoch++;
+  if(name==='Challenges'){
+    run(async()=>{duel=await api.hub('read',{},undefined,'challenge');watchKey=null;tab=name;draw();});return;
+  }
   if(name==='Activity'||name==='Settings'){
     run(async()=>{activity=await api.activity();tab=name;draw();});
   }else{tab=name;draw();}
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
-  epoch++;clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  epoch++;challengeEpoch++;duel=watchKey=null;clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -93,7 +98,7 @@ function draw(){
   }));
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
-  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity);
+  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{selected=b.dataset.game;draw();});
   el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
@@ -108,12 +113,14 @@ function draw(){
       }
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
-      const scope=tab==='Demo'?'demo':staff?'staff':'player';
+      const scope=tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
       const fingerprint=JSON.stringify([scope,action,fields]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
       retry=null;
-      if(scope==='demo')demo=next;
+      if(scope==='challenge'){
+        challengeEpoch++;duel=next;watchKey=action==='watch'?fields.viewer:null;
+      }else if(scope==='demo')demo=next;
       else{data=next;page=Number(fields.page||0);}
       if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
@@ -134,6 +141,26 @@ function draw(){
   };
   countdown();
 }
+async function pollChallenge(){
+  if(document.hidden||busy||polling||tab!=='Challenges'||!duel||!api?.isSignedIn())return;
+  const version=challengeEpoch,current=duel.current;
+  if(current?.phase==='closed')return;
+  polling=true;
+  try{
+    const updated=await api.hub(watchKey?'watch':'read',watchKey?{viewer:watchKey}:current?{id:current.id}:{},undefined,'challenge');
+    if(version!==challengeEpoch||busy||tab!=='Challenges'||JSON.stringify(updated)===JSON.stringify(duel))return;
+    if(document.activeElement?.matches('input,select')&&!watchKey)return;
+    duel=updated;draw();
+  }catch(err){
+    if(version!==challengeEpoch||busy)return;
+    if(!api.isSignedIn())signedOut();
+    else if(err.status&&err.status!==429){
+      duel={rooms:[],current:null};watchKey=null;draw();message('Room unavailable. Refresh the room list.',true);
+    }else message('Reconnecting to practice…');
+  }finally{polling=false;}
+}
+setInterval(pollChallenge,6500);
+window.addEventListener('online',pollChallenge);
 function countdown(){
   if(!$('countdown'))return;
   const t=Math.max(0,Date.parse(data.reset)-Date.now());

@@ -4,8 +4,10 @@ Use main. PR #1 is merged, the old branch is behind 09e8e99. Check remote head f
 
 The original runtime contains five game families with 17 durations. Online tic-tac-toe is separate. The seven WebPs include two non-game images. The hub migration adds a seventh game, Sum Sprint, plus server-validated practice choices for all five local families. No real payments, payout, stakes or investment services.
 
-Five migrations applied to isolated staging. Latest version 20261213074923. Do not replay migrations or publish loopback servers. Vercel last.
+Six migrations applied to isolated staging. Latest version 20261213075534. Do not replay migrations or publish loopback servers. Vercel last.
 
 The authenticated player application uses account-staging with staff/ as an independent build. Browser checks use a disposable database and simulated Auth. Email provider enabled with confirmation required. Authenticated live email, MFA, two real sessions and deployment have not been verified. See README.md for commands.
 
 Activity shows session devices, personal badges, daily and weekly friend standings, completed match boards and rematches. A local PostgreSQL 17 concurrency and cold restore rehearsal is available. No live identities provisioned.
+
+The Challenges tab provides six simultaneous-pick multiplayer modes alongside the separate turn-based Friends game. Registration and recovery templates exist under supabase/templates and are not yet verified on the provider. Run npm run verify, test:db, test:browser and test:concurrency as described in README.md and DEPLOYMENT.md. No Vercel release.

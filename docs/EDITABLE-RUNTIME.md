@@ -4,4 +4,4 @@ The complete runtime lives under source-import/dist, preserving every original m
 
 From repository root, run npm run customer:dev -- --host 127.0.0.1 or npm run verify. The latter runs all tests, checks the source, packages the preview and compares bytes against the checked-in standalone file.
 
-61 tests passed locally in the Git-hash-matched branch layout. Hosted CI has not run. Applied staging migration SQL is archived under supabase/migrations; do not replay it on the existing project. Live auth, online match acceptance, integrated customer account, secure admin backend and deployment are still gated. No monetary features or paid resources.
+The original recovery baseline had 61 passing tests. Current counts, online builds and deployment gates are recorded in TEST-RESULTS.md and CURRENT-STATE.md. Do not replay applied migrations.

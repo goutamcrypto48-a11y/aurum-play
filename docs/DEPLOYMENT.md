@@ -13,3 +13,5 @@ Use npm run build:player and npm run build:staff separately. The allowlisted art
 No Aurum Play project was found on the visible Railway or Vercel accounts. No deployment attempted.
 
 20261213074923_player_activity also applied to staging. For disposable local concurrency and cold restore QA use npm ci --prefix qa and npm run test:concurrency with PGBIN pointing to PostgreSQL 17 binaries (initdb, postgres, pg_ctl). The runner uses a new private directory and random loopback-only SCRAM credentials. It never reads a project connection URL. This does not replace a provider backup.
+
+Version 20261213075534_private_challenges applied once. Final staging history contains six migrations. Email HTML is in supabase/templates/confirmation.html and recovery.html. Provider template settings and delivery are unverified. No public rollout until live acceptance.
