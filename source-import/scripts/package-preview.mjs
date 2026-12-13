@@ -1,0 +1,26 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+const root=process.cwd();
+const order=['ui','catalog','store','game-rules','games','pages','workflows','home','app'];
+const modules=[];
+for(const name of order){const source=await fs.readFile(path.join(root,'dist',name+'.js'),'utf8');modules.push(source.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,''));}
+const assets={};
+for(const id of ['hero','wingo','k3','fived','trx','motorace','rewards'])assets[id]='data:image/webp;base64,'+(await fs.readFile(path.join(root,'dist/assets',id+'.webp'))).toString('base64');
+const code=`(()=>{\n'use strict';\nwindow.AURUM_ASSETS=${JSON.stringify(assets)};\n${modules.join('\n\n')}\n})();`;
+await fs.mkdir(path.join(root,'output'),{recursive:true});
+await fs.writeFile(path.join(root,'output','bundle-check.cjs'),code);
+execFileSync(process.execPath,['--check',path.join(root,'output','bundle-check.cjs')],{stdio:'inherit'});
+const scriptHash=crypto.createHash('sha256').update(code).digest('base64');
+const css=(await Promise.all(['styles','pages','games','workflows','light'].map(name=>fs.readFile(path.join(root,'dist',name+'.css'),'utf8')))).join('\n').replaceAll('@charset "UTF-8";','');
+const logo='data:image/svg+xml;base64,'+(await fs.readFile(path.join(root,'dist/assets/aurum-mark.svg'))).toString('base64');
+let html=await fs.readFile(path.join(root,'dist/index.html'),'utf8');
+html=html.replace(/<link rel="stylesheet"[^>]*>/g,'').replace('<script type="module" src="./app.js"></script>',`<script>${code.replaceAll('./assets/aurum-mark.svg',logo)}</script>`).replace('</head>',`<style>${css}</style></head>`).replaceAll('./assets/aurum-mark.svg',logo);
+const actualCode=html.match(/<script>([\s\S]*)<\/script>/)[1];
+const actualHash=crypto.createHash('sha256').update(actualCode).digest('base64');
+html=html.replace("script-src 'self'",`script-src 'sha256-${actualHash}'`);
+const out=path.join(root,'output','Aurum-Play-V3-White-Preview.html');
+await fs.writeFile(out,html);
+await fs.unlink(path.join(root,'output','bundle-check.cjs'));
+console.log(JSON.stringify({preview:out,bytes:Buffer.byteLength(html),embeddedImages:Object.keys(assets).length,scriptHash:actualHash}));

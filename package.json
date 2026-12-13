@@ -8,7 +8,11 @@
     "dev": "node dev-server.mjs",
     "admin:preview": "node admin-preview/server.mjs",
     "account:staging": "node account-staging/server.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs source-import/tests/*.test.mjs",
+    "customer:dev": "npm --prefix source-import run dev --",
+    "customer:check": "npm --prefix source-import run check",
+    "customer:build": "npm --prefix source-import run build",
+    "verify": "npm test && npm run customer:check && npm run customer:build && node scripts/verify-preview.mjs"
   },
   "engines": {
     "node": ">=20"
