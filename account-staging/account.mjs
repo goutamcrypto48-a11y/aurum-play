@@ -7,8 +7,13 @@ if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
+let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
 function go(name){
+  if(name==='Games'){selected=null;pick=undefined;}
+  if(!staff&&name==='Compound'&&Date.parse(data.reset)<=Date.now()){
+    run(async()=>{data=await api.hub('read');tab=name;draw();});return;
+  }
   challengeEpoch++;
   if(name==='Challenges'){
     run(async()=>{duel=await api.hub('read',{},undefined,'challenge');watchKey=null;tab=name;draw();});return;
@@ -19,7 +24,7 @@ function go(name){
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
-  epoch++;challengeEpoch++;duel=watchKey=null;clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -100,13 +105,22 @@ function draw(){
   $('workspace').hidden=false;
   $('tabs').replaceChildren(...(data.needsAcceptance?[]:sections).map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
+    b.setAttribute('aria-current',tab===name?'page':'false');
     b.onclick=()=>{selected=null;message('');go(name);};return b;
   }));
+  const tabs=$('tabs'),active=tabs.querySelector('[aria-current=page]');
+  if(active&&tabs.scrollWidth>tabs.clientWidth){
+    tabs.scrollLeft=active.offsetLeft-tabs.firstElementChild.offsetLeft-(tabs.clientWidth-active.clientWidth)/2;
+  }
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
-  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel);
+  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel,level,pick);
+  if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-  el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{selected=b.dataset.game;draw();});
+  el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
+    selected=b.dataset.game;pick=undefined;tab='Games';draw();
+    el.querySelector('.arena')?.scrollIntoView({block:'start'});
+  });
   el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
   el.querySelectorAll('form[data-act]').forEach(form=>form.onsubmit=e=>{
     e.preventDefault();
@@ -115,8 +129,12 @@ function draw(){
     run(async()=>{
       if(fields.amount!==undefined){
         if(!/^\d{1,11}(\.\d{1,2})?$/.test(fields.amount))throw new Error('Use up to two decimal places.');
-        fields.amount=Math.round(Number(fields.amount)*100);
+        fields.amount=staff?Math.round(Number(fields.amount)*100):practice.hundredths(fields.amount);
+        if(!staff&&action==='allocate'&&(fields.amount>data.player.practice||fields.amount+data.player.compound>1e12))
+          throw new Error('Not enough available practice points.');
       }
+      if(tab==='Games'&&action==='puzzle')level=fields.level;
+      if(tab==='Games'&&action==='play')pick=Number(fields.pick);
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
       const scope=tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
@@ -130,7 +148,11 @@ function draw(){
       else{data=next;page=Number(fields.page||0);}
       if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
-      draw();message(action==='read'?'Updated.':'Saved.');
+      draw();message(action==='read'?'Updated.':action==='play'||action==='puzzle'?'':'Saved.');
+      if(tab==='Games'&&action==='play'){
+        el.querySelector('.round-end')?.scrollIntoView({block:'nearest'});
+        if(profile.elements.sound_enabled.checked)playTone(data.games?.[0]?.won);
+      }
     });
   });
   $('welcome-skip')?.addEventListener('click',()=>$('welcome').close());
@@ -167,6 +189,17 @@ async function pollChallenge(){
 }
 setInterval(pollChallenge,6500);
 window.addEventListener('online',pollChallenge);
+let audio;
+function playTone(won){
+  try{
+    audio??=new AudioContext();
+    const osc=audio.createOscillator(),volume=audio.createGain(),start=audio.currentTime;
+    osc.type='sine';osc.frequency.value=won?525:330;
+    osc.frequency.setValueAtTime(won?785:294,start+.08);
+    volume.gain.setValueAtTime(.045,start);volume.gain.exponentialRampToValueAtTime(.0001,start+.25);
+    osc.connect(volume).connect(audio.destination);osc.start(start);osc.stop(start+.26);
+  }catch{} // Browser audio policies can prevent playback.
+}
 function countdown(){
   if(!$('countdown'))return;
   const t=Math.max(0,Date.parse(data.reset)-Date.now());
@@ -174,13 +207,20 @@ function countdown(){
 }
 async function refresh(){
   const current=epoch;
-  if(!api?.isSignedIn()||!data||busy)return;
+  if(!api?.isSignedIn()||!data||busy||data.needsAcceptance)return;
   try{
     const next=await api.hub('read',{page},undefined,staff?'staff':'player');
-    if(current===epoch&&!busy){data=next;if(tab==='Friends'&&!$('content').contains(document.activeElement))draw();}
+    if(current===epoch&&!busy){
+      if($('content').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea'))return;
+      data=next;
+      if(!staff&&['Home','Friends','Wallet','Compound'].includes(tab))draw();
+    }
   }catch{if(!api.isSignedIn())signedOut();}
 }
 setInterval(()=>{if(!$('exit').hidden&&!api?.isSignedIn()){signedOut();message('Session expired. Sign in again.');}countdown();},1000);
+setInterval(()=>{
+  if(!document.hidden&&!staff&&data?.reset&&Date.parse(data.reset)<=Date.now()&&['Home','Compound'].includes(tab))refresh();
+},30000);
 window.addEventListener('online',()=>{refresh();if(room)roomRun('get',{roomId:room.id});});
 const roomPanel=document.querySelector('#online-room'),roomDetail=document.querySelector('#room-detail'),roomBoard=document.querySelector('#room-board'),roomError=document.querySelector('#room-error');
 let room=null,roomBusy=false,roomEpoch=0;
@@ -208,6 +248,7 @@ document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomR
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
 setInterval(()=>{if(!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
 try{
+  if(!staff)practice=await import('./practice.mjs');
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();

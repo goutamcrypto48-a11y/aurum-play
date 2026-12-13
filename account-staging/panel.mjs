@@ -1,28 +1,14 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
 export const sections=['Home','Games','Challenges','Wallet','Compound','Friends','Activity','Settings','Demo'];
-const games=[
- ['wingo','Win Go','Choose a digit',0,9],['fived','5D','Predict the first of five digits',0,9],
- ['k3','K3','Choose the total of three dice',3,18],['trx','Trx Win Go','Choose a digit',0,9],
- ['motorace','MotoRace','Pick the winning rider',1,5],['sum','Sum Sprint','Solve the sum within five minutes']
-];
+import {games,gallery,play,compound} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
-const gallery=()=>'<div class="gallery">'+games.map(([id,title])=>`<button data-game="${id}">${id==='sum'?'<span>8 + 7</span>':'<img alt="" src="/assets/'+id+'.webp">'}${title}</button>`).join('')+'<button data-tab="Friends"><span>× ○ ×</span>Tic-tac-toe</button></div>';
-function play(d,id){
- const game=games.find(g=>g[0]===id);
- if(!game)return '';
- const [,title,help,min,max]=game,q=d.puzzle,last=d.games?.find(x=>x.game===id);
- const controls=id==='sum'?form('puzzle','<label>Difficulty<select name="level"><option>easy</option><option>medium</option><option>expert</option></select></label>','New puzzle')+
- (q?form('play',hidden('game',id)+hidden('challenge',q.challenge)+`<label>${Number(q.a)} + ${Number(q.b)} = ?<input type="number" name="pick" required></label>`,'Check answer'):''):
- form('play',hidden('game',id)+`<label>${help}<select name="pick">${Array.from({length:max-min+1},(_,i)=>'<option>'+(i+min)+'</option>').join('')}</select></label>`,'Play round');
- return card(title,'<p>'+esc(help)+'. No points at stake.</p>'+controls+(last?`<p class="result">${last.won?'Correct':'Try again'} · ${esc(last.outcome)}<small>Your pick · ${Number(last.pick)}</small></p>`:''));
-}
-function task(d){
+function task(d,inCompound=false){
  const t=d.today||d.settings,done=t.task==='login'?Number(!!d.today):Number((t.task==='skill'?t.skill:t.rounds)||0);
  const name={login:'Sign in',round:'Complete a solo round',skill:'Solve a Sum Sprint puzzle'}[t.task];
  return card('Daily task',`<p>${name} · ${done} / ${t.required}</p><progress value="${Math.min(t.required,done)}" max="${t.required}"></progress>
  <p>${Math.min(100,Math.floor(done*100/t.required))}% complete · Resets in <b id="countdown"></b></p>`+
- (t.paid_at?'<b>Credited +'+points(t.reward)+'</b>':d.settings.paused?'<p>Rewards paused</p>':done>=t.required&&d.player.compound?form('claim','','Process reward'):tab(done>=t.required?'Compound':'Games',done>=t.required?'Allocate points':'Start playing')));
+ (t.paid_at?'<b>Credited +'+points(t.reward)+'</b>':d.settings.paused?'<p>Rewards paused</p>':done>=t.required&&d.player.compound?form('claim','','Process reward'):done>=t.required&&inCompound?'<p>Allocate practice points and process today’s reward before the reset.</p>':tab(done>=t.required?'Compound':'Games',done>=t.required?'Allocate points':'Start playing')));
 }
 function requests(d){
  return card('Request updates',refresh+list(d.requests,r=>`<b>${points(r.amount)} · ${esc(r.status.replace('_',' '))}</b><small>${esc(r.id)}</small>`+
@@ -47,27 +33,29 @@ function activityPanel(a,stats){
  '<details><summary>See every move</summary><div class="boards">'+m.boards.map(board=>'<div class="mini">'+[...board].map(cell=>'<span>'+esc(cell)+'</span>').join('')+'</div>').join('')+'</div></details>'+
  (m.rematch?form('invite',hidden('code',m.rematch),'Request rematch'):'')));
 }
-export function render(d,view,selected,page,activity,duel){
+export function render(d,view,selected,page,activity,duel,level,pick){
  if(d.needsAcceptance)return card('Start free practice','<p>Practice terms & privacy · v1</p><p>Use your own account and play fairly. All credits are virtual. We store profile, device sessions, activity and request records to operate practice games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice.</label>','Enter practice'));
  const a=d.player,t=d.today||d.settings;
  const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+metric('Test purchases',points(a.sandbox))+metric('Compound',points(a.compound))+'</div>';
  const alert=d.settings.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
- if(view==='Wallet')return banner+metrics+card('Add coins','<p>Sandbox only · Proposed ₹1 per coin, minimum 100. No charge. Test purchases stay separate.</p>'+form('topup',amount('Test coins',100,'1'),'Simulate top-up'))+
- card('Convert My Coins','<p>Reserves practice points for a sandbox review. Rejection or cancellation returns them. Completion consumes the hold. No payout.</p>'+form('convert',amount('Practice points'),'Submit request'))+requests(d)+
+ if(view==='Wallet')return banner+metrics+card('Add coins','<p>Sandbox only · Proposed ₹1 per coin, minimum 100. No charge. Test purchases stay separate.</p>'+form('topup',amount('Test coins',100,'1').replace('min="100"','min="100" max="100000"'),'Simulate top-up'))+
+ card('Convert My Coins','<p>Reserves practice points for a sandbox review. Rejection or cancellation returns them. Completion consumes the hold. No payout.</p>'+(d.requests?.some(r=>['pending','approved','under_review'].includes(r.status))?'<p>You already have an open request. See its status below.</p>':a.practice>=100?form('convert',amount('Practice points').replace('min="1"','min="1" max="'+a.practice/100+'"'),'Submit request'):'<p>At least one available practice point is required.</p>'))+requests(d)+
  card('Transaction history',ledger(d.ledger)+(page?form('read',hidden('page',page-1),'Newer'):'')+(d.ledger?.length===20?form('read',hidden('page',page+1),'Older'):''));
- if(view==='Compound')return banner+card('Compound practice',metrics+`<p>Earned ${points(a.earned)} · ${t.bps/100}% after today’s task. No task means zero. No cash value.</p>
- <p>Next eligible reward estimate · ${points(Math.round(a.compound*t.bps/10000))}</p>`+
- form('allocate',amount('Move practice points permanently'),'Allocate'))+task(d)+card('Last 14 active days',list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><meter min="0" max="${Math.max(1,...d.days.map(y=>y.reward||0))}" value="${Number(x.reward||0)}"></meter>`))+refresh;
+ if(view==='Compound')return banner+compound(d,task(d,true));
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games')return banner+gallery()+play(d,selected)+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games')return banner+(selected?play(d,selected,level,pick)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,d.stats);
  if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
  form('ticket','<label>Contact support<input name="message" minlength="3" maxlength="500" required></label>','Send ticket')+list(d.tickets,t=>esc(t.message)+' · '+esc(t.reply||'Awaiting reply'))+
  form('exclude','<label class="check"><input type="checkbox" required>Pause games and top-ups for 24 hours. I cannot undo this.</label>','Start break'));
  return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>10,000 free practice points are ready. Optional sandbox top-ups start at 100 test coins at a proposed ₹1 each. No charge or payouts.</p><div class="row"><button id="welcome-add">Explore top-ups</button><button id="welcome-skip">Maybe later</button></div></dialog>
- <section class="intro"><div><p class="eyebrow">VIRTUAL COINS · NO CASH VALUE</p><h1>${points(a.practice+a.promo+a.sandbox)}</h1>${tab('Wallet','View wallet')}</div><img alt="" src="/assets/rewards.webp"></section>`+metrics+
+ <section class="lobby-hero"><div><small>AVAILABLE PRACTICE POINTS</small><h1>${points(a.practice)}</h1><p>Virtual only · No cash value</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
+ <div class="quick-links"><button data-tab="Compound"><small>Compound</small><strong>${points(a.compound)}</strong><span>Earned +${points(a.earned)}</span></button>
+ <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
+ <button data-tab="Wallet"><small>Total virtual coins</small><strong>${points(a.practice+a.promo+a.sandbox)}</strong><span>Includes test &amp; promo</span></button></div>
+ <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}`+
  '<div class="split">'+task(d)+card('Solo record','<h2>'+d.stats.won+' wins · '+(d.stats.played-d.stats.won)+' losses</h2><p>'+d.stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>'+requests(d)+'<a href="/classic/" target="_blank" rel="noopener">Open offline arcade · independent local progress ↗</a>';
 }
 function challengePanel(state,friends){

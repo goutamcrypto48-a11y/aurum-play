@@ -1,0 +1,99 @@
+import {esc,points,when,card,form,hidden,list} from './shared.mjs';
+
+export const games=[
+ ['wingo','Win Go','Choose a digit',0,9],['fived','5D','Predict the first of five digits',0,9],
+ ['k3','K3','Choose the total of three dice',3,18],['trx','Trx Win Go','Choose a digit',0,9],
+ ['motorace','MotoRace','Pick the winning rider',1,5],['sum','Sum Sprint','Solve the sum within five minutes']
+];
+const tutorial={
+ wingo:'Choose one number from 0 to 9. The server draws one digit. An exact match wins.',
+ fived:'Choose a digit for the leftmost position. All five digits are revealed together. Only the first decides your result.',
+ k3:'Choose a total from 3 to 18. The server rolls three six-sided dice. Your pick must match their sum.',
+ trx:'Pick a digit from 0 to 9. The server draws an independent number for this round. An exact match wins.',
+ motorace:'Pick a rider from 1 to 5. Each rider has the same chance of finishing first. The result is set before the finish animation.',
+ sum:'Choose a difficulty and start a puzzle. Enter the total within five minutes. A new puzzle replaces the old one.'
+};
+export const gallery=(rail=false)=>'<div class="gallery'+(rail?' game-rail':'')+'">'+games.map(([id,title])=>
+ `<button data-game="${id}">${id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img alt="" src="/assets/'+id+'.webp">'}${title}</button>`).join('')+
+ '<button data-tab="Friends"><span class="xo-art" aria-hidden="true">× ○ ×</span>Tic-tac-toe</button></div>';
+
+function outcome(r){
+ const digits=String(r.outcome).match(/\d/g)||[];
+ let art='';
+ if(r.game==='k3')art=digits.slice(0,3).map(n=>'<span class="die">'+String.fromCodePoint(0x267f+Number(n))+'</span>').join('');
+ if(['wingo','trx','fived'].includes(r.game))art=digits.slice(0,5).map(n=>'<span class="orb">'+n+'</span>').join('');
+ if(r.game==='motorace')art='<span class="finish">⚑  '+esc(r.outcome)+'</span>';
+ return `<div class="round-end" role="status"><div aria-hidden="true">${art}</div>
+ <b>${r.won?'Correct':'Try again'} · ${esc(r.outcome)}</b><small>Your pick · ${Number(r.pick)} · ${when(r.at)}</small></div>`;
+}
+export function play(d,id,level='easy',pick){
+ const game=games.find(g=>g[0]===id);
+ if(!game)return '';
+ const [,title,help,min,max]=game,q=d.puzzle,last=d.games?.find(x=>x.game===id);
+ const face=id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img src="/assets/'+id+'.webp" alt="">';
+ const choice=Number.isInteger(pick)&&pick>=min&&pick<=max?pick:min;
+ let controls;
+ if(id==='sum'){
+   controls=form('puzzle','<label>Difficulty<select name="level">'+['easy','medium','expert'].map(l=>'<option '+(level===l?'selected':'')+'>'+l+'</option>').join('')+'</select></label>','New puzzle');
+   if(q)controls+=form('play',hidden('game',id)+hidden('challenge',q.challenge)+`<label>${Number(q.a)} + ${Number(q.b)} = ?<input type="number" min="2" max="400" name="pick" inputmode="numeric" required></label>`,'Check answer');
+ }else{
+   const options=Array.from({length:max-min+1},(_,i)=>`<label><input type="radio" name="pick" value="${i+min}" ${choice===i+min?'checked':''}><span>${i+min}</span></label>`).join('');
+   controls=form('play',hidden('game',id)+`<fieldset><legend>${help}</legend><div class="pick-grid ${id==='k3'?'dice-grid':''}">${options}</div></fieldset>`,'Play round');
+ }
+ return `<section class="panel arena"><div class="game-title">${face}<div><small>SOLO PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
+ <p>${tutorial[id]} No points at stake.</p>${controls}${last?outcome(last):''}</section>`;
+}
+export function rewardPreview(balance,bps){
+ if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');
+ return Number((BigInt(balance)*BigInt(bps)+5000n)/10000n);
+}
+export function hundredths(raw){
+ if(typeof raw!=='string'||!/^\d{1,11}(?:\.\d{1,2})?$/.test(raw))throw new Error('Use up to two decimal places.');
+ const [whole,part='']=raw.split('.');
+ return Number(whole)*100+Number(part.padEnd(2,'0'));
+}
+export function allocationPreview(a,t,input){
+ const amount=hundredths(input);
+ if(amount<100||amount>a.practice||a.compound+amount>1e12)throw new Error('Choose at least 1 point within the available practice balance.');
+ return {amount,remaining:a.practice-amount,total:a.compound+amount,bonus:rewardPreview(a.compound+amount,t.bps)};
+}
+function chart(days){
+ if(!days?.length)return '<p class="note">Complete a task to see your history here.</p>';
+ const max=Math.max(1,...days.map(d=>d.reward||0));
+ return '<div class="reward-chart">'+[...days].reverse().map(day=>{
+   const amount=Number(day.reward||0);
+   const height=Math.round(80*amount/max);
+   return `<div><svg viewBox="0 0 28 90" aria-hidden="true"><rect x="4" y="2" width="20" height="85" rx="7" fill="currentColor" opacity=".12"/><rect x="4" y="${87-height}" width="20" height="${height}" rx="6" fill="currentColor"/></svg><small>${esc(day.day.slice(-2))}</small></div>`;
+ }).join('')+'</div>';
+}
+export function compound(d,task){
+ const a=d.player,t=d.today||d.settings,limit=Math.min(a.practice,1e12-a.compound);
+ const blocked=d.settings.maintenance||Date.parse(a.excluded_until)>Date.now();
+ const rate=t.paid_at?d.settings.bps:t.bps;
+ const allocate=blocked?'<p>Allocations are paused.</p>':limit<100?'<p>No more practice points available to allocate.</p>':
+   form('allocate',`<label>Move practice points permanently<input name="amount" type="number" inputmode="decimal" min="1" max="${limit/100}" step=".01" required></label>
+   <div class="shortcuts">${[25,50,100].map(n=>`<button type="button" class="secondary" data-fraction="${n}">${n}%</button>`).join('')}</div>
+   <output id="allocation-estimate" aria-live="polite">Choose how many points to move. You cannot undo this.</output>`,'Allocate');
+ const help=d.settings.paused?'Rewards are paused.':t.paid_at?'Today’s reward has already been credited. New allocations count toward the next eligible day.':'Only a completed task earns points. Missed days earn zero.';
+ return `<section class="compound-hero"><div><small>COMPOUND · PRACTICE ONLY</small><h1>${points(a.compound)}</h1><p>Earned +${points(a.earned)} · ${rate/100}% per eligible day</p></div><div><b>Next eligible reward estimate · ${points(rewardPreview(a.compound,rate))}</b><p>${help}</p><small>Virtual points only. No cash value.</small></div></section>
+ <div class="split">${card('Allocate points','<p><b>'+points(a.practice)+'</b> practice points available. Test purchases and promotions are separate.</p>'+allocate)}${task}</div>`+
+ card('Last 14 active days',chart(d.days)+list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><small>${x.paid_at?'Based on '+points(x.basis)+' points at '+Number(x.bps)/100+'%':'No reward credited'}</small>`))+
+ form('read','','Refresh');
+}
+export function wireAllocation(el,d){
+ const input=el.querySelector('[data-act=allocate] input[name=amount]');
+ if(!input)return;
+ const output=el.querySelector('#allocation-estimate');
+ const rule=d.today?.paid_at?d.settings:d.today||d.settings;
+ input.oninput=()=>{
+   try{
+     const v=allocationPreview(d.player,rule,input.value);
+     output.textContent='After allocation · Practice '+points(v.remaining)+' · Compound '+points(v.total)+
+       (d.settings.paused?' · Rewards paused':' · Next eligible reward +'+points(v.bonus))+'. This move is permanent.';
+   }catch(error){output.textContent=error.message;}
+ };
+ el.querySelectorAll('[data-fraction]').forEach(btn=>btn.onclick=()=>{
+   input.value=(Math.max(100,Math.floor(Math.min(d.player.practice,1e12-d.player.compound)*Number(btn.dataset.fraction)/100))/100).toFixed(2);
+   input.oninput();
+ });
+}

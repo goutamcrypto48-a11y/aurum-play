@@ -60,8 +60,8 @@ test('registration, confirmation and recovery forms',async()=>{
  const p=await open('eve',375);
  for(const start of ['Register','Forgot password?']){
   await click(p,start);await field(p,'email','test@example.invalid');
-  if(start==='Register'){await field(p,'password','signup fixture only');await p.locator('#signup input[type=checkbox]').check();await click(p,'Send verification code');}
-  else await click(p,'Request a reset code');
+  if(start==='Register'){await field(p,'password','signup fixture only');await p.locator('#signup input[type=checkbox]').check();await click(p,'Send verification email');}
+  else await click(p,'Request reset email');
   await field(p,'code','123456');
   if(start!=='Register')await field(p,'password','new fixture only');
   await click(p,'Confirm code');await visible(p,'Email verified');
@@ -72,6 +72,11 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
  await login(a);await login(b);await login(s,true);
  if(process.env.QA_CAPTURE)for(const [page,label] of [[a,'phone'],[b,'tablet'],[s,'staff']])await page.screenshot({path:'/tmp/aurum-'+label+'.png'});
+ await a.locator('[data-game=k3]').click();
+ await visible(a,'Choose a total from 3 to 18');
+ await a.locator('.pick-grid input[value="11"]').check();
+ assert.equal(await a.locator('.pick-grid input:checked').inputValue(),'11');
+ if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/k3-mobile.png'});
  await click(a,'Wallet');await field(a,'amount',100);await click(a,'Simulate top-up');await visible(a,'Sandbox purchase');
  await a.locator('[data-act=convert] input').fill('200');await click(a,'Submit request');await visible(a,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');await visible(s,'under review');
@@ -80,10 +85,15 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
    await s.locator('[data-status='+label.replace(' ','_')+']').waitFor({state:'detached'});
  }
  await click(a,'Refresh');await visible(a,'completed');
- await click(a,'Compound');await field(a,'amount','1000');await click(a,'Allocate');await visible(a,'Next eligible reward estimate · 30');
+ await click(a,'Compound');await click(a,'25%');await visible(a,'Practice 7,350 · Compound 2,450');
+ await field(a,'amount','1000');await visible(a,'Practice 8,800 · Compound 1,000');
+ if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/compound-mobile.png',fullPage:true});
+ await click(a,'Allocate');await visible(a,'Next eligible reward estimate · 30');
  await click(a,'Games');
  for(const id of ['wingo','k3','fived','motorace','trx']){
-  await a.locator('[data-game='+id+']').click();await click(a,'Play round');await visible(a,'Your pick');await viewport(a);
+  await a.locator('[data-game='+id+']').click();if(id==='k3')await a.locator('.pick-grid input[value="12"]').check();
+  await click(a,'Play round');await visible(a,'Your pick');
+  if(id==='k3'){await visible(a,'Your pick · 12');assert.equal(await a.locator('.die').count(),3);}await viewport(a);
  }
  await a.locator('[data-game=sum]').click();
  await click(a,'New puzzle');await a.locator('input[name=pick]').waitFor();
@@ -164,7 +174,7 @@ test('signup and recovery links bind to the requesting browser, strip query and 
      await field(p,'password','fixture signup only');
      await p.locator('#signup input[type=checkbox]').check();
    }
-   await click(p,signup?'Send verification code':'Request a reset code');
+   await click(p,signup?'Send verification email':'Request reset email');
    await visible(p,'Open its link');
    const [redirect,body]=issued.at(-1);
    assert.equal(redirect,player+'/');assert.equal(body.code_challenge_method,'s256');

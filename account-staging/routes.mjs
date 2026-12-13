@@ -11,6 +11,7 @@ export function routes(staff){
  for(const path of ['account.css','account.mjs','profile-api.mjs','shared.mjs'])add('/'+path);
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
  if(!staff){
+   add('/practice.mjs');
    for(const name of ['fived','hero','k3','motorace','rewards','trx','wingo'])add('/assets/'+name+'.webp','../source-import/dist/assets/'+name+'.webp');
    add('/classic/','../dist/index.html');add('/manifest.webmanifest');add('/sw.js');
  }

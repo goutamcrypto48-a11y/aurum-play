@@ -17,3 +17,5 @@ No Aurum Play project was found on the visible Railway or Vercel accounts. No de
 Version 20261213075534_private_challenges applied once. Final staging history contains six migrations. Email HTML is in supabase/templates/confirmation.html and recovery.html. Provider template settings and delivery are unverified. No public rollout until live acceptance.
 
 Player Auth now supports PKCE links in the normal Supabase confirmation and recovery emails. Set the actual player Site URL and exact allowed redirect URL including the trailing slash. Use the same browser profile for request and callback. Only a temporary verifier is stored locally. Tokens are memory-only. Numeric-code templates are an alternative. Avoid collecting callback query strings in analytics. Verify real emails before release.
+
+The player asset allowlist now includes practice.mjs. Confirm this module loads as JavaScript in the player build. The staff build excludes player-only game code. Both static builds passed locally. Neither server is intended for public hosting.

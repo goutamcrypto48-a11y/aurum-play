@@ -13,3 +13,5 @@ Activity shows session devices, personal badges, daily and weekly friend standin
 The Challenges tab provides six simultaneous-pick multiplayer modes alongside the separate turn-based Friends game. Registration and recovery templates exist under supabase/templates and are not yet verified on the provider. Run npm run verify, test:db, test:browser and test:concurrency as described in README.md and DEPLOYMENT.md. No Vercel release.
 
 Player signup and password reset support email links with browser-bound PKCE as well as numeric email templates. Links use the exact player origin with trailing slash. Real delivery and the allowed redirect list are unverified. A custom gateway is deferred. Keep all top-ups and admin reviews simulated.
+
+The online lobby now opens a game directly. Compound estimates use integer hundredths with half-up rounding and show the remaining practice balance before an irreversible allocation. Full mobile screenshots are in [screens](screens/README.md). Offline V3 stays byte-identical. Real collections, redeemable coins and payouts remain disabled. Custom payments are outside this checkpoint.

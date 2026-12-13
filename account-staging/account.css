@@ -34,3 +34,76 @@ article{padding:16px 0;border-top:1px solid #f0e8de}article p{margin:8px 0;line-
 body.night{color:#fcf4e1;background:#181711;--brand:#89602b;--line:#574730}
 .night :is(.panel,.intro,nav,.metric,dialog,article,.result,#status){background:#28251e;color:#fbf4e6;border-color:#584829}
 .night :is(.note,.eyebrow,small,a,summary,footer){color:#ebcb92}
+/* Verified practice lobby */
+.lobby-hero,.compound-hero{border-radius:24px;padding:clamp(22px,4vw,38px);margin-bottom:16px;overflow:hidden}
+.lobby-hero{color:#fffaf0;background:#170f17 url('/assets/hero.webp') right center/auto 120% no-repeat;box-shadow:0 12px 28px #4325131a}
+.lobby-hero small,.compound-hero small{font-weight:700;letter-spacing:.1em}
+.lobby-hero small{color:#f4ce85}.lobby-hero h1,.compound-hero h1{font-size:clamp(2.8rem,6vw,4rem);margin:6px 0;line-height:1.12}
+.lobby-hero p{color:#ebdacc;margin:0;font-size:.9rem}.lobby-hero .row{margin:22px 0 0}
+.lobby-hero .row button:first-child{background:linear-gradient(130deg,#ffe9b9,#e9b661);color:#3b2605;border-color:#f9db9a}
+.lobby-hero .row button+button{background:#211725be;color:#fff7e5;border-color:#b18a55}
+.quick-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.quick-links button{text-align:left;background:linear-gradient(115deg,#fff,#fff9ef);color:#362a1d;border:1px solid #e7d8be;padding:18px;position:relative;overflow-wrap:anywhere}
+.quick-links button:after{content:'↗';position:absolute;right:12px;top:12px;color:#875813}
+.quick-links span{font-weight:450;font-size:.83rem;color:#695946}
+.quick-links strong{display:block;margin:5px 0;font-size:1.3rem}
+.game-heading,.game-title{display:flex;align-items:center;gap:14px}
+.game-heading{margin:26px 0 14px}.game-heading h2,.game-title h2{margin:0}
+.game-heading button,.game-title button{margin-left:auto}
+.gallery.game-rail{display:flex;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.game-rail button{flex:1 0 115px;scroll-snap-align:start;border-radius:14px;font-size:.92rem}
+.game-rail :is(span,img){aspect-ratio:1.1}
+.gallery .math-art,.math-art,.gallery .xo-art{color:#ffe6a2;background:radial-gradient(circle at 50% 20%,#276f72,#10203c);letter-spacing:.03em;font:bold 1.65rem Georgia,serif}
+.gallery .xo-art{background:radial-gradient(circle at 30% 20%,#945999,#241033)}
+.game-title img,.game-title .math-art{width:72px;height:72px;border-radius:16px;object-fit:cover;display:grid;place-items:center;font-size:1.1rem}
+.game-title small{font-size:.68rem;letter-spacing:.1em}.arena{scroll-margin-top:12px}
+.arena fieldset{min-width:0;border:0;margin:0;padding:0}
+.arena legend{font-weight:660;margin-bottom:12px;padding:0}
+.pick-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.pick-grid.dice-grid{grid-template-columns:repeat(8,1fr)}
+.pick-grid label{display:block;position:relative;cursor:pointer}
+.pick-grid input{position:absolute;opacity:0;inset:0;margin:0;height:100%;cursor:pointer}
+.pick-grid span{display:grid;place-items:center;height:52px;color:#64421a;background:#fffbf5;border:1px solid #e3d5be;border-radius:13px;font-size:1.15rem;font-weight:700}
+.pick-grid input:checked+span{background:linear-gradient(145deg,#ffe8ae,#dfac58);border-color:#8a5819;color:#372004;box-shadow:inset 0 1px 0 #fff7e3}
+.pick-grid input:focus-visible+span{outline:3px solid #7a4c12;outline-offset:2px}
+.round-end{margin-top:16px;padding:16px;border-radius:16px;background:#faf5e8;color:#573b17;text-align:center;overflow:hidden}
+.round-end>div{display:flex;gap:6px;justify-content:center;align-items:center}
+.round-end b{display:block;margin:9px 0 3px}
+.round-end .orb,.round-end .die,.finish{display:grid;place-items:center;animation:reveal .38s ease-out both}
+.orb{border-radius:50%;width:40px;height:40px;font-weight:bold;color:white;background:radial-gradient(circle at 32% 22%,#f2c78a,#b56e20 52%,#43250e)}
+.die{font:3.2rem/1 system-ui}.round-end .finish{animation-name:finish;animation-duration:.5s;font-weight:800}
+@keyframes reveal{from{transform:rotate(-60deg) scale(.7);opacity:.1}}
+@keyframes finish{from{transform:translateX(-90%)}}
+.compound-hero{background:linear-gradient(115deg,#fff9ec,#f6e4c0);border:1px solid #e6cda0;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center;overflow-wrap:anywhere}
+.compound-hero p{margin:8px 0;line-height:1.45}
+.shortcuts{display:flex;gap:8px}.shortcuts button{flex:1}
+#allocation-estimate{color:#6b593d;line-height:1.55;font-size:.92rem}
+.reward-chart{display:flex;gap:6px;justify-content:flex-start;padding:10px 0 20px}
+.reward-chart>div{flex:1;max-width:48px;min-width:0;text-align:center;color:#936126}
+.reward-chart svg{width:100%;height:96px}.reward-chart small{font-size:.72rem}
+.night .compound-hero,.night .quick-links button{background:#322919;border-color:#7c613c;color:#fff5df}
+.night .quick-links span,.night #allocation-estimate{color:#e5c18d}.night .round-end small{color:#65431d}
+@media(max-width:760px){
+ .lobby-hero{background-image:linear-gradient(90deg,#100914 5%,#130c17cd 44%,transparent 93%),url('/assets/hero.webp');background-size:100% 100%,auto 105%;background-position:center,65% center}
+ .quick-links{gap:7px}.quick-links button{padding:11px}.quick-links strong{font-size:1rem}.quick-links span{font-size:.75rem}.quick-links button:after{display:none}
+ .pick-grid.dice-grid{grid-template-columns:repeat(4,1fr)}.compound-hero{grid-template-columns:1fr}
+ .game-rail button{flex-basis:118px}.game-title img,.game-title .math-art{width:52px;height:52px}
+ .game-title h2{font-size:1.25rem}
+}
+@media(max-width:510px){
+ .quick-links{grid-template-columns:repeat(2,minmax(0,1fr))}.quick-links button:last-child{display:none}
+ .lobby-hero{background-position:center,62% center}.lobby-hero small{font-size:.65rem}
+ .lobby-hero .row button{font-size:.875rem}.game-heading{margin:18px 0 10px}
+ .pick-grid{gap:6px}.pick-grid span{height:44px}.game-title{gap:8px}.game-title button{padding:7px}
+ .reward-chart{gap:3px}.compound-hero h1{font-size:2.4rem}
+}
+.quick-links button:after{content:'↗︎';font-family:Arial,sans-serif}
+.lobby-hero{background-color:#100b13;overflow-wrap:anywhere}
+#tabs:empty{display:none}
+@media(max-width:1010px){
+ #tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#d4bc91 transparent;scroll-snap-type:x proximity}
+ #tabs button{flex:none;scroll-snap-align:start}
+}
+@media(min-width:761px){
+ .lobby-hero{background-image:linear-gradient(90deg,#120d15 0%,#120d15 22%,transparent 55%),url('/assets/hero.webp');background-position:center,right center;background-size:100% 100%,auto 130%}
+}

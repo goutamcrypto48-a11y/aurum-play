@@ -17,8 +17,8 @@
 <div class="row"><button data-mode="login">Sign in</button><button data-mode="signup">Register</button><button data-mode="reset">Forgot password?</button></div>
 <form id="signup" hidden><label>Email<input name="email" type="email" autocomplete="username" required></label>
 <label>New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
-<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice below.</label><button>Send verification code</button></form>
-<form id="reset" hidden><label>Account email<input name="email" type="email" required></label><button>Request a reset code</button></form>
+<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice below.</label><button>Send verification email</button></form>
+<form id="reset" hidden><label>Account email<input name="email" type="email" required></label><button>Request reset email</button></form>
 <form id="confirm" hidden><label>Email code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
 <label id="new-password">New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"></label><button>Confirm code</button></form>
 <form id="change" hidden><label>Choose a new password<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Repeat password<input type="password" name="again" required minlength="12" maxlength="128" autocomplete="new-password"></label><button>Update password</button></form>

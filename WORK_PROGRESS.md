@@ -19,3 +19,6 @@ Added supabase/migrations/20261213075534_private_challenges.sql, extended supaba
 
 ## Email access after 0946486
 Updated account-staging login, API, index and callback routing. Extended tests/account-staging.test.mjs and qa/browser.test.mjs. The player app accepts same-browser PKCE links as well as email codes. Invalid codes stay on the confirmation form. No payment collection, payout or project settings changed. 66 standard, 12 database and 4 browser tests passed. Next verify the redirect allowlist on the real Auth provider and complete the player game and Compound experience.
+
+## Player app after e3aa4a2
+Updated account-staging/{account.css,account.mjs,index.html,panel.mjs,practice.mjs,routes.mjs}, tests/practice.test.mjs, qa/browser.test.mjs and docs/screens. Added direct game entry, selectable picks, rules and result displays, optional audio, practice-only allocation preview, history and refresh at UTC rollover. Fixed duplicate request UI. 70 + 12 + 4 tests and both builds passed. 100-connection local run and cold restore passed. No schema or hosting changes. Next verify provider allowlists, consenting accounts and staff MFA. See docs/REMAINING-WORK.md. Identify this checkpoint by the latest main commit touching WORK_PROGRESS.md.
