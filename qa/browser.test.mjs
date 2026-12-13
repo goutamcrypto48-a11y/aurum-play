@@ -23,7 +23,11 @@ before(async()=>{
  player=await serve(false);staff=await serve(true);
 });
 after(async()=>{await browser?.close();servers.forEach(s=>s.close());await pg?.db.close();});
-const click=(p,t)=>p.getByRole('button',{name:t,exact:true}).first().click();
+async function click(p,t){
+ const hidden=p.locator('#more-sections[hidden] button').filter({hasText:new RegExp('^'+t.replace(/[.*+?^$()|[\]\\]/g,'\\$&')+'$')});
+ if(await hidden.count())await p.locator('[aria-controls=more-sections]').click();
+ await p.getByRole('button',{name:t,exact:true}).first().click();
+}
 const visible=(p,t)=>p.getByText(t,{exact:false}).first().waitFor({state:'visible'});
 const field=(p,name,value)=>p.locator('input[name="'+name+'"]:visible').first().fill(String(value));
 async function viewport(p){
@@ -55,7 +59,14 @@ async function open(name,width,isStaff=false){
      if(path.endsWith('/challenge'))return reply({id:crypto.randomUUID()});
      if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
      if(path.startsWith('/auth/v1/'))return reply({});
-     if(path==='/rest/v1/practice_profiles')return reply([]);
+     if(path==='/rest/v1/practice_profiles'){
+       if(req.method()==='GET')return reply(await pg.as(name,'select * from public.practice_profiles'));
+       const values=[body.user_id||id,body.display_name,body.locale,body.reduced_motion,body.sound_enabled];
+       return reply(await pg.as(name,req.method()==='POST'?
+        'insert into public.practice_profiles(user_id,display_name,locale,reduced_motion,sound_enabled) values($1,$2,$3,$4,$5) returning *':
+        'update public.practice_profiles set display_name=$2,locale=$3,reduced_motion=$4,sound_enabled=$5 where user_id=$1 returning *',values));
+     }
+     if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
      if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
      if(path.endsWith('/practice_center'))return reply((await pg.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
@@ -92,6 +103,8 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
  await login(a);await login(b);await login(s,true);
  if(process.env.QA_CAPTURE)for(const [page,label] of [[a,'phone'],[b,'tablet'],[s,'staff']])await page.screenshot({path:'/tmp/aurum-'+label+'.png'});
+ await click(a,'More');await viewport(a);await a.keyboard.press('Escape');
+ assert.equal(await a.locator('#more-sections').isVisible(),false);
  await a.locator('[data-game=k3]').click();
  await visible(a,'Choose a total from 3 to 18');
  await a.locator('.pick-grid input[value="11"]').check();
@@ -115,6 +128,14 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
   await click(a,'Play round');await visible(a,'Your pick');
   if(id==='k3'){await visible(a,'Your pick · 12');assert.equal(await a.locator('.die').count(),3);}await viewport(a);
  }
+ if(process.env.QA_CAPTURE){
+   await a.locator('.orb').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+   await a.screenshot({path:'/tmp/trx-result.png'});
+ }
+ await a.locator('#play-style').selectOption({label:'Colour'});await a.locator('.pick-grid input[value="2"]').check();
+ await click(a,'Play round');await visible(a,'Your pick · Violet');
+ await a.locator('[data-game=fived]').click();await a.locator('#play-style').selectOption({label:'Total · Even or odd'});
+ await click(a,'Play round');await visible(a,'Your pick · Total · Even');
  await a.locator('[data-game=sum]').click();
  await click(a,'New puzzle');await a.locator('input[name=pick]').waitFor();
  const q=(await pg.hub('alice')).puzzle;await field(a,'pick',q.a+q.b);await click(a,'Check answer');await visible(a,'Correct');
@@ -135,7 +156,14 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await viewport(b);await viewport(s);await viewport(a);
  await click(a,'Activity');await visible(a,'Match history');await visible(a,'3 points');
  await click(a,'Request rematch');await visible(a,'waiting · You are X');
- await click(b,'Settings');await visible(b,'Current session');await click(b,'Toggle dark mode');await viewport(b);
+ await click(b,'Settings');await visible(b,'Current session');
+ await field(b,'display_name','Sky Blue');await b.locator('#profile input[name=reduced_motion]').check();
+ await click(b,'Save preferences');await visible(b,'Preferences saved.');
+ assert.equal((await pg.as('bob','select display_name from public.practice_profiles'))[0].display_name,'Sky Blue');
+ assert.equal((await pg.as('alice','select * from public.practice_profiles')).length,0);
+ await field(b,'display_name','Blue Jay');await click(b,'Save preferences');await visible(b,'Preferences saved.');
+ assert.equal((await pg.as('bob','select display_name from public.practice_profiles'))[0].display_name,'Blue Jay');
+ await click(b,'Toggle dark mode');await viewport(b);
  await click(a,'Challenges');await a.locator('[data-act=create] select[name=code]').selectOption(code);
  await click(a,'Create challenge');await visible(a,'Share privately');
  await click(b,'Challenges');await click(b,'Accept challenge');await field(b,'pick',5);await click(b,'Lock answer');await visible(b,'Answer locked');
@@ -166,6 +194,14 @@ test('authorized grant, rejection notification, hold release and safe support re
  await click(s,'Send notification');await visible(s,'Saved.');wake('eve');
  await visible(e,'Practice <b>hello</b>');await click(e,'Mark as read');await visible(e,'Saved.');
  await viewport(e);await viewport(s);
+ await click(e,'Daily Cup');await click(e,'Start my attempt');await visible(e,'remaining');
+ await viewport(e);
+ if(process.env.QA_CAPTURE)await e.screenshot({path:'/tmp/cup-entry.png',fullPage:true});
+ for(let i=0;i<5;i++){
+   const [x,y]=(await e.locator('.sum-line span').nth(i).innerText()).match(/\d+/g).map(Number);
+   await field(e,'answer'+i,x+y);
+ }
+ await click(e,'Submit answers');await visible(e,'Your score · 50');await visible(e,'1 player · You');
  await click(e,'Wallet');await click(e,'Refresh');await visible(e,'First practice bonus');
  await e.locator('[data-act=convert] input').fill('333');await click(e,'Submit request');await visible(e,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');

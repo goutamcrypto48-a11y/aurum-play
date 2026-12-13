@@ -26,3 +26,7 @@ Updated account-staging/{account.css,account.mjs,index.html,panel.mjs,practice.m
 ## Live practice and staff controls after 10a53e0
 
 The commit containing this entry adds live.mjs, updates account-staging, staff/panel.mjs, qa/browser.test.mjs, qa/live.test.mjs and package.json, and records the applied staging migration 20261213083544. Covers private clocks and change signals, staff eligibility, game switches, notification inbox, referrals and seven-day CSV. Updated all five checkpoint documents. 70 standard, 17 database and 5 browser tests passed, plus local concurrency and cold restore. Next implement timed daily skill competition and game variants while waiting for real email and browser acceptance.
+
+## Daily Cup and game variants after d2dbde5
+
+Added the 20261213084058_daily_cup staging migration, expanded supabase/tests/multiplayer_review.sql and added qa/cup.test.mjs. Updated package.json, qa/browser.test.mjs, account-staging player UI, service worker and game controls, plus docs and mobile screenshots. Fixed the hidden profile form. Local 70 regression, 20 database, 5 browser scenarios and concurrency with cold restore passed. Staging rollback checks passed before and after migration. Next verify live session acceptance and load within existing quotas. The commit containing this entry is the checkpoint.

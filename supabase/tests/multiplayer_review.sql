@@ -58,6 +58,25 @@ begin
  perform set_config('request.jwt.claims',ca,true);
  pa:=public.practice_hub('read',null,'{}');
  if pa#>>'{player,practice}' is distinct from '1000000' or pa#>>'{requests,0,status}' is distinct from 'rejected' then raise exception 'Refund check failed'; end if;
+ if (select count(*) from public.practice_signals)<>1 then raise exception 'Counter isolation'; end if;
+ if public.practice_staff_eligible() then raise exception 'Unexpected staff enrollment'; end if;
+ perform public.practice_hub('play',gen_random_uuid(),'{"game":"fived","variant":"parity","position":0,"pick":1}');
+ r:=public.practice_cup('read',null,'{}');
+ if (r->>'reset')::timestamptz>clock_timestamp()+interval '95 seconds' then
+   r:=public.practice_cup('start',gen_random_uuid(),jsonb_build_object('day',r->>'day'));
+   r:=public.practice_cup('submit',gen_random_uuid(),jsonb_build_object('entry',r->>'entry',
+    'answer0',0,'answer1',0,'answer2',0,'answer3',0,'answer4',0,'score',50));
+   if r->>'score' is distinct from '0' then raise exception 'Invalid score accepted'; end if;
+ end if;
+ execute 'reset role';
+ update aurum.staff set role='super' where id=f;
+ execute 'set local role authenticated';
+ perform set_config('request.jwt.claims',cf,true);
+ perform public.practice_center('notify',gen_random_uuid(),jsonb_build_object('code',pa#>>'{player,code}','reason','Synthetic check'));
+ perform set_config('request.jwt.claims',cb,true);
+ if public.practice_center('read',null,'{}')#>>'{inbox,0,message}' is not null then raise exception 'Unexpected inbox access'; end if;
+ perform set_config('request.jwt.claims',ca,true);
+ if public.practice_center('read',null,'{}')#>>'{inbox,0,message}' is distinct from 'Synthetic check' then raise exception 'Missing notice'; end if;
  start_at:=clock_timestamp();
  for i in 1..50 loop perform public.practice_hub('read',null,'{}'); end loop;
  perform set_config('aurum.fixture_elapsed',round(extract(epoch from clock_timestamp()-start_at)*1000,2)::text,true);

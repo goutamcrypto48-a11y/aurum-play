@@ -20,3 +20,7 @@
 - npm run test:db 17 passed. npm run test:browser 5 passed including mock socket delivery with no manual refresh and refusal to enroll unassigned staff. Browser transport and claims are simulated.
 - Local PostgreSQL concurrency 100 reads, p50 116 ms and p95 138 ms, plus a cold restore and duplicate write tests. Timings are local.
 - Rehearsed live_practice on isolated staging in a rollback transaction. After applying once, multiplayer_review.sql passed again with 50 sequential reads in 27.13 ms. Confirmed zero auth users, zero staff and zero counters afterwards and one publication entry. Advisors returned informational findings for unused indexes and RLS without a policy. Private tables deny direct client access.
+
+## Daily Cup after d2dbde5
+
+npm run verify 70 passed including byte-identical archived runtime. npm run test:db 20 passed including new variants against game-rules.js, tied ranking, timeout, forged score rejection and replay. npm run test:browser 5 passed with profile insert/update, isolation, colour and 5D choices, More menu and a perfect tournament entry. Separate builds passed. Local PostgreSQL 100 reads p50 103 ms, p95 125 ms and successful cold restore. Rehearsal and post-apply rollback test passed on staging including counters, staff notification isolation and rejection of a falsified tournament score. Post-apply 50 serial reads took 33.41 ms inside the database. No Auth, staff or signal fixtures remained. Only informational advisor results. See screens/README.md.

@@ -17,31 +17,55 @@ export const gallery=(rail=false)=>'<div class="gallery'+(rail?' game-rail':'')+
  `<button data-game="${id}">${id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img alt="" src="/assets/'+id+'.webp">'}${title}</button>`).join('')+
  '<button data-tab="Friends"><span class="xo-art" aria-hidden="true">× ○ ×</span>Tic-tac-toe</button></div>';
 
+const choices={color:['Red','Green','Violet'],size:['Small','Big'],parity:['Even','Odd']};
+function variants(id){
+ const kinds=id==='motorace'?['exact']:['exact','size',...(['wingo','trx'].includes(id)?['color']:['parity'])];
+ return (id==='fived'?[1,2,3,4,5,0]:[1]).flatMap(position=>kinds.filter(kind=>position||kind!=='exact').map(kind=>{
+   const prefix=id==='fived'?(position?'Digit '+position+' · ':'Total · '):'';
+   const label=prefix+({exact:id==='k3'?'Dice total':'Number',size:'Small or big',color:'Colour',parity:'Even or odd'})[kind];
+   return {kind,position,label};
+ }));
+}
+export function choiceLabel(r){
+ const label=choices[r.variant]?.[r.pick]??Number(r.pick);
+ return (r.game==='fived'?(r.position===0?'Total':'Digit '+(r.position||1))+' · ':'')+label;
+}
 function outcome(r){
  const digits=String(r.outcome).match(/\d/g)||[];
  let art='';
  if(r.game==='k3')art=digits.slice(0,3).map(n=>'<span class="die">'+String.fromCodePoint(0x267f+Number(n))+'</span>').join('');
- if(['wingo','trx','fived'].includes(r.game))art=digits.slice(0,5).map(n=>'<span class="orb">'+n+'</span>').join('');
- if(r.game==='motorace')art='<span class="finish">⚑  '+esc(r.outcome)+'</span>';
- return `<div class="round-end" role="status"><div aria-hidden="true">${art}</div>
- <b>${r.won?'Correct':'Try again'} · ${esc(r.outcome)}</b><small>Your pick · ${Number(r.pick)} · ${when(r.at)}</small></div>`;
+ if(['wingo','trx','fived'].includes(r.game))art=digits.slice(0,5).map((n,i)=>'<span class="orb '+(r.game==='fived'?(r.position===i+1?'focus':''):(n%2?'green':'red')+('05'.includes(n)?' violet':''))+'">'+n+'</span>').join('');
+ if(r.game==='motorace')art='<div class="track">'+[1,2,3,4,5].map(n=>'<div class="lane '+(n===Number(digits[0])?'first':'')+'"><span>'+n+' ▸</span></div>').join('')+'</div>';
+ if(r.game==='sum')art='<span class="sum-result">'+esc(r.outcome.split(' = ')[1])+'</span>';
+ return `<div class="round-end ${r.won?'win':''}" role="status"><div aria-hidden="true">${art}</div>
+ <b>${r.won?'Correct':'Try again'} · ${esc(r.outcome)}</b><small>Your pick · ${esc(choiceLabel(r))} · ${when(r.at)}</small></div>`;
 }
-export function play(d,id,level='easy',pick){
+export function play(d,id,level='easy',pick,mode=0){
  const game=games.find(g=>g[0]===id);
  if(!game)return '';
  const [,title,help,min,max]=game,q=d.puzzle,last=d.games?.find(x=>x.game===id);
  const face=id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img src="/assets/'+id+'.webp" alt="">';
- const choice=Number.isInteger(pick)&&pick>=min&&pick<=max?pick:min;
- let controls;
+ let controls,guide=tutorial[id];
  if(id==='sum'){
    controls=form('puzzle','<label>Difficulty<select name="level">'+['easy','medium','expert'].map(l=>'<option '+(level===l?'selected':'')+'>'+l+'</option>').join('')+'</select></label>','New puzzle');
    if(q)controls+=form('play',hidden('game',id)+hidden('challenge',q.challenge)+`<label>${Number(q.a)} + ${Number(q.b)} = ?<input type="number" min="2" max="400" name="pick" inputmode="numeric" required></label>`,'Check answer');
  }else{
-   const options=Array.from({length:max-min+1},(_,i)=>`<label><input type="radio" name="pick" value="${i+min}" ${choice===i+min?'checked':''}><span>${i+min}</span></label>`).join('');
-   controls=form('play',hidden('game',id)+`<fieldset><legend>${help}</legend><div class="pick-grid ${id==='k3'?'dice-grid':''}">${options}</div></fieldset>`,'Play round');
+   const modes=variants(id),{kind,position,label}=modes[mode]||modes[0];
+   const low=kind==='exact'?min:0;
+   const values=choices[kind]||Array.from({length:max-min+1},(_,i)=>i+min);
+   const choice=Number.isInteger(pick)&&pick>=low&&pick<low+values.length?pick:low;
+   const options=values.map((value,i)=>`<label><input type="radio" name="pick" value="${i+low}" ${choice===i+low?'checked':''}><span>${value}</span></label>`).join('');
+   const selector=modes.length>1?'<label>Play style<select id="play-style">'+modes.map((m,i)=>'<option value="'+i+'" '+(i===mode?'selected':'')+'>'+m.label+'</option>').join('')+'</select></label>':'';
+   const target=id==='fived'?(position?'digit '+position:'the sum of all five digits'):id==='k3'?'the dice total':'the drawn digit';
+   if(kind==='size')guide='Predict the size of '+target+'. Big starts at '+(id==='k3'?11:position?5:23)+'.';
+   if(kind==='parity')guide='Will '+target+' be even or odd? Zero counts as even.';
+   if(kind==='color')guide='Even digits are red and odd digits are green. Zero and five also count as violet.';
+   if(kind==='exact'&&id==='fived')guide='Choose a number for '+target+', counting from the left. The server reveals all five together.';
+   const layout=kind!=='exact'?'group-grid':id==='k3'?'dice-grid':'';
+   controls=selector+form('play',hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>`,'Play round');
  }
  return `<section class="panel arena"><div class="game-title">${face}<div><small>SOLO PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
- <p>${tutorial[id]} No points at stake.</p>${controls}${last?outcome(last):''}</section>`;
+ <p>${guide} No points at stake.</p>${controls}${last?outcome(last):''}</section>`;
 }
 export function rewardPreview(balance,bps){
  if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');

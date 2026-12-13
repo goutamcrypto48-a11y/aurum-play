@@ -6,4 +6,4 @@
 
 The local mobile lobby, game choices and Compound UI have been reviewed. Verify the production domain on real devices after the outstanding Auth, hosting and acceptance gates. No custom gateway implementation is authorized for this stage.
 
-Next game work is a timed daily skill event and additional server-scored choices. Confirm receipt, socket reconnect and countdown expiry using two physical devices. Verify an actual staff TOTP challenge before any release. Check permission and quota for the hosted concurrency run and rehearse provider recovery.
+Daily Cup and additional solo selections shipped to staging. Remaining gameplay includes timed online variants, larger events and device acceptance. Confirm receipt, socket reconnect and countdown expiry using two physical devices. Verify an actual staff TOTP challenge before any release. Check permission and quota for the hosted concurrency run and rehearse provider recovery.

@@ -119,10 +119,39 @@ textarea{display:block;width:100%;font:inherit;padding:12px;border:1px solid var
 .loading main:before{content:'';display:block;position:fixed;inset:0 0 auto;z-index:10;height:4px;background:linear-gradient(90deg,#f4dcab,#a37021,#f4dcab);background-size:200%;animation:loading 1.2s linear infinite}
 .loading #content:empty{height:14rem;border-radius:18px;background:linear-gradient(110deg,#f5eee1 25%,#fffaf3 45%,#f5eee1 65%);background-size:200%;animation:loading 1.2s linear infinite}
 @keyframes loading{to{background-position:-200% 0}}
-@media(max-width:760px){
- #tabs:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;overflow:visible;padding:6px}
- #tabs button{min-height:44px;min-width:0;padding:5px 1px;font-size:clamp(.74rem,3.4vw,.9rem);overflow-wrap:anywhere}
- #tabs button:last-child:nth-child(3n+1){grid-column:1/-1}
-}
 @media(prefers-reduced-motion:reduce){.loading main:before{animation:none}}
 .reduced.loading main:before{animation:none}
+
+.cup-hero{border-radius:24px;margin-bottom:18px;padding:clamp(20px,4vw,42px);background:radial-gradient(circle at 90% 25%,#376d64 0,transparent 34%),linear-gradient(120deg,#121d31,#16443f);color:#fff9ed;overflow:hidden;isolation:isolate;position:relative}
+.cup-hero:after{content:"∑";position:absolute;font:italic 18rem/1 Georgia;right:2%;top:-20px;color:#f9dc971c;z-index:-1;transform:rotate(12deg)}
+.cup-hero small{color:#f6ce7f;letter-spacing:.14em;font-weight:700}
+.cup-hero h1{font-size:clamp(2.25rem,5vw,3.8rem);margin:15px 0;line-height:1}
+.cup-hero p{max-width:38ch;line-height:1.5;margin-bottom:0}
+.sum-line{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:1.25rem;font-variant-numeric:tabular-nums}
+.sum-line input{width:45%;margin:0}#cup-time{position:sticky;top:8px;z-index:1}
+.pick-grid.group-grid{grid-template-columns:repeat(auto-fit,minmax(68px,1fr))}
+.group-grid span{font-size:1rem}
+.round-end{perspective:600px}.win{box-shadow:inset 0 0 0 2px #dcb264}
+.round-end .die{animation:roll .7s cubic-bezier(.23,.8,.25,1.22) both}
+.round-end .orb{animation:drop .52s ease-out both}
+.round-end .green{background:radial-gradient(circle at 30% 10%,#60bc99,#16654e 55%,#0b3529)}
+.round-end .red{background:radial-gradient(circle at 30% 10%,#ff8170,#b51e34 55%,#64132a)}
+.round-end .violet{outline:4px solid #8a4db5}.orb.focus{outline:3px solid #885713;outline-offset:2px}
+.round-end span:nth-child(2){animation-delay:.08s}.round-end span:nth-child(3){animation-delay:.16s}
+.round-end span:nth-child(4){animation-delay:.24s}.round-end span:nth-child(5){animation-delay:.32s}
+.sum-result{font:2.5rem Georgia;animation:drop .45s ease-out both}
+.track{width:100%;padding:6px 10px;background:repeating-conic-gradient(#eee 0 25%,#302a32 0 50%) right/10px 10px no-repeat,#261d2d;border-radius:12px}
+.lane{padding:4px 0;border-bottom:1px dashed #bda6bd55}.lane:last-child{border:0}
+.lane span{display:block;width:36px;padding:2px;background:#e9dfed;border-radius:14px;color:#452154;font-weight:700;margin-left:56%;animation:race 1.3s cubic-bezier(.4,.1,.15,1)}
+.lane:nth-child(2n) span{margin-left:67%}.lane:nth-child(3) span{margin-left:46%}
+.lane.first span{margin-left:calc(100% - 36px);background:#ffe19a;box-shadow:0 0 14px #fbb63599}
+@keyframes race{from{margin-left:0}40%{margin-left:34%}}
+@keyframes roll{0%{transform:translateY(-20px) rotateX(-320deg) rotateZ(-55deg)}72%{transform:translateY(3px) rotateX(15deg)}}
+@keyframes drop{from{opacity:0;transform:translateY(-1em) scale(.7)}70%{transform:translateY(.1em) scale(1.07)}}
+@media(max-width:1010px){
+ #tabs:not(:empty){display:grid;grid-template-columns:1fr 1fr 1.45fr .9fr;gap:4px;overflow:visible;padding:6px}
+ #tabs button{min-height:44px;min-width:0;padding:6px 2px;font-size:clamp(.75rem,3.45vw,.95rem);overflow-wrap:anywhere}
+ #more-sections{display:grid;grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding-top:6px;border-top:1px solid #dccbac;animation:pop .18s ease-out}
+ #tabs [aria-expanded=true]{background:#e9d6b1;color:#4a3314}
+}
+@media(min-width:1011px){#tabs button{padding:10px 8px;font-size:.87rem}}

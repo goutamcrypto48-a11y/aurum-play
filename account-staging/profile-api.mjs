@@ -180,7 +180,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['demo','practice_demo'],['center','practice_center'],['challenge','practice_challenge']]).get(scope);
+    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['demo','practice_demo'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge']]).get(scope);
     if(!path||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       const r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});

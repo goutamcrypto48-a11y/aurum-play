@@ -8,10 +8,14 @@ const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
 let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
+let style=0,cup=null;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
 function go(name){
-  if(name==='Games'){selected=null;pick=undefined;}
+  if(name==='Daily Cup'){
+    run(async()=>{cup=await api.hub('read',{},undefined,'cup');tab=name;draw();});return;
+  }
+  if(name==='Games'){style=0;selected=null;pick=undefined;}
   if(!staff&&name==='Compound'&&Date.parse(data.reset)<=Date.now()){
     run(async()=>{data=await api.hub('read');tab=name;draw();});return;
   }
@@ -28,7 +32,7 @@ function go(name){
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
-  clearTimeout(signalTimer);center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -55,6 +59,9 @@ async function run(work){
   try{await work();if(status.textContent==='Working…')message('');}
   catch(error){
     if(!api.isSignedIn()&&$('access').hidden)signedOut();
+    else if($('access').hidden&&$('workspace').hidden&&$('factor').hidden){
+      await api.signOut().catch(()=>{});signedOut();
+    }
     message(error.status===403?'Access unavailable. Check account permissions and verification.':error.message||'Please retry.',true);
   }finally{clearTimeout(loading);document.body.classList.remove('loading');busy=false;document.querySelector('main').inert=false;}
 }
@@ -76,7 +83,8 @@ async function load(){
       const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);
     }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
-  data=await api.hub('read',{},undefined,staff?'staff':'player');
+  try{data=await api.hub('read',{},undefined,staff?'staff':'player');}
+  catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   if(!staff&&!data.needsAcceptance){
     fill(await api.readProfile());
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
@@ -112,25 +120,44 @@ document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{mode(el.dat
 $('others').onclick=()=>run(async()=>{await api.signOutOthers();message('Signed out other devices.');});
 $('enroll').onclick=()=>run(async()=>{const f=await api.enroll();showFactor(f.id,f.secret);});
 $('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut();}finally{signedOut();}});
-function draw(){
-  $('workspace').hidden=false;
-  $('tabs').replaceChildren(...(data.needsAcceptance?[]:sections.filter(name=>name!=='Control'||data.role==='super')).map(name=>{
+const compact=matchMedia('(max-width: 1010px)');
+compact.addEventListener('change',()=>{if(data)navigation();});
+function navigation(){
+  const items=data.needsAcceptance?[]:sections.filter(name=>name!=='Control'||data.role==='super');
+  const tabs=$('tabs');
+  const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
     b.setAttribute('aria-current',tab===name?'page':'false');
     b.onclick=()=>{selected=null;message('');go(name);};return b;
-  }));
-  const tabs=$('tabs'),active=tabs.querySelector('[aria-current=page]');
-  if(active&&tabs.scrollWidth>tabs.clientWidth){
-    tabs.scrollLeft=active.offsetLeft-tabs.firstElementChild.offsetLeft-(tabs.clientWidth-active.clientWidth)/2;
+  });
+  if(!compact.matches||!items.length){tabs.replaceChildren(...buttons);return;}
+  const primary=buttons.splice(0,2);
+  primary.push(buttons.splice(Math.max(0,buttons.findIndex(b=>b.textContent===tab)),1)[0]);
+  const more=document.createElement('button'),menu=document.createElement('div');
+  more.className='secondary';more.setAttribute('aria-controls','more-sections');
+  menu.id='more-sections';menu.replaceChildren(...buttons);
+  function expand(open){
+    menu.hidden=!open;more.textContent=open?'Close':'More';
+    more.setAttribute('aria-expanded',String(open));
   }
+  expand(false);more.onclick=()=>expand(menu.hidden);
+  tabs.onkeydown=e=>{if(!menu.hidden&&e.key==='Escape'){expand(false);more.focus();}};
+  tabs.replaceChildren(...primary,more,menu);
+}
+function draw(){
+  $('workspace').hidden=false;
+  navigation();
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
   updateNetwork(live);
-  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel,level,pick);
+  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
+  if($('play-style'))$('play-style').onchange=e=>{
+    style=Number(e.target.value);pick=undefined;draw();$('play-style').focus({preventScroll:true});
+  };
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
-    selected=b.dataset.game;pick=undefined;tab='Games';draw();
+    style=0;selected=b.dataset.game;pick=undefined;tab='Games';draw();
     el.querySelector('.arena')?.scrollIntoView({block:'start'});
   });
   el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
@@ -150,19 +177,20 @@ function draw(){
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
       if(action==='toggle')fields.enabled=fields.enabled==='true';
-      const scope=['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
+      const scope=tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
       const fingerprint=JSON.stringify([scope,action,fields]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
       retry=null;
-      if(scope==='center')center=next;
+      if(scope==='cup')cup=next;
+      else if(scope==='center')center=next;
       else if(scope==='challenge'){
         challengeEpoch++;duel=next;watchKey=action==='watch'?fields.viewer:null;
       }else if(scope==='demo')demo=next;
       else{data=next;page=Number(fields.page||0);}
       if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
-      draw();message(action==='read'?'Updated.':action==='play'||action==='puzzle'?'':'Saved.');
+      draw();message(action==='read'?'Updated.':action==='play'||action==='puzzle'||action==='start'?'':'Saved.');
       if(tab==='Games'&&action==='play'){
         el.querySelector('.round-end')?.scrollIntoView({block:'nearest'});
         if(profile.elements.sound_enabled.checked)playTone(data.games?.[0]?.won);
@@ -190,6 +218,7 @@ function draw(){
 }
 async function pollChallenge(){
   if(document.hidden||busy||polling||tab!=='Challenges'||!duel||!api?.isSignedIn())return;
+  if($('more-sections')&&!$('more-sections').hidden)return;
   const version=challengeEpoch,current=duel.current;
   if(current?.phase==='closed')return;
   polling=true;
@@ -210,14 +239,15 @@ function updateNetwork(connected){
   live=connected;
   const el=$('network');if(!el)return;
   el.hidden=!['Friends','Challenges','Inbox'].includes(tab);
-  el.dataset.live=String(connected&&!watchKey);
-  el.textContent=connected&&!watchKey?'Live updates':'Periodic updates';
+  el.dataset.live=String(connected&&!(tab==='Challenges'&&watchKey));
+  el.textContent=connected&&!(tab==='Challenges'&&watchKey)?'Live updates':'Periodic updates';
 }
 function signal(){
   clearTimeout(signalTimer);
   signalTimer=setTimeout(async()=>{
     if(!api.isSignedIn()||document.hidden)return;
     if(roomBusy||busy||polling)return signal();
+    if($('more-sections')&&!$('more-sections').hidden)return;
     if(tab==='Challenges')pollChallenge();
     if(tab==='Friends'){
       if(room)roomRun('get',{roomId:room.id},true);
@@ -252,9 +282,15 @@ function clock(el,expires,buttons){
   const seconds=Math.max(0,Math.ceil((Date.parse(expires)-api.serverTime())/1000));
   el.textContent=seconds?Math.floor(seconds/60)+'∶'+String(seconds%60).padStart(2,'0')+' remaining':'Time expired · no winner';
   el.dataset.urgent=String(seconds<=15);
+  if(!seconds&&el.id==='cup-time')el.textContent='Time expired · try again tomorrow';
   if(!seconds)document.querySelectorAll(buttons).forEach(b=>b.disabled=true);
 }
 function countdown(){
+  if(tab==='Daily Cup'&&cup){
+    if(cup.prompts)clock($('cup-time'),cup.deadline,'[data-act=submit] button');
+    const start=document.querySelector('[data-act=start] button');
+    if(start&&Date.parse(cup.reset)-api.serverTime()<=90000){start.disabled=true;start.textContent='Day closing · refresh at reset';}
+  }
   if(room?.status==='active')clock($('turn-time'),room.expires_at,'#room-board button');
   if(duel?.current?.phase==='active')clock($('pick-time'),duel.current.expires,'[data-act=pick] button');
   if(!$('countdown'))return;

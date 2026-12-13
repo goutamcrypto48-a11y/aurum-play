@@ -1,6 +1,6 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
-export const sections=['Home','Games','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings','Demo'];
-import {games,gallery,play,compound} from './practice.mjs';
+export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings','Demo'];
+import {games,gallery,play,compound,choiceLabel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
 function task(d,inCompound=false){
@@ -33,7 +33,7 @@ function activityPanel(a,stats){
  '<details><summary>See every move</summary><div class="boards">'+m.boards.map(board=>'<div class="mini">'+[...board].map(cell=>'<span>'+esc(cell)+'</span>').join('')+'</div>').join('')+'</div></details>'+
  (m.rematch?form('invite',hidden('code',m.rematch),'Request rematch'):'')));
 }
-export function render(d,view,selected,page,activity,duel,level,pick){
+export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(d.needsAcceptance)return card('Start free practice','<p>Practice terms & privacy · v1</p><p>Use your own account and play fairly. All credits are virtual. We store profile, device sessions, activity and request records to operate practice games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice.</label>','Enter practice'));
  const a=d.player,t=d.today||d.settings;
  const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+metric('Test purchases',points(a.sandbox))+metric('Compound',points(a.compound))+'</div>';
@@ -43,8 +43,9 @@ export function render(d,view,selected,page,activity,duel,level,pick){
  card('Convert My Coins','<p>Reserves practice points for a sandbox review. Rejection or cancellation returns them. Completion consumes the hold. No payout.</p>'+(d.requests?.some(r=>['pending','approved','under_review'].includes(r.status))?'<p>You already have an open request. See its status below.</p>':a.practice>=100?form('convert',amount('Practice points').replace('min="1"','min="1" max="'+a.practice/100+'"'),'Submit request'):'<p>At least one available practice point is required.</p>'))+requests(d)+
  card('Transaction history',ledger(d.ledger)+(page?form('read',hidden('page',page-1),'Newer'):'')+(d.ledger?.length===20?form('read',hidden('page',page+1),'Older'):''));
  if(view==='Compound')return banner+compound(d,task(d,true));
+ if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games')return banner+(selected?play(d,selected,level,pick)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games')return banner+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,d.stats);
  if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
@@ -92,4 +93,16 @@ function challengePanel(state,friends){
  }
  if(!viewer&&['waiting','active'].includes(c.phase))body+=form('close',id,'Close challenge');
  return card(title(c.game),body)+rooms;
+}
+
+function cupPanel(c){
+ const intro='<section class="cup-hero"><small>DAILY CUP &nbsp; / &nbsp; '+esc(c.day)+'</small><h1>Five sums.<br>90 seconds.</h1><p>One free attempt per UTC day. Each correct answer earns 10 tournament points. Tied scores share a place.</p></section>';
+ let content;
+ if(!c.entry)content=card('Sum Sprint Cup','<p>Submit all five answers before the clock runs out. The timer keeps running when you leave. Standings show scores only. Tournament points never enter your wallet.</p>'+form('start',hidden('day',c.day),'Start my attempt'));
+ else if(c.prompts)content=card('Finish all five','<strong id="cup-time" class="clock"></strong>'+
+   form('submit',hidden('entry',c.entry)+c.prompts.map(([a,b],i)=>'<label class="sum-line"><span>'+Number(a)+' + '+Number(b)+' =</span><input required inputmode="numeric" type="number" min="0" max="999" name="answer'+i+'"></label>').join(''),'Submit answers'));
+ else content=card(c.score===null?'Time expired':'Your score · '+Number(c.score)+' / 50','<p>Next cup opens at '+when(c.reset)+'.</p>');
+ return intro+'<div class="split"><div>'+content+'</div><div>'+card('Today’s standings',list(c.standings,r=>
+   '<b>#'+Number(r.place)+' &nbsp; '+Number(r.score)+' points</b> · '+Number(r.players)+' player'+(r.players===1?'':'s')+(c.score===r.score?' · You':''),'Be the first to finish today.')+refresh)+
+   card('Your previous cups',list(c.history,r=>esc(r.day)+' · '+(r.score===null?'Expired':Number(r.score)+' points')))+'</div></div>';
 }
