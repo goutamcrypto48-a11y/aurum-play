@@ -146,3 +146,46 @@ test('authorized grant, rejection notification, hold release and safe support re
  await click(e,'Home');await click(e,'Refresh');await visible(e,'Test hold released');await click(e,'Settings');await visible(e,'Ticket resolved');
  await viewport(e);assert.deepEqual(errors,[]);
 });
+test('signup and recovery links bind to the requesting browser, strip query and reject replay',async()=>{
+ const p=await open('eve',390);
+ const issued=[],exchanged=[],writes=[];
+ p.on('request',req=>{
+   const url=new URL(req.url());
+   if(url.origin!==STAGING_ORIGIN)return;
+   if(['/auth/v1/signup','/auth/v1/recover'].includes(url.pathname))issued.push([url.searchParams.get('redirect_to'),req.postDataJSON()]);
+   if(url.searchParams.get('grant_type')==='pkce')exchanged.push(req.postDataJSON());
+   if(url.pathname==='/auth/v1/user'&&req.method()==='PUT')writes.push(req.postDataJSON());
+ });
+ for(const kind of ['signup','recover']){
+   const signup=kind==='signup',code=crypto.randomUUID();
+   await click(p,signup?'Register':'Forgot password?');
+   await field(p,'email','test@example.invalid');
+   if(signup){
+     await field(p,'password','fixture signup only');
+     await p.locator('#signup input[type=checkbox]').check();
+   }
+   await click(p,signup?'Send verification code':'Request a reset code');
+   await visible(p,'Open its link');
+   const [redirect,body]=issued.at(-1);
+   assert.equal(redirect,player+'/');assert.equal(body.code_challenge_method,'s256');
+   const callback=redirect+'?code='+code;
+   await p.goto(callback);
+   await visible(p,signup?'Email verified':'Choose a new password within');
+   assert.equal(p.url(),player+'/');
+   const exchange=exchanged.at(-1);
+   assert.equal(exchange.auth_code,code);
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(exchange.code_verifier));
+   assert.equal(Buffer.from(digest).toString('base64url'),body.code_challenge);
+   assert.equal(await p.evaluate(()=>localStorage.length),0);
+   if(!signup){
+     await field(p,'password','new password fixture');await field(p,'again','different password');
+     await click(p,'Update password');await visible(p,'do not match');assert.equal(writes.length,0);
+     await field(p,'password','new password fixture');await field(p,'again','new password fixture');
+     await click(p,'Update password');await visible(p,'Password updated');assert.equal(writes.length,1);
+   }
+   const sent=exchanged.length;
+   await p.goto(callback);await visible(p,'Open the latest email link');
+   assert.equal(exchanged.length,sent);assert.equal(await p.locator('#workspace').isVisible(),false);
+ }
+ await p.close();assert.deepEqual(errors,[]);
+});

@@ -16,3 +16,6 @@ Added 20261213074923_player_activity.sql, supabase/tests/multiplayer_review.sql,
 
 ## Multiplayer checkpoint after 6cd960d
 Added supabase/migrations/20261213075534_private_challenges.sql, extended supabase/tests/multiplayer_review.sql, player panel and API, browser and challenge QA, email templates, package scripts and docs. All six applied SQL bodies matched the local source after normalization. Rehearsed and applied only the pending challenges migration. 65 + 12 + 3 automated tests passed and the 100-client concurrency and local restore harness passed separately. Both static builds passed. Chrome extension session and real email and staff identities remain unavailable. Next verify and configure email templates, then run real staging signup, recovery, MFA and two-player acceptance.
+
+## Email access after 0946486
+Updated account-staging login, API, index and callback routing. Extended tests/account-staging.test.mjs and qa/browser.test.mjs. The player app accepts same-browser PKCE links as well as email codes. Invalid codes stay on the confirmation form. No payment collection, payout or project settings changed. 66 standard, 12 database and 4 browser tests passed. Next verify the redirect allowlist on the real Auth provider and complete the player game and Compound experience.

@@ -15,3 +15,10 @@ test('customer and staff builds have distinct routes, panels and isolated assets
    assert.equal((await get(port,'/../staff/panel.mjs')).status,404);
  });
 });
+test('only the player shell accepts a single constrained email callback',async()=>{
+ const code=crypto.randomUUID();
+ for(const staff of [false,true])await withServer({staff},async port=>{
+   assert.equal((await get(port,'/?code='+code)).status,staff?404:200);
+   for(const path of ['/?code=a','/?code='+code+'&next=evil','/config.json?code='+code])assert.equal((await get(port,path)).status,404);
+ });
+});

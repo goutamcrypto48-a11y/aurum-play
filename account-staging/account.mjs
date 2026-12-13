@@ -2,6 +2,8 @@ import {createProfileApi} from './profile-api.mjs';
 import {render,sections} from './panel.mjs';
 import {demoPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
+const callback=new URLSearchParams(location.search).get('code');
+if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
@@ -27,8 +29,8 @@ function signedOut(){
   mode('login');
 }
 function mode(name){
-  for(const id of ['login','signup','reset','confirm'])if($(id))$(id).hidden=name!==id;
-  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Check your email'})[name];
+  for(const id of ['login','signup','reset','confirm','change'])if($(id))$(id).hidden=name!==id;
+  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Check your email',change:'Reset your password'})[name];
   document.querySelectorAll('[data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
 }
 function fill(row){
@@ -42,7 +44,7 @@ async function run(work){
   busy=true;document.querySelector('main').inert=true;message('Working…');
   try{await work();if(status.textContent==='Working…')message('');}
   catch(error){
-    if(!api.isSignedIn())signedOut();
+    if(!api.isSignedIn()&&$('access').hidden)signedOut();
     message(error.status===403?'Access unavailable. Check account permissions and verification.':error.message||'Please retry.',true);
   }finally{busy=false;document.querySelector('main').inert=false;}
 }
@@ -80,7 +82,11 @@ for(const id of ['signup','reset'])bind(id,async({email,password})=>{
   recovery=id==='reset';confirmEmail=email;
   if(recovery)await api.sendReset(email);else await api.register(email,password,true);
   $('new-password').hidden=!recovery;$('confirm').elements.password.required=recovery;
-  mode('confirm');message('If eligible, you’ll receive an email. Enter the code here.');
+  mode('confirm');message('If eligible, you’ll receive an email. Open its link in this browser, or enter the code below.');
+});
+bind('change',async({password,again})=>{
+  if(password!==again)throw new Error('The two passwords do not match.');
+  await api.finishRecovery(password);mode('login');message('Password updated. Sign in again.');
 });
 bind('confirm',async({code,password})=>{
   await api.confirmCode(confirmEmail,code,recovery?password:undefined);
@@ -205,5 +211,10 @@ try{
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
+  if(!staff&&callback)await run(async()=>{
+    const kind=await api.exchangeEmailLink(callback);
+    mode(kind==='recover'?'change':'login');
+    message(kind==='recover'?'Choose a new password within ten minutes.':'Email verified. Sign in with your password.');
+  });
 }catch{$('configuration-note').textContent='Online practice is unavailable. Sign-in is disabled until configuration is verified.';}
 if(!staff&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});

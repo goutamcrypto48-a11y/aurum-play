@@ -8,3 +8,4 @@
 - Real purchases and payouts disabled.
 - Activity and devices implemented. Friend standings cap the score per opponent. Match replay, rematch, badges, streaks, dark theme and session break reminders included.
 - Challenges adds matchmaking, private invitations and consent-gated spectating for six games, with foreground polling. Tic-tac-toe uses its own private rooms. Full Realtime subscriptions and larger events remain open.
+- Signup and recovery handle email links and codes. Live provider acceptance is pending. Custom payment work is explicitly deferred.

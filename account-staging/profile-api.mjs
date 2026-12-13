@@ -11,7 +11,7 @@ export function normalizePreferences(value) {
 export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher=globalThis.fetch, clock=Date.now}={}) {
   if(origin !== STAGING_ORIGIN || typeof publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(publishableKey)) throw new Error('Configure the isolated staging project with its publishable key.');
   let session=null, generation=0;
-  function clear(){session=null;generation++;}
+  function clear(){session=null;recoverySession=null;generation++;}
   function requireSession(){if(!session || clock()>=session.expiresAt){clear();throw new Error('Sign in again to continue.');}return session;}
   async function request(path,{method='GET',body,token,prefer}={}){
     const headers={apikey:publishableKey,Accept:'application/json'};
@@ -78,14 +78,69 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(!/^\d{6,10}$/.test(value))throw new Error('Enter the code from your email or authenticator.');
     return value;
   }
+  // One in-flight email link per browser profile. No session, password or address on disk.
+  const proofKey='aurum.email-proof.v1';
+  let recoverySession=null;
+  const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+  function forgetProof(){try{globalThis.localStorage?.removeItem(proofKey);}catch{}}
+  function pendingProof(){
+    let proof;
+    try{proof=JSON.parse(globalThis.localStorage?.getItem(proofKey)||'null');}catch{}
+    if(!proof||!['signup','recover'].includes(proof.kind)||!/^[a-zA-Z0-9_-]{43}$/.test(proof.verifier)||
+       !Number.isSafeInteger(proof.until)||proof.until<=clock()){forgetProof();return null;}
+    return proof;
+  }
+  async function emailRequest(kind,body){
+    const origin=globalThis.location?.origin;
+    const path='/auth/v1/'+kind;
+    if(!origin||(!origin.startsWith('https://')&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))){
+      return request(path,{method:'POST',body});
+    }
+    const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+    const code_challenge=base64url(new Uint8Array(digest));
+    try{localStorage.setItem(proofKey,JSON.stringify({kind,verifier,until:clock()+3600000}));}
+    catch{throw new Error('Allow this site to store the temporary email verification proof.');}
+    return request(path+'?redirect_to='+encodeURIComponent(origin+'/'),{
+      method:'POST',body:{...body,code_challenge,code_challenge_method:'s256'}
+    });
+  }
+  async function exchangeEmailLink(code){
+    clear();
+    const proof=pendingProof(),attempt=generation;
+    if(!proof||typeof code!=='string'||!/^[-_a-zA-Z0-9.]{16,512}$/.test(code))
+      throw new Error('Open the latest email link in the browser where you requested it.');
+    const result=await request('/auth/v1/token?grant_type=pkce',{method:'POST',body:{auth_code:code,code_verifier:proof.verifier}});
+    if(pendingProof()?.verifier!==proof.verifier||generation!==attempt)throw new Error('Email request changed.');
+    forgetProof();
+    const token=result?.access_token;
+    if(typeof token!=='string'||!token||!Number.isFinite(result.expires_in)||result.expires_in<=0)
+      throw new Error('Invalid email verification response.');
+    if(proof.kind==='recover'){
+      recoverySession={token,until:clock()+Math.min(600,result.expires_in)*1000};
+      return 'recover';
+    }
+    await request('/auth/v1/logout?scope=local',{method:'POST',token});
+    return 'signup';
+  }
+  async function finishRecovery(password){
+    passwordCheck(password);
+    if(!recoverySession||recoverySession.until<=clock()){
+      recoverySession=null;throw new Error('Reset link expired. Request a new email.');
+    }
+    const {token}=recoverySession;
+    recoverySession=null;
+    try{await request('/auth/v1/user',{method:'PUT',token,body:{password}});}
+    finally{await request('/auth/v1/logout?scope=global',{method:'POST',token});}
+  }
   async function register(email,password,accepted){
     if(accepted!==true)throw new Error('Read and accept the practice terms and privacy notice.');
     clear();
-    await request('/auth/v1/signup',{method:'POST',body:{email:address(email),password:passwordCheck(password)}});
+    await emailRequest('signup',{email:address(email),password:passwordCheck(password)});
   }
   async function sendReset(email){
     clear();
-    await request('/auth/v1/recover',{method:'POST',body:{email:address(email)}});
+    await emailRequest('recover',{email:address(email)});
   }
   async function confirmCode(email,code,password){
     clear();
@@ -94,6 +149,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     const data=await request('/auth/v1/verify',{method:'POST',body:{email:address(email),token:otp(code),type:recovery?'recovery':'signup'}});
     const token=data?.access_token;
     if(typeof token!=='string'||!token)throw new Error('Cannot verify the code.');
+    forgetProof();
     try{
       if(recovery)await request('/auth/v1/user',{method:'PUT',token,body:{password}});
     }finally{
@@ -137,5 +193,6 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   });
   const signOutOthers=()=>authenticated(s=>request('/auth/v1/logout?scope=others',{method:'POST',token:s.token}));
   async function signOut(){const old=session;clear();if(old)await request('/auth/v1/logout?scope=local',{method:'POST',token:old.token});}
-  return Object.freeze({register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  pendingProof();
+  return Object.freeze({exchangeEmailLink,finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }

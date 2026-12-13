@@ -21,6 +21,7 @@
 <form id="reset" hidden><label>Account email<input name="email" type="email" required></label><button>Request a reset code</button></form>
 <form id="confirm" hidden><label>Email code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
 <label id="new-password">New password<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password"></label><button>Confirm code</button></form>
+<form id="change" hidden><label>Choose a new password<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Repeat password<input type="password" name="again" required minlength="12" maxlength="128" autocomplete="new-password"></label><button>Update password</button></form>
 <details id="terms"><summary>Practice terms &amp; privacy · v1</summary><p>Use your own account. No purchases, wagering, cash conversion or payouts are available. Play fairly and keep invite codes private.</p><p>We use your verified email, profile, session, play history and activity records to operate this sandbox and investigate reports. Friends see your name and recent activity status. Authorized staff can review account and request records. Contact support from Settings about your data.</p></details>
 </div></section>
 <form id="factor" class="panel" hidden><h2>Authenticator verification</h2><p id="setup" hidden></p><label>Six-digit code<input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}"></label><button>Verify</button></form>

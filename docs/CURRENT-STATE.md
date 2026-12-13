@@ -11,3 +11,5 @@ The authenticated player application uses account-staging with staff/ as an inde
 Activity shows session devices, personal badges, daily and weekly friend standings, completed match boards and rematches. A local PostgreSQL 17 concurrency and cold restore rehearsal is available. No live identities provisioned.
 
 The Challenges tab provides six simultaneous-pick multiplayer modes alongside the separate turn-based Friends game. Registration and recovery templates exist under supabase/templates and are not yet verified on the provider. Run npm run verify, test:db, test:browser and test:concurrency as described in README.md and DEPLOYMENT.md. No Vercel release.
+
+Player signup and password reset support email links with browser-bound PKCE as well as numeric email templates. Links use the exact player origin with trailing slash. Real delivery and the allowed redirect list are unverified. A custom gateway is deferred. Keep all top-ups and admin reviews simulated.
