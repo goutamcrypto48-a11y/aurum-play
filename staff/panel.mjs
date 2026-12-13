@@ -1,5 +1,5 @@
 import {esc,when,points,card,list,metric,form,hidden,refresh,ledger} from './shared.mjs';
-export const sections=['Overview','Customers','Requests','Support','Control','Rules','Audit'];
+export const sections=['Overview','Customers','Rooms','Requests','Support','Control','Rules','Audit'];
 const roles={super:'Administrator',finance:'Virtual points reviewer',moderator:'Moderator',support:'Support agent'};
 const gameNames={sum:'Sum Sprint',tic:'Tic-Tac-Toe',motorace:'MotoRace',fived:'5D',k3:'K3 Dice',wingo:'Win Go',trx:'TRX Win Go'};
 const reason='<label>Reason or reply<input name="reason" required minlength="3" maxlength="240"></label>';
@@ -18,14 +18,31 @@ export function render(d,tab){
  if(tab==='Customers')return heading('Players','Find registered players and review permitted account actions.')+card('Player search',form('read','<label>Name, player ID or authorized exact email<input name="search" maxlength="80" placeholder="Search players"></label>','Search')+
  list(d.customers,c=>{
    const code=hidden('code',c.code);
-   const status=c.suspended?'Suspended':'Active';
+   const status=c.closed_at?'Closed':c.suspended?'Suspended':'Active';
    return '<div class="staff-record"><div><b>'+esc(c.display_name||'Player')+'</b><small>'+esc(c.email||'')+'</small><small>'+esc(c.code)+'</small></div><span class="staff-state '+(c.suspended?'off':'on')+'">'+status+'</span></div>'+
    (finance?form('read',code,'View activity'):'')+
-   (mod?'<details><summary>'+ (c.suspended?'Reactivate account':'Suspend account')+'</summary>'+form(c.suspended?'resume':'suspend',code+reason,'Confirm '+(c.suspended?'reactivation':'suspension'))+'</details>':'')+
+   (mod&&!c.closed_at?'<details><summary>'+ (c.suspended?'Reactivate account':'Suspend account')+'</summary>'+form(c.suspended?'resume':'suspend',code+reason,'Confirm '+(c.suspended?'reactivation':'suspension'))+'</details>':'')+
+   (root?'<details><summary>'+(c.closed_at?'Reopen closed account':'Close account')+'</summary><p>'+(c.closed_at?'Administrator-only reopening restores account access.':'Closing blocks access and preserves ledger, activity and audit records. This is not permanent deletion.')+'</p>'+form(c.closed_at?'reopen_account':'close_account',code+reason,c.closed_at?'Confirm reopen':'Confirm closure')+'</details>':'')+
    (root?'<details><summary>Adjust promotional practice points</summary>'+form('grant',code+'<p>Non-redeemable promotional points only. Enter an amount and an audit reason.</p><label>Virtual points<input name="amount" type="number" step=".01" min=".01" max="10000000000" required></label>'+reason+'<div class="row"><button value="grant">Grant promo</button><button value="remove">Remove promo</button></div>')+'</details>':'');
  },'No matching players.'))+(d.focus?card('Player activity · '+d.focus.player.code,
- '<p>'+points(d.focus.player.practice)+' practice · '+points(d.focus.player.compound)+' Compound · '+plain(d.focus.stats.played)+' rounds</p>'+
- list(d.focus.days,x=>esc(x.day)+' · '+esc(x.task)+' · '+plain(x.rounds)+' rounds · +'+points(x.reward))+ledger(d.focus.ledger)):'');
+ '<p>'+points(d.focus.player.practice)+' practice · '+points(d.focus.player.promo)+' promo · '+points(d.focus.player.sandbox)+' sandbox · '+points(d.focus.player.compound)+' Compound · '+plain(d.focus.stats.played)+' rounds</p>'+
+ list(d.focus.days,x=>esc(x.day)+' · '+esc(x.task)+' · '+plain(x.rounds)+' rounds · +'+points(x.reward))+
+ '<h3>Recent completed game activity</h3>'+list(d.focus.games,x=>'<b>'+esc(gameNames[x.game]||x.game)+'</b> · '+when(x.at)+' · '+(x.won?'Won':'Completed'),'No completed games recorded.')+
+ '<h3>Wallet ledger</h3>'+ledger(d.focus.ledger))+
+ (root?card('Correct an original virtual credit','<p>Reverse an erroneous, unreversed sandbox or promotional credit exactly once. This is not a real UTR or payment reconciliation. Insufficient remaining balance requires review.</p>'+
+ list(d.focus.reversible_credits,x=>'<b>'+points(Number(x.promo||0)+Number(x.sandbox||0))+' '+(x.kind==='topup'?'sandbox':'promotional')+' points</b><small>'+when(x.at)+' · '+esc(x.id)+'</small><details><summary>Review reversal</summary>'+form('reverse_credit',hidden('code',d.focus.player.code)+hidden('credit_id',x.id)+reason,'Confirm virtual credit reversal')+'</details>','No reversible virtual credits.')):''):'');
+ if(tab==='Rooms'){
+  if(!mod)return restricted;
+  const r=d.monitor;
+  const reload=form('read',hidden('monitor','true'),'Refresh activity');
+  if(!r)return heading('Rooms & activity','Authorized server-recorded activity only.')+card('Load activity',reload);
+  return heading('Rooms & activity','UTC day · server-recorded practice activity only')+
+  '<div class="staff-kpis">'+[['Rooms created today',plain(r.created_today)],['Waiting rooms',plain(r.waiting_now)],['Active rooms',plain(r.active_now)],['Completed rounds today',plain(r.rounds_today)]].map(([k,v])=>metric(k,v)).join('')+'</div>'+
+  card('Monitoring snapshot','<p>Updated '+when(r.generated_at)+'. New private rooms require 1,000 available practice and promotional points combined. No fee, debit, stake or prize. Private invite codes and unfinished picks are not displayed. Offline arcade activity is unavailable.</p>'+reload)+
+  card('Recent private and matching rooms',list(r.rooms,x=>'<div class="staff-record"><div><b>'+esc(gameNames[x.game]||x.game)+'</b><small>Room '+esc(x.id)+'</small><small>Host '+esc(x.host_code||'Unavailable')+' · Guest '+esc(x.guest_code||'Waiting')+'</small><small>'+when(x.created_at)+'</small></div><span class="staff-state">'+esc(['waiting','active'].includes(x.status)&&Date.parse(x.expires)<=Date.parse(r.generated_at)?'Expired':x.status)+'</span></div>','No recent rooms.'))+
+  card('Current timed rounds',list(r.current_rounds,x=>'<b>'+esc(gameNames[x.game]||x.game)+'</b><small>Player '+esc(x.player_code)+' · Ready '+when(x.ready_at)+'</small>','No current timed rounds.'))+
+  card('Completed rounds today',list(r.completed_rounds,x=>'<b>'+esc(gameNames[x.game]||x.game)+'</b><small>Player '+esc(x.player_code)+' · '+when(x.at)+' · '+(x.won?'Won':'Completed')+'</small>','No completed rounds today.'));
+ }
  if(tab==='Requests')return finance?heading('Virtual point requests','Review only sandbox point activity. No payments or cash transfers.')+card('Sandbox reviews',refresh+list(d.requests,r=>{
  const next={pending:['under_review'],under_review:['approved','rejected'],approved:['completed']}[r.status]||[];
  return '<div class="staff-record"><div><b>'+points(r.amount)+' practice points</b><small>'+esc(r.code)+' · '+when(r.at)+'</small></div><span class="staff-state">'+esc(r.status.replaceAll('_',' '))+'</span></div>'+

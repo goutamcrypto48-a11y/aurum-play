@@ -59,3 +59,6 @@ Added a shared strict email callback parser, explicit signup consent value, OTP 
 - Adds eight nonfinancial skill games, original DOM/CSS boards, responsive lobby, search/categories, local scores, sound toggle, and game-specific instructions. Four in a Row is local two-player; no new account wallet or online multiplayer behavior is implied.
 - Links Arcade Club from the existing account entry and player dashboard; gives the existing authenticated solo arenas distinct visual identities. Keeps classic offline bundle, database and Auth unchanged.
 - Rule tests and route isolation tests included. Preview build and real-device acceptance must be checked separately. No real payments or prizes.
+
+### 2026-12-13 — Staff console expansion
+Applied staging migration `20261213175903_staff_credit_corrections_room_monitor`, with single-use virtual credit reversal, account closure/reopen, room minimum without deduction, and guarded room/activity reports. Rollback-only `staff_expansion.sql` passed in hosted staging. Staff login/MFA and real gateway remain unverified; no production promotion or real-money features. See `docs/STAFF-CONSOLE.md`.

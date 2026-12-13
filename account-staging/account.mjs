@@ -13,6 +13,9 @@ let style=0,cup=null;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
 function go(name){
+  if(staff&&name==='Rooms'){
+    run(async()=>{data=await api.hub('read',{monitor:true},undefined,'staff');tab=name;draw();});return;
+  }
   if(name==='Daily Cup'){
     run(async()=>{cup=await api.hub('read',{},undefined,'cup');tab=name;draw();});return;
   }
@@ -135,7 +138,7 @@ $('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut()
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(name==='Requests'&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(name==='Rooms'&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(name==='Requests'&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
@@ -330,7 +333,7 @@ async function refresh(){
   const current=epoch;
   if(!api?.isSignedIn()||!data||busy||data.needsAcceptance)return;
   try{
-    const next=await api.hub('read',{page},undefined,staff?'staff':'player');
+    const next=await api.hub('read',{page,...(staff&&tab==='Rooms'?{monitor:true}:{})},undefined,staff?'staff':'player');
     if(current===epoch&&!busy){
       if($('content').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea'))return;
       data=next;

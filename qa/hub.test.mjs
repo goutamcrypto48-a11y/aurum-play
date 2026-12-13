@@ -10,7 +10,7 @@ test('transactional smoke scenarios roll back all identity and ledger fixtures',
  const {readFile}=await import('node:fs/promises');
  const counts=async()=> (await db.query('select (select count(*) from auth.users) users,(select count(*) from aurum.ledger) entries')).rows;
  const before=await counts();
- for(const name of ['hub_smoke','multiplayer_review','read_batch']){
+ for(const name of ['hub_smoke','multiplayer_review','read_batch','staff_expansion']){
    await db.exec(await readFile(new URL('../supabase/tests/'+name+'.sql',import.meta.url),'utf8'));
    assert.deepEqual(await counts(),before);
  }
@@ -97,6 +97,7 @@ test('staff permissions, adjustments, search, audit, suspension and support repl
  assert.equal((await hub('bob')).tickets[0].reply,'We can help');
 });
 test('friend request, invite bound to receiver, two-player complete match, replay, reconnect and block',async()=>{
+ await admin('grant',{code:a.player.code,amount:100000}); // available virtual points, not a room fee
  const code=b.player.code;
  await hub('alice','friend',{code});
  await assert.rejects(hub('bob','friend',{code:a.player.code}));
