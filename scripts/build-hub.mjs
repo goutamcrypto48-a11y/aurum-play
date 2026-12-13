@@ -16,4 +16,4 @@ await writeFile(join(dir,'config.json'),JSON.stringify(config));
 await writeFile(join(dir,'health.json'),JSON.stringify({app:'aurum-play',scope:staff?'staff':'player',mode:'practice'}));
 const rules=Object.entries(headers).map(([key,value])=>({key,value}));
 const classic=rules.map(row=>row.key==='Content-Security-Policy'?{...row,value:"frame-ancestors 'none'; connect-src 'none'"}:row);
-await writeFile(join(dir,'vercel.json'),JSON.stringify({headers:[{source:'/(.*)',headers:rules},...staff?[]:[{source:'/classic/(.*)',headers:classic}]]},null,2));
+await writeFile(join(dir,'vercel.json'),JSON.stringify({headers:[{source:'/(.*)',headers:rules},...staff?[]:[{source:'/classic/(.*)',headers:classic},{source:'/arcade/(.*)',headers:rules.map(row=>row.key==='Content-Security-Policy'?{...row,value:"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}:row)}]]},null,2));

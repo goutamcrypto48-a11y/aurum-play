@@ -54,3 +54,8 @@ Added a shared strict email callback parser, explicit signup consent value, OTP 
 - Preview branch only. Replaced seven existing raster illustrations and added Sum Sprint and Tic-tac-toe artwork. Nine original WebP files verified against their Git blob hashes. All artwork bundled locally, with no external requests.
 - Updated modular styling, player gallery and asset allowlist, and artwork-only service worker cache. Offline gameplay script unchanged except for embedded asset dictionary. Standalone HTML: 455461 bytes; previous baseline: 2198157 bytes. Inline JavaScript syntax check passed. Updated the reproducible packaging script and integrity baseline; the complete repository test suite remains to be run.
 - Browser navigation from the working environment was blocked by administrator policy, so no new real-device visual acceptance is claimed. Full npm/CI, actual Auth email and MFA, and production release remain pending. New artwork is intentionally on the preview branch; main and Supabase are unchanged. No paid resources or actual financial features enabled.
+
+## Arcade Club expansion • 13 December 2026
+- Adds eight nonfinancial skill games, original DOM/CSS boards, responsive lobby, search/categories, local scores, sound toggle, and game-specific instructions. Four in a Row is local two-player; no new account wallet or online multiplayer behavior is implied.
+- Links Arcade Club from the existing account entry and player dashboard; gives the existing authenticated solo arenas distinct visual identities. Keeps classic offline bundle, database and Auth unchanged.
+- Rule tests and route isolation tests included. Preview build and real-device acceptance must be checked separately. No real payments or prizes.

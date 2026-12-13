@@ -82,8 +82,8 @@ export function play(d,id,level='easy',pick,mode=0){
    const layout=kind!=='exact'?'group-grid':id==='k3'?'dice-grid':'';
    controls=selector+form('play',hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>${d.timer?'':timeOptions(id)}`,'Play round');
  }
- return `<section class="panel arena"><div class="game-title">${face}<div><small>SOLO PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
- <p>${guide} No points at stake.</p>${controls}${last?outcome(last):''}</section>`;
+ return `<section class="panel arena arena-${id}"><div class="game-title">${face}<div><small>SOLO PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
+ <div class="arena-display"><div class="arena-image">${face}</div><div><span class="arena-kicker">PRACTICE ARENA</span><h3>${title}</h3><p>${guide}</p><small>No points at stake · Play at your pace</small></div></div><div class="arena-controls">${controls}</div>${last?outcome(last):''}</section>`;
 }
 export function rewardPreview(balance,bps){
  if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');

@@ -45,7 +45,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(view==='Compound')return banner+compound(d,task(d,true));
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games')return banner+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games')return banner+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+'<a class="arcade-promo" href="/arcade/"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>8 original challenges · No wallet or sign-in needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,d.stats);
  if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
@@ -56,7 +56,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  <div class="quick-links"><button data-tab="Compound"><small>Compound</small><strong>${points(a.compound)}</strong><span>Earned +${points(a.earned)}</span></button>
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
  <button data-tab="Wallet"><small>Total virtual coins</small><strong>${points(a.practice+a.promo+a.sandbox)}</strong><span>Includes test &amp; promo</span></button></div>
- <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}`+
+ <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>8 original challenges · No wallet or sign-in needed</span></span><b aria-hidden="true">→</b></a>`+
  '<div class="split">'+task(d)+card('Solo record','<h2>'+d.stats.won+' wins · '+(d.stats.played-d.stats.won)+' losses</h2><p>'+d.stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>'+requests(d)+'<a href="/classic/" target="_blank" rel="noopener">Open offline arcade · independent local progress ↗</a>';
 }
 function challengePanel(state,friends){
