@@ -180,12 +180,12 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['demo','practice_demo'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge']]).get(scope);
-    if(!path||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge']]).get(scope);
+    if(!path||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       const r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});
       if(!r||typeof r!=='object'||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
-        (scope==='staff'&&!['super','finance','moderator','support'].includes(r.role))||(scope==='challenge'&&(!('rooms' in r)||!('current' in r)))||(scope==='demo'&&r.controlled!==true))throw new Error('Invalid service response.');
+        (scope==='staff'&&!['super','finance','moderator','support'].includes(r.role))||(scope==='challenge'&&(!('rooms' in r)||!('current' in r))))throw new Error('Invalid service response.');
       return r;
     });
   }

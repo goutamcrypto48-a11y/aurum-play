@@ -1,12 +1,12 @@
 import {createProfileApi} from './profile-api.mjs';
 import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.mjs';
 import {render,sections} from './panel.mjs';
-import {demoPanel,centerPanel} from './shared.mjs';
+import {centerPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 const callback=readEmailCallback(location.search,location.hash,staff);
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
-let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
+let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0;
 let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
@@ -37,7 +37,7 @@ function go(name){
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
   confirmEmail=undefined;recovery=false;
-  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -165,7 +165,7 @@ function draw(){
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
   updateNetwork(live);
-  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
+  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
   if($('play-style'))$('play-style').onchange=e=>{
     style=Number(e.target.value);pick=undefined;draw();$('play-style').focus({preventScroll:true});
   };
@@ -200,7 +200,7 @@ function draw(){
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
       if(action==='toggle')fields.enabled=fields.enabled==='true';
-      const scope=tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':tab==='Demo'?'demo':staff?'staff':'player';
+      const scope=tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':staff?'staff':'player';
       const fingerprint=JSON.stringify([scope,action,fields]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
@@ -212,8 +212,7 @@ function draw(){
       else if(scope==='center')center=next;
       else if(scope==='challenge'){
         challengeEpoch++;duel=next;watchKey=action==='watch'?fields.viewer:null;
-      }else if(scope==='demo')demo=next;
-      else{data=next;page=Number(fields.page||0);}
+      }else{data=next;page=Number(fields.page||0);}
       if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
       draw();message(action==='read'?'Updated.':action==='play'||action==='puzzle'||action==='start'?'':'Saved.');

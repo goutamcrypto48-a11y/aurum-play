@@ -10,7 +10,7 @@ test('customer and staff builds have distinct routes, panels and isolated assets
    const panel=await get(port,'/panel.mjs'),home=await get(port);
    assert.equal(panel.body.includes('Sandbox reviews'),staff);
    assert.equal(home.body.includes('id="signup"'),!staff);
-   assert.equal((await get(port,'/classic/')).status,staff?404:200);
+   assert.equal((await get(port,'/classic/')).status,404);
    assert.equal((await get(port,'/assets/hero.webp')).status,staff?404:200);
    assert.equal((await get(port,'/../staff/panel.mjs')).status,404);
  });
