@@ -4,11 +4,16 @@ import {demoPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,demo=null,factor=null,confirmEmail,recovery=false,epoch=0;
-let retry=null,selected=null,page=0;
+let retry=null,selected=null,page=0,activity=null,reminder;
+function go(name){
+  if(name==='Activity'||name==='Settings'){
+    run(async()=>{activity=await api.activity();tab=name;draw();});
+  }else{tab=name;draw();}
+}
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
-  epoch++;data=demo=factor=retry=selected=null;page=0;tab=sections[0];
-  roomScreen(false);
+  epoch++;clearInterval(reminder);activity=data=demo=factor=retry=selected=null;page=0;tab=sections[0];
+  document.body.classList.remove('night','reduced');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
   $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
@@ -84,12 +89,12 @@ function draw(){
   $('workspace').hidden=false;
   $('tabs').replaceChildren(...(data.needsAcceptance?[]:sections).map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
-    b.onclick=()=>{tab=name;selected=null;message('');draw();};return b;
+    b.onclick=()=>{selected=null;message('');go(name);};return b;
   }));
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
-  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page);
-  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw();});
+  el.innerHTML=tab==='Demo'?demoPanel(demo,staff):render(data,tab,selected,page,activity);
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{selected=b.dataset.game;draw();});
   el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
   el.querySelectorAll('form[data-act]').forEach(form=>form.onsubmit=e=>{
@@ -110,6 +115,7 @@ function draw(){
       retry=null;
       if(scope==='demo')demo=next;
       else{data=next;page=Number(fields.page||0);}
+      if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
       draw();message(action==='read'?'Updated.':'Saved.');
     });
@@ -121,6 +127,11 @@ function draw(){
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
     a.download='practice-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
+  if($('theme'))$('theme').onclick=()=>document.body.classList.toggle('night');
+  if($('remind'))$('remind').onclick=()=>{
+    clearInterval(reminder);reminder=setInterval(()=>message('You’ve played another 20 minutes. Take a break and stretch.'),1200000);
+    message('Break reminders are on for this session.');
+  };
   countdown();
 }
 function countdown(){

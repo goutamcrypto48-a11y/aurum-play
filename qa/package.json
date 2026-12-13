@@ -1,1 +1,1 @@
-{"name":"aurum-isolated-qa","private":true,"type":"module","devDependencies":{"@electric-sql/pglite":"0.3.14","@playwright/test":"1.56.1"}}
+{"name":"aurum-isolated-qa","private":true,"type":"module","devDependencies":{"@electric-sql/pglite":"0.3.14","@playwright/test":"1.56.1","pg":"8.16.3"}}

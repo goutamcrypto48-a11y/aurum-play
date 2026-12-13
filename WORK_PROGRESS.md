@@ -10,3 +10,6 @@ Verified zero users/rooms/profiles and matched both archived migrations to store
 
 ## Client checkpoint after 418b80a
 Added account-staging hub, separate staff/ panel, scripts/build-hub.mjs, tests for profile API and routes, qa/browser.test.mjs, scripts and docs. Preserved original dist and source-import. Both builds and 65 client, 9 database and 2 browser tests passed. Verified email provider settings and unauthenticated denial on five staging endpoints. Browser transport used fixtures. Next configure email codes and test with consenting users on staging, provision the first authorized MFA staff account, and complete release checks.
+
+## Activity after 1de76d7
+Added 20261213074923_player_activity.sql, supabase/tests/multiplayer_review.sql, qa/concurrency.mjs and expanded account-staging, QA, package scripts and docs. Tested and applied only player_activity. Staging fixtures rolled back. Local tests passed for 100 concurrent reads, conflicting holds, repeated requests, restore, rematch, device list and standings. Next expand multiplayer and verify real email/MFA. Live Auth is still untested.

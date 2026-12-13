@@ -39,6 +39,7 @@ async function open(name,width,isStaff=false){
      if(path.startsWith('/auth/v1/'))return reply({});
      if(path==='/rest/v1/practice_profiles')return reply([]);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
+     if(path.endsWith('/practice_activity'))return reply((await pg.as(name,'select public.practice_activity() a'))[0].a);
      if(path.endsWith('/practice_demo'))return reply((await pg.as(name,'select public.practice_demo($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('_hub'))return reply(await pg.hub(name,body.act,body.p,body.k,isStaff));
      throw new Error('Unrecognized fixture endpoint');
@@ -69,6 +70,7 @@ test('registration, confirmation and recovery forms',async()=>{
 test('mobile customer all games, desktop staff review and two signed-in browsers',async()=>{
  const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
  await login(a);await login(b);await login(s,true);
+ if(process.env.QA_CAPTURE)for(const [page,label] of [[a,'phone'],[b,'tablet'],[s,'staff']])await page.screenshot({path:'/tmp/aurum-'+label+'.png'});
  await click(a,'Wallet');await field(a,'amount',100);await click(a,'Simulate top-up');await visible(a,'Sandbox purchase');
  await a.locator('[data-act=convert] input').fill('200');await click(a,'Submit request');await visible(a,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');await visible(s,'under review');
@@ -100,6 +102,9 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
   await visible(other,i===4?'Your friend won':'Your turn');
  }
  await viewport(b);await viewport(s);await viewport(a);
+ await click(a,'Activity');await visible(a,'Match history');await visible(a,'3 points');
+ await click(a,'Request rematch');await visible(a,'waiting · You are X');
+ await click(b,'Settings');await visible(b,'Current session');await click(b,'Toggle dark mode');await viewport(b);
  await click(s,'Demo');await click(s,'Create private demo');await visible(s,'Waiting for consent');
  const invite=(await pg.db.query('select code from aurum.demos')).rows[0].code;
  await click(a,'Demo');await field(a,'code',invite);await a.locator('[name=consent]').check();await click(a,'Enter controlled game');await visible(a,'Player result');

@@ -1,5 +1,5 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
-export const sections=['Home','Games','Wallet','Compound','Friends','Settings','Demo'];
+export const sections=['Home','Games','Wallet','Compound','Friends','Activity','Settings','Demo'];
 const games=[
  ['wingo','Win Go','Choose a digit',0,9],['fived','5D','Predict the first of five digits',0,9],
  ['k3','K3','Choose the total of three dice',3,18],['trx','Trx Win Go','Choose a digit',0,9],
@@ -37,7 +37,17 @@ function friends(d){
  '<button value="block">Block</button></div>')+form('report',hidden('code',f.code)+'<label>Report reason<input name="message" required minlength="3" maxlength="500"></label>','Report')))+
  card('Recent rooms',list(d.rooms,r=>`<button data-room="get" value="${esc(r.id)}">${esc(r.status)} · You are ${esc(r.mark)} · ${esc(r.id.slice(0,8))}</button>`));
 }
-export function render(d,view,selected,page){
+function activityPanel(a,stats){
+ const table=rows=>list(rows,row=>'<b>'+esc(row.me?'You':row.name)+'</b> · '+Number(row.score)+' points','Finish a match with a friend to enter.');
+ const badges=[['First round',stats.played>=1],['Mental maths',a.skill>=1],['Three-day streak',a.streak>=3],['Friendly rivalry',a.matches?.length>0]];
+ return card('Achievements','<div class="metrics">'+metric('Level',1+Math.floor(stats.played/10))+metric('Active streak',a.streak+' days')+metric('Sums solved',a.skill)+metric('Wins',stats.won)+'</div>'+badges.map(([name,earned])=>'<p>'+(earned?'★ ':'☆ ')+name+'</p>').join(''))+
+ '<p>Friends standings · Best result per opponent. Win 3, draw 1, loss 0. Resets at midnight UTC and on Mondays. No prizes.</p>'+
+ '<div class="split">'+card('Today',table(a.daily))+card('This week',table(a.weekly))+'</div>'+
+ card('Match history',list(a.matches,m=>'<b>'+esc(m.outcome)+'</b> · '+when(m.finished)+
+ '<details><summary>See every move</summary><div class="boards">'+m.boards.map(board=>'<div class="mini">'+[...board].map(cell=>'<span>'+esc(cell)+'</span>').join('')+'</div>').join('')+'</div></details>'+
+ (m.rematch?form('invite',hidden('code',m.rematch),'Request rematch'):'')));
+}
+export function render(d,view,selected,page,activity){
  if(d.needsAcceptance)return card('Start free practice','<p>Practice terms & privacy · v1</p><p>Use your own account and play fairly. All credits are virtual. We store profile, device sessions, activity and request records to operate practice games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice.</label>','Enter practice'));
  const a=d.player,t=d.today||d.settings;
  const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+metric('Test purchases',points(a.sandbox))+metric('Compound',points(a.compound))+'</div>';
@@ -51,7 +61,8 @@ export function render(d,view,selected,page){
  form('allocate',amount('Move practice points permanently'),'Allocate'))+task(d)+card('Last 14 active days',list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><meter min="0" max="${Math.max(1,...d.days.map(y=>y.reward||0))}" value="${Number(x.reward||0)}"></meter>`))+refresh;
  if(view==='Games')return banner+gallery()+play(d,selected)+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
- if(view==='Settings')return banner+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
+ if(view==='Activity')return banner+activityPanel(activity,d.stats);
+ if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
  form('ticket','<label>Contact support<input name="message" minlength="3" maxlength="500" required></label>','Send ticket')+list(d.tickets,t=>esc(t.message)+' · '+esc(t.reply||'Awaiting reply'))+
  form('exclude','<label class="check"><input type="checkbox" required>Pause games and top-ups for 24 hours. I cannot undo this.</label>','Start break'));
  return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>10,000 free practice points are ready. Optional sandbox top-ups start at 100 test coins at a proposed ₹1 each. No charge or payouts.</p><div class="row"><button id="welcome-add">Explore top-ups</button><button id="welcome-skip">Maybe later</button></div></dialog>

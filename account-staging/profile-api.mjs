@@ -130,7 +130,12 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
       return r;
     });
   }
+  const activity=()=>authenticated(async s=>{
+    const result=await request('/rest/v1/rpc/practice_activity',{method:'POST',body:{},token:s.token});
+    if(!Number.isSafeInteger(result?.streak)||!Array.isArray(result.sessions))throw new Error('Invalid activity response.');
+    return result;
+  });
   const signOutOthers=()=>authenticated(s=>request('/auth/v1/logout?scope=others',{method:'POST',token:s.token}));
   async function signOut(){const old=session;clear();if(old)await request('/auth/v1/logout?scope=local',{method:'POST',token:old.token});}
-  return Object.freeze({register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  return Object.freeze({register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }

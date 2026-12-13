@@ -1,0 +1,59 @@
+// Local disposable PostgreSQL only. Do not accept a deployment URL or shared data directory.
+import {readFileSync,writeFileSync,cpSync,mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+import {Pool} from 'pg';
+import {setup} from './db.mjs';
+const root=mkdtempSync('/tmp/aurum-pg-'),bin=process.env.PGBIN||'';
+const run=(name,...args)=>execFileSync(join(bin,name),args,{encoding:'utf8',timeout:30000});
+let active=null,pool;
+const password=crypto.randomUUID(),port=31000+Math.floor(Math.random()*20000);
+writeFileSync(join(root,'pass'),password+'\n',{mode:0o600});
+function start(name){
+ const dir=join(root,name);
+ run('pg_ctl','-D',dir,'-l',join(root,'server.log'),'-o',"-h 127.0.0.1 -p "+port+" -c unix_socket_directories='' -c max_connections=112 -c shared_buffers=32MB",'-w','start');
+ active=dir;
+ pool=new Pool({host:'127.0.0.1',port,password,user:'postgres',database:'postgres',max:100,connectionTimeoutMillis:12000});
+}
+async function stop(){
+ if(!active)return;
+ await pool.end();run('pg_ctl','-D',active,'-m','fast','-w','stop');active=null;
+}
+const txApi=c=>({exec:s=>c.query(s),query:(s,args)=>c.query(s,args)});
+try{
+ run('initdb','-U','postgres','--no-locale','-E','UTF8','-A','scram-sha-256','--pwfile='+join(root,'pass'),'-D',join(root,'primary'));
+ start('primary');
+ const {hub}=await setup({...txApi(pool),async transaction(work){
+   const c=await pool.connect();
+   try{
+     await c.query('begin');const value=await work(txApi(c));await c.query('commit');return value;
+   }catch(e){await c.query('rollback');throw e;}finally{c.release();}
+ }});
+ const many=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
+ await Promise.all(many(12,()=>hub('alice','accept',{version:'practice-v1'})));
+ const op=crypto.randomUUID();
+ await Promise.all(many(12,()=>hub('alice','allocate',{amount:500000},op)));
+ await Promise.all(many(10,()=>hub('alice','play',{game:'wingo',pick:1})));
+ const requests=await Promise.allSettled(many(10,()=>hub('alice','convert',{amount:10000})));
+ assert.equal(requests.filter(r=>r.status==='fulfilled').length,1);
+ for(const failure of requests.filter(r=>r.status==='rejected'))assert.equal(failure.reason.code,'23505');
+ const initial=await hub('alice');
+ assert.equal(initial.player.compound,515000);assert.equal(initial.player.practice,490000);
+ assert.equal(initial.today.rounds,10);assert.equal(initial.ledger.length,4);
+ const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
+ const started=performance.now();
+ const times=await Promise.all(many(100,async()=>{
+   const t=performance.now(),v=await hub('alice');assert.deepEqual(v.player,initial.player);return performance.now()-t;
+ }));
+ times.sort((a,b)=>a-b);
+ console.log({reads:100,wallMs:Math.round(performance.now()-started),p50Ms:Math.round(times[49]),p95Ms:Math.round(times[94]),maxMs:Math.round(times[99])});
+ await stop();
+ cpSync(join(root,'primary'),join(root,'restore'),{recursive:true});
+ start('restore');
+ const restored=await hub('alice');
+ assert.deepEqual(restored.player,initial.player);
+ assert.deepEqual(restored.ledger,initial.ledger);
+ assert.deepEqual(restored.requests,initial.requests);
+ console.log('PASS: concurrent enrollment, allocation replay, reward, request hold and cold restore');
+}catch(err){console.error(readFileSync(join(root,'server.log'),'utf8').slice(-1200));throw err;}finally{await stop();rmSync(root,{recursive:true,force:true});}

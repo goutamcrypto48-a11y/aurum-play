@@ -1,0 +1,57 @@
+-- Disposable staged identities and simulated Auth claims. No emails or durable grants.
+begin;
+set local statement_timeout='12s';
+do $scenario$
+declare
+ a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); f uuid:=gen_random_uuid();
+ sa uuid:=gen_random_uuid(); sb uuid:=gen_random_uuid(); sf uuid:=gen_random_uuid();
+ ca text; cb text; cf text; pa jsonb; pb jsonb; r jsonb; rid uuid; req uuid;
+ steps int[]:=array[1,4,2,5,3]; start_at timestamptz;
+begin
+ insert into auth.users(id,email,email_confirmed_at,is_anonymous)
+ select x,'fixture-'||x||'@example.invalid',now(),false from unnest(array[a,b,f]) x;
+ insert into auth.sessions(id,user_id,created_at,updated_at) values(sa,a,now(),now()),(sb,b,now(),now()),(sf,f,now(),now());
+ insert into aurum.staff(id,role) values(f,'finance');
+ ca:=jsonb_build_object('sub',a,'role','authenticated','session_id',sa,'aal','aal1','is_anonymous',false)::text;
+ cb:=jsonb_build_object('sub',b,'role','authenticated','session_id',sb,'aal','aal1','is_anonymous',false)::text;
+ cf:=jsonb_build_object('sub',f,'role','authenticated','session_id',sf,'aal','aal2','is_anonymous',false)::text;
+ execute 'set local role authenticated';
+ perform set_config('request.jwt.claims',ca,true);
+ pa:=public.practice_hub('accept',gen_random_uuid(),'{"version":"practice-v1"}');
+ perform set_config('request.jwt.claims',cb,true);
+ pb:=public.practice_hub('accept',gen_random_uuid(),'{"version":"practice-v1"}');
+ perform public.practice_hub('friend',gen_random_uuid(),jsonb_build_object('code',pa#>>'{player,code}'));
+ perform set_config('request.jwt.claims',ca,true);
+ perform public.practice_hub('confirm',gen_random_uuid(),jsonb_build_object('code',pb#>>'{player,code}'));
+ pa:=public.practice_hub('invite',gen_random_uuid(),jsonb_build_object('code',pb#>>'{player,code}'));
+ rid:=(pa#>>'{rooms,0,id}')::uuid;
+ perform set_config('request.jwt.claims',cb,true);
+ pb:=public.practice_hub('read',null,'{}');
+ r:=public.practice_room_action('join',null,(pb#>>'{invites,0}')::uuid);
+ for i in 1..5 loop
+  perform set_config('request.jwt.claims',case when i%2=1 then ca else cb end,true);
+  r:=public.practice_room_action('move',rid,null,steps[i],i);
+ end loop;
+ if r->>'winner' is distinct from 'X' then raise exception 'Incorrect match result'; end if;
+ if public.practice_activity()#>>'{daily,0,score}' is distinct from '3' then raise exception 'Standings mismatch'; end if;
+ pa:=public.practice_hub('convert',gen_random_uuid(),'{"amount":10000}');
+ req:=(pa#>>'{requests,0,id}')::uuid;
+ perform set_config('request.jwt.claims',cb,true);
+ begin
+   perform public.practice_hub('cancel',gen_random_uuid(),jsonb_build_object('id',req));
+   raise exception 'Unexpected cancellation';
+ exception when raise_exception then if sqlerrm<>'Cannot cancel' then raise; end if;
+ end;
+ perform set_config('request.jwt.claims',cf,true);
+ perform public.staff_hub('review',gen_random_uuid(),jsonb_build_object('id',req,'status','under_review','reason','Fixture'));
+ perform public.staff_hub('review',gen_random_uuid(),jsonb_build_object('id',req,'status','rejected','reason','Fixture rejected'));
+ perform set_config('request.jwt.claims',ca,true);
+ pa:=public.practice_hub('read',null,'{}');
+ if pa#>>'{player,practice}' is distinct from '1000000' or pa#>>'{requests,0,status}' is distinct from 'rejected' then raise exception 'Refund check failed'; end if;
+ start_at:=clock_timestamp();
+ for i in 1..50 loop perform public.practice_hub('read',null,'{}'); end loop;
+ perform set_config('aurum.fixture_elapsed',round(extract(epoch from clock_timestamp()-start_at)*1000,2)::text,true);
+ execute 'reset role';
+end $scenario$;
+select 'passed' as result,current_setting('aurum.fixture_elapsed') as fifty_serial_reads_ms;
+rollback;

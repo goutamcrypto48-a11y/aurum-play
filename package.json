@@ -17,7 +17,8 @@
     "staff:staging": "node account-staging/server.mjs --staff",
     "build:player": "node scripts/build-hub.mjs",
     "build:staff": "node scripts/build-hub.mjs --staff",
-    "test:browser": "node --test qa/browser.test.mjs"
+    "test:browser": "node --test qa/browser.test.mjs",
+    "test:concurrency": "node qa/concurrency.mjs"
   },
   "engines": {
     "node": ">=20"

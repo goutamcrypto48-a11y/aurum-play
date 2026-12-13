@@ -6,6 +6,15 @@ const admin=(act,p={},job='super',claims)=>hub(job,act,{reason:'Test fixture',..
 const accept=name=>hub(name,'accept',{version:'practice-v1'});
 before(async()=>{({db,as,hub,room}=await setup());});
 after(async()=>db?.close());
+test('transactional smoke scenarios roll back all identity and ledger fixtures',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const counts=async()=> (await db.query('select (select count(*) from auth.users) users,(select count(*) from aurum.ledger) entries')).rows;
+ const before=await counts();
+ for(const name of ['hub_smoke','multiplayer_review']){
+   await db.exec(await readFile(new URL('../supabase/tests/'+name+'.sql',import.meta.url),'utf8'));
+   assert.deepEqual(await counts(),before);
+ }
+});
 test('fresh profile needs terms, no identity spoof, no direct writes, no staff route or revoked session',async()=>{
  assert.deepEqual(await hub('alice'),{needsAcceptance:true});
  await assert.rejects(hub('alice','topup',{amount:10000}));
@@ -104,7 +113,16 @@ test('friend request, invite bound to receiver, two-player complete match, repla
    await assert.rejects(room('alice','move',rid,null,cell,i+1));
  }
  assert.equal(state.winner,'X');assert.equal((await room('bob','get',rid)).board,'XXXOO....');
+ const activity=async who=>(await as(who,'select public.practice_activity() as a'))[0].a;
+ const summary=await activity('alice');
+ assert.equal(summary.daily[0].score,3);assert.equal(summary.weekly[0].me,true);
+ assert.equal(summary.matches[0].boards.length,5);assert.equal(summary.matches[0].rematch,code);
+ assert.equal(summary.sessions.length,1);assert.equal(summary.sessions[0].current,true);
+ assert.equal((await activity('bob')).matches[0].outcome,'Lost');
+ assert.equal((await activity('eve')).matches,null);
  await hub('alice','block',{code});
+ assert.equal((await activity('alice')).weekly,null);
+ assert.equal((await activity('alice')).matches[0].rematch,null);
  await assert.rejects(hub('bob','friend',{code:a.player.code}));
  await assert.rejects(room('bob','get',rid));
 });
