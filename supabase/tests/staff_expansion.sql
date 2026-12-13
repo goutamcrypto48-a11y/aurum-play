@@ -3,7 +3,7 @@ begin;
 do $test$
 declare
  u uuid:=gen_random_uuid(); su uuid:=gen_random_uuid(); modid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); ssid uuid:=gen_random_uuid(); msid uuid:=gen_random_uuid();
- code text; creditid text; v jsonb; before_points bigint; k uuid:=gen_random_uuid(); before_count bigint;
+ code text; creditid text; v jsonb; before_points bigint; k uuid:=gen_random_uuid(); before_count bigint; legacy_op uuid:=gen_random_uuid();
  uclaims text; sclaims text; mclaims text;
 begin
  insert into auth.users(id,email,email_confirmed_at,is_anonymous) values
@@ -29,7 +29,11 @@ begin
  perform public.practice_room_action('create');
  perform public.practice_challenge('create',gen_random_uuid(),'{"game":"sum"}');
  v:=public.practice_hub('read',null,'{}');if (v#>>'{player,practice}')::bigint+(v#>>'{player,promo}')::bigint<>before_points then raise exception 'Room deducted points';end if;
- perform public.practice_hub('topup',gen_random_uuid(),'{"amount":10000}');
+ -- Historical sandbox credit fixture; never a new client purchase.
+ execute 'reset role';
+ perform aurum.once_only(u,legacy_op,'topup','{"amount":10000}');
+ perform aurum.post(u,legacy_op,'topup','Historical QA fixture',0,0,10000);
+ execute 'set local role authenticated';
  perform set_config('request.jwt.claims',sclaims,true);
  v:=public.staff_hub('read',null,jsonb_build_object('code',code));
  select x->>'id' into creditid from jsonb_array_elements(v#>'{focus,reversible_credits}') x where x->>'kind'='topup';
