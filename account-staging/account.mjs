@@ -135,14 +135,14 @@ $('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut()
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>name!=='Control'||data.role==='super');
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(name==='Requests'&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
     b.setAttribute('aria-current',tab===name?'page':'false');
     b.onclick=()=>{selected=null;message('');go(name);};return b;
   });
-  if(!compact.matches||!items.length){tabs.replaceChildren(...buttons);return;}
+  if(staff||!compact.matches||!items.length){tabs.replaceChildren(...buttons);return;}
   const primary=buttons.splice(0,2);
   primary.push(buttons.splice(Math.max(0,buttons.findIndex(b=>b.textContent===tab)),1)[0]);
   const more=document.createElement('button'),menu=document.createElement('div');
