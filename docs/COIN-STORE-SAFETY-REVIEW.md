@@ -1,0 +1,3 @@
+# Coin-store safety review
+
+The supplied ZIP is not installed. The gateway credits coins before UTR verification; purchased and legacy sandbox credits are mixed, reversals lack an original purchase reference, reversal amounts can be clipped to remaining balance, and the SQL minimum differs from the UI minimum. Older client files restore demo controls. The guarded migration retires simulated credit and controlled demo commands without deleting historical records. It passed a rollback-only hosted staging security fixture. No gateway URL, key, HTTP extension or paid wallet credit is configured. Full test-suite and migration fixture compatibility remain release gates; no production release.
