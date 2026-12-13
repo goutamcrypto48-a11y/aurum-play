@@ -14,8 +14,8 @@ const tutorial={
  sum:'Choose a difficulty and start a puzzle. Enter the total within five minutes. A new puzzle replaces the old one.'
 };
 export const gallery=(rail=false)=>'<div class="gallery'+(rail?' game-rail':'')+'">'+games.map(([id,title])=>
- `<button data-game="${id}">${id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img alt="" src="/assets/'+id+'.webp">'}${title}</button>`).join('')+
- '<button data-tab="Friends"><span class="xo-art" aria-hidden="true">× ○ ×</span>Tic-tac-toe</button></div>';
+ `<button data-game="${id}"><img alt="" src="/assets/${id}.webp">${title}</button>`).join('')+
+ '<button data-tab="Friends"><img alt="" src="/assets/tictactoe.webp">Tic-tac-toe</button></div>';
 
 export const durations={
  wingo:[30,60,180,300],k3:[60,180,300,600],fived:[60,180,300,600],trx:[60,180,300,600],motorace:[60]
@@ -62,7 +62,7 @@ export function play(d,id,level='easy',pick,mode=0){
  const game=games.find(g=>g[0]===id);
  if(!game)return '';
  const [,title,help,min,max]=game,q=d.puzzle,last=d.games?.find(x=>x.game===id);
- const face=id==='sum'?'<span class="math-art" aria-hidden="true">8 + 7</span>':'<img src="/assets/'+id+'.webp" alt="">';
+ const face='<img src="/assets/'+id+'.webp" alt="">';
  let controls,guide=tutorial[id];
  if(id==='sum'){
    controls=form('puzzle','<label>Difficulty<select name="level">'+['easy','medium','expert'].map(l=>'<option '+(level===l?'selected':'')+'>'+l+'</option>').join('')+'</select></label>','New puzzle');

@@ -1,0 +1,22 @@
+
+/* Aurum Play Studio refresh: visual-only; no gameplay or account changes. */
+:root { --bg:#faf8f4; --surface:#fff; --surface-2:#f5f1ea; --surface-3:#eae5db; --text:#302a24; --muted:#746e64; --line:#e9e0d4; --accent:#9a692e; --cyan:#316d6c; }
+body { background:#faf8f4; color:var(--text); }
+.hero-banner { background:#f5ede1; border-color:#e5d8c7; }
+.hero-art img { object-fit:cover; object-position:100% center; }
+.hero-copy { position:relative; z-index:1; }
+.hero-copy h1 { color:#322921; }
+.hero-copy p { color:#5e5144; }
+.game-tile { border-color:#e5dcd0; background:#fff; box-shadow:0 4px 14px #312b2410; }
+.game-tile:hover { border-color:#cdbda7; box-shadow:0 9px 24px #312b2416; }
+.game-art { background:#f0e6d9; }
+.game-art img { object-fit:cover; object-position:center 58%; }
+.game-name strong { color:#342a22; }
+.game-play { background:#ead9bb; color:#614419; }
+.favorite-button { background:#fffcf4eb; border-color:#e5d6bc; }
+@media(max-width:620px) {
+ .hero-art { opacity:.95; inset:0 0 0 42%; }
+ .hero-art img { object-position:100% center; }
+ .hero-banner:after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#f5ede1 12%,#f5ede1ee 32%,#f5ede166 59%,transparent 85%); z-index:0; pointer-events:none; }
+ .hero-copy { width:72%; }
+}

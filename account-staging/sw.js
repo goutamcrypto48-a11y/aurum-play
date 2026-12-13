@@ -1,5 +1,9 @@
 // Cache only immutable public artwork. Never intercept auth, API, configuration or HTML.
-const cacheName='aurum-art-v1';
+const cacheName='aurum-art-v2';
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith('aurum-art-')&&key!==cacheName)await caches.delete(key);
+ await self.clients.claim();
+})()));
 self.addEventListener('fetch',event=>{
  const url=new URL(event.request.url);
  if(event.request.method!=='GET'||url.origin!==self.location.origin||!/^\/assets\/[a-z0-9-]+\.(svg|webp)$/.test(url.pathname)||url.search)return;

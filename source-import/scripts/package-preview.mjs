@@ -7,16 +7,17 @@ const order=['ui','catalog','store','game-rules','games','pages','workflows','ho
 const modules=[];
 for(const name of order){const source=await fs.readFile(path.join(root,'dist',name+'.js'),'utf8');modules.push(source.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,''));}
 const assets={};
-for(const id of ['hero','wingo','k3','fived','trx','motorace','rewards'])assets[id]='data:image/webp;base64,'+(await fs.readFile(path.join(root,'dist/assets',id+'.webp'))).toString('base64');
+for(const id of ['hero','wingo','k3','fived','trx','motorace','rewards','sum','tictactoe'])assets[id]='data:image/webp;base64,'+(await fs.readFile(path.join(root,'dist/assets',id+'.webp'))).toString('base64');
 const code=`(()=>{\n'use strict';\nwindow.AURUM_ASSETS=${JSON.stringify(assets)};\n${modules.join('\n\n')}\n})();`;
 await fs.mkdir(path.join(root,'output'),{recursive:true});
 await fs.writeFile(path.join(root,'output','bundle-check.cjs'),code);
 execFileSync(process.execPath,['--check',path.join(root,'output','bundle-check.cjs')],{stdio:'inherit'});
 const scriptHash=crypto.createHash('sha256').update(code).digest('base64');
 const css=(await Promise.all(['styles','pages','games','workflows','light'].map(name=>fs.readFile(path.join(root,'dist',name+'.css'),'utf8')))).join('\n').replaceAll('@charset "UTF-8";','');
+const studio=await fs.readFile(path.join(root,'dist','studio.css'),'utf8');
 const logo='data:image/svg+xml;base64,'+(await fs.readFile(path.join(root,'dist/assets/aurum-mark.svg'))).toString('base64');
 let html=await fs.readFile(path.join(root,'dist/index.html'),'utf8');
-html=html.replace(/<link rel="stylesheet"[^>]*>/g,'').replace('<script type="module" src="./app.js"></script>',`<script>${code.replaceAll('./assets/aurum-mark.svg',logo)}</script>`).replace('</head>',`<style>${css}</style></head>`).replaceAll('./assets/aurum-mark.svg',logo);
+html=html.replace(/<link rel="stylesheet"[^>]*>/g,'').replace('<script type="module" src="./app.js"></script>',`<script>${code.replaceAll('./assets/aurum-mark.svg',logo)}</script>`).replace('</head>',`<style>${css}</style><style>${studio}</style>\n</head>`).replaceAll('./assets/aurum-mark.svg',logo);
 const actualCode=html.match(/<script>([\s\S]*)<\/script>/)[1];
 const actualHash=crypto.createHash('sha256').update(actualCode).digest('base64');
 html=html.replace("script-src 'self'",`script-src 'sha256-${actualHash}'`);

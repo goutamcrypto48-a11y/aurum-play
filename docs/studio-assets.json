@@ -1,0 +1,89 @@
+{
+  "source": "Original generated art, OpenAI image generation",
+  "generation_id": "be3bce43-9a62-4bc1-85c2-84ba1532298c",
+  "style": "Ivory and champagne editorial studio still life",
+  "approval": "candidate; native device acceptance pending",
+  "images": [
+    {
+      "name": "fived.webp",
+      "git_blob_sha": "f3ab4f7aed99e4bea012094c0d37877da6a2618a",
+      "bytes": 9714,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "hero.webp",
+      "git_blob_sha": "ec81fab4821117e732edd3271d82450efca82d12",
+      "bytes": 12374,
+      "width": 960,
+      "height": 480,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "k3.webp",
+      "git_blob_sha": "4df2ba63e993aa46bb01d4365b75347b8dc19dd2",
+      "bytes": 10850,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "motorace.webp",
+      "git_blob_sha": "363fed5bcba617e337814e957b77ca496700685d",
+      "bytes": 21988,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "rewards.webp",
+      "git_blob_sha": "83f56ae503a71ae17f7cd0d60347b8e123d64f38",
+      "bytes": 12428,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "sum.webp",
+      "git_blob_sha": "34bf90fc743ef99c7fe7c0259cf7364d9a446111",
+      "bytes": 11636,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "tictactoe.webp",
+      "git_blob_sha": "cf211628895a475a0fb71f4676a3b92bb52654d9",
+      "bytes": 18318,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "trx.webp",
+      "git_blob_sha": "2fe9387e384a58bad01a5b5906ed34aa3c65adf2",
+      "bytes": 10548,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    },
+    {
+      "name": "wingo.webp",
+      "git_blob_sha": "1b76c5900f00504c077bb3b4df291558584004eb",
+      "bytes": 9930,
+      "width": 416,
+      "height": 416,
+      "technical_checks_passed": true,
+      "provenance": "Generated for Aurum Play; no third-party logo or external art intentionally used"
+    }
+  ]
+}

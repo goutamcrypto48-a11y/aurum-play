@@ -160,3 +160,14 @@ textarea{display:block;width:100%;font:inherit;padding:12px;border:1px solid var
 .timer-panel [data-act=timer_cancel] button{background:white;color:#70450c;border-color:#bc9860}
 .arena fieldset+label{margin-top:14px}
 #timer-hint{padding:8px 0}
+
+/* Studio artwork refresh: native copy remains legible on pale photography. */
+.lobby-hero{color:#302a24;background-color:#f5ede1;background-image:linear-gradient(90deg,#f5ede1 0%,#f5ede1 28%,#f5ede1eb 43%,transparent 78%),url('/assets/hero.webp');background-position:center,right center;background-size:100% 100%,cover;background-repeat:no-repeat;border:1px solid #e5d8c7;box-shadow:0 8px 20px #312b2410}
+.lobby-hero small{color:#795729}.lobby-hero p{color:#5e5144}
+.lobby-hero .row button:first-child{background:#95682e;color:#fff;border-color:#95682e}
+.lobby-hero .row button+button{background:#fffaf2;color:#614419;border-color:#d3b98e}
+.gallery img{background:#f0e6d9;object-fit:cover;object-position:center 58%}
+.game-rail button{background:#fff;border-color:#e5dcd0}
+.game-title img{object-fit:cover;background:#f0e6d9}
+.night .lobby-hero small,.night .lobby-hero p{color:#5e5144}
+@media(max-width:760px){.lobby-hero{background-image:linear-gradient(90deg,#f5ede1 8%,#f5ede1f5 34%,#f5ede1cc 57%,transparent 95%),url('/assets/hero.webp');background-position:center,right center;background-size:100% 100%,auto 100%}}
