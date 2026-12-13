@@ -72,7 +72,6 @@ async function open(name,width,isStaff=false){
      if(path.endsWith('/practice_center'))return reply((await pg.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_challenge'))return reply((await pg.as(name,'select public.practice_challenge($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_activity'))return reply((await pg.as(name,'select public.practice_activity() a'))[0].a);
-     if(path.endsWith('/practice_demo'))return reply((await pg.as(name,'select public.practice_demo($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('_hub'))return reply(await pg.hub(name,body.act,body.p,body.k,isStaff));
      throw new Error('Unrecognized fixture endpoint');
    }catch(e){console.error(e.message);errors.push(e.message);return reply({},400);}
@@ -85,7 +84,7 @@ async function login(p,isStaff=false){
  await p.locator('#login button').click();
  if(isStaff){await field(p,'code','123456');await click(p,'Verify');await visible(p,'Export metrics');return;}
  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
- await click(p,'Maybe later');await visible(p,'Solo record');await viewport(p);
+ await click(p,'Start playing');await visible(p,'Solo record');await viewport(p);
 }
 test('registration, confirmation and recovery forms',async()=>{
  const p=await open('eve',375);
@@ -114,8 +113,8 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await a.locator('.pick-grid input[value="11"]').check();
  assert.equal(await a.locator('.pick-grid input:checked').inputValue(),'11');
  if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/k3-mobile.png'});
- await click(a,'Wallet');await field(a,'amount',100);await click(a,'Simulate top-up');await visible(a,'Sandbox purchase');
- await a.locator('[data-act=convert] input').fill('200');await click(a,'Submit request');await visible(a,'Practice points reserved');
+ await click(a,'Wallet');assert.equal(await a.locator('[data-act=topup],[data-act=convert]').count(),0);
+ await pg.seedLegacyRequest('alice',20000);await click(a,'Refresh');await visible(a,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');await visible(s,'under review');
  for(const label of ['under review','approved','completed']){
    await s.locator('[data-status='+label.replace(' ','_')+']').waitFor();await field(s,'reason','Sandbox QA review');await click(s,label);
@@ -179,10 +178,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await click(a,'Create challenge');await visible(a,'Share privately');
  await click(b,'Challenges');await click(b,'Accept challenge');await field(b,'pick',5);await click(b,'Lock answer');await visible(b,'Answer locked');
  wake('alice');await visible(a,'remaining');await field(a,'pick',5);await click(a,'Lock answer');await visible(a,'Draw ·');await viewport(a);
- await click(s,'Demo');await click(s,'Create private demo');await visible(s,'Waiting for consent');
- const invite=(await pg.db.query('select code from aurum.demos')).rows[0].code;
- await click(a,'Demo');await field(a,'code',invite);await a.locator('[name=consent]').check();await click(a,'Enter controlled game');await visible(a,'Player result');
- await click(s,'Refresh demo');await click(s,'Win');await visible(s,'Player result · win');await click(a,'Refresh demo');await visible(a,'Player result · win');
+ assert.equal(await s.locator('#tabs').getByText('Demo',{exact:true}).count(),0);
  await click(a,'Sign out');await a.locator('#login').waitFor();assert.equal(await a.locator('#content').innerText(),'');
  assert.deepEqual(errors,[]);
 });
@@ -214,7 +210,7 @@ test('authorized grant, rejection notification, hold release and safe support re
  }
  await click(e,'Submit answers');await visible(e,'Your score · 50');await visible(e,'1 player · You');
  await click(e,'Wallet');await click(e,'Refresh');await visible(e,'First practice bonus');
- await e.locator('[data-act=convert] input').fill('333');await click(e,'Submit request');await visible(e,'Practice points reserved');
+ await pg.seedLegacyRequest('eve',33300);await click(e,'Refresh');await visible(e,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');
  await visible(s,'under review');await field(s,'reason','Checking hold');await click(s,'under review');
  await visible(s,'rejected');await field(s,'reason','Test hold released');await click(s,'rejected');

@@ -33,18 +33,45 @@ function activityPanel(a,stats){
  '<details><summary>See every move</summary><div class="boards">'+m.boards.map(board=>'<div class="mini">'+[...board].map(cell=>'<span>'+esc(cell)+'</span>').join('')+'</div>').join('')+'</div></details>'+
  (m.rematch?form('invite',hidden('code',m.rematch),'Request rematch'):'')));
 }
+
+// Whole purchased coins are a separate server-issued content entitlement, never a stake or reward.
+function purchasedAccess(d,showSkill=false){
+ const count=d.player.coins;
+ const known=Number.isSafeInteger(count)&&count>=0;
+ const quantity=known?count.toLocaleString('en-IN'):'Unavailable';
+ const skill=d.store_skill;
+ const started=skill&&!skill.completed_at&&Array.isArray(skill.questions)&&skill.questions.length===10;
+ const history=list(d.store,e=>'<b>'+esc(e.kind==='purchase'?'Approved credit':'Linked reversal')+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small>','No approved purchased credits.');
+ let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
+ '<p>Separate from free practice, promotional and compound points. Non-transferable access credits only; no wagers, cash conversion, prizes or compound returns.</p>'+
+ '<p>Payment store disconnected. No new purchases can be made.</p>'+
+ (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
+ (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');
+ if(!showSkill)return card('Purchased balance',html+history);
+ html+='<h3>Extended Sum Sprint</h3><p>Ten addition questions · fixed cost of 1 purchased coin per session. The score does not grant coins or affect free practice rewards.</p>';
+ if(started){
+  html+='<form data-store="finish_skill">'+hidden('id',skill.id)+skill.questions.map((q,i)=>
+   '<label>'+esc(i+1)+'. '+esc(q.a)+' + '+esc(q.b)+'<input name="answer'+i+'" type="number" inputmode="numeric" min="0" max="999" step="1" required></label>').join('')+
+   '<button>Finish skill session</button></form>';
+ }else{
+  if(skill?.completed_at)html+='<p>Last session score: '+esc(skill.score)+'/10.</p>';
+  html+=known&&count>=1?'<form data-store="start_skill"><label class="check"><input name="consent" type="checkbox" required> I agree to spend one purchased coin for this session.</label><button>Start extended skill session</button></form>':'<button disabled>Purchased access unavailable</button>';
+ }
+ return card('Extended skill access',html);
+}
+
 export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(d.needsAcceptance)return card('Start free practice','<p>Practice terms & privacy · v1</p><p>Use your own account and play fairly. All credits are virtual. We store profile, device sessions, activity and request records to operate practice games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice.</label>','Enter practice'));
  const a=d.player,t=d.today||d.settings;
  const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+(a.sandbox?metric('Historical sandbox credits',points(a.sandbox)):'')+metric('Compound',points(a.compound))+'</div>';
  const alert=d.settings.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
- if(view==='Wallet')return banner+metrics+card('Virtual wallet','<p>Your recorded game points have no monetary value. Purchases, cash conversion and withdrawals are unavailable.</p>')+requests(d)+
+ if(view==='Wallet')return banner+metrics+card('Virtual wallet','<p>Your recorded game points have no monetary value. Purchases, cash conversion and withdrawals are unavailable.</p>')+purchasedAccess(d)+requests(d)+
  card('Transaction history',ledger(d.ledger)+(page?form('read',hidden('page',page-1),'Newer'):'')+(d.ledger?.length===20?form('read',hidden('page',page+1),'Older'):''));
  if(view==='Compound')return banner+compound(d,task(d,true));
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games')return banner+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+'<a class="arcade-promo" href="/arcade/"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>8 original challenges · No wallet or sign-in needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games')return banner+purchasedAccess(d,true)+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+'<a class="arcade-promo" href="/arcade/"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>8 original challenges · No wallet or sign-in needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,d.stats);
  if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. Virtual points cannot be exchanged for cash. Historical sandbox requests remain visible for review.</p></details>'+

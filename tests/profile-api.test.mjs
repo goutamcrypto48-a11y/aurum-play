@@ -54,3 +54,14 @@ test('hub fixes the endpoint and does not authorize malformed responses',async()
  await assert.rejects(api.hub('read',{},uid,'staff'));
  await assert.rejects(api.hub('read',{},uid,'demo'));
 });
+
+test('skill entitlement adapter has no gateway sync or credit-issuing command',async()=>{
+ const value={player:{code:uid,coins:0},store_enabled:false};
+ const {api,calls}=mock([[200,auth],[200,verified],[200,value],[200,{...value,store_enabled:true}]]);
+ await api.signIn('user@example.invalid','fixture');
+ assert.deepEqual(await api.hub('read',{},uid,'store'),value);assert.ok(calls.at(-1).url.endsWith('/practice_store'));
+ const prior=calls.length;
+ for(const act of ['sync','purchase','credit','topup','convert'])await assert.rejects(api.hub(act,{},uid,'store'),/Invalid command/);
+ assert.equal(calls.length,prior);
+ await assert.rejects(api.hub('read',{},uid,'store'),/Invalid service response/);
+});

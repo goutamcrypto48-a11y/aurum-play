@@ -60,5 +60,5 @@ Added a shared strict email callback parser, explicit signup consent value, OTP 
 - Links Arcade Club from the existing account entry and player dashboard; gives the existing authenticated solo arenas distinct visual identities. Keeps classic offline bundle, database and Auth unchanged.
 - Rule tests and route isolation tests included. Preview build and real-device acceptance must be checked separately. No real payments or prizes.
 
-### Player UI cleanup — 13 December 2026
-Removed controlled demonstration tab/helper/client endpoint, simulated purchase and new conversion controls, and the old offline prototype route from the player build. Existing account ledger and legacy sandbox credits/requests remain visible, including cancellation of eligible pending requests. Eight functional free skill games and account-connected games remain. Auth and the non-redeemable virtual economy are unchanged. Older builds and backend sandbox test endpoints are not removed by this UI cleanup. No payment or cash functionality activated.
+### 2026-12-13 — Staff console expansion
+Applied staging migration `20261213175903_staff_credit_corrections_room_monitor`, with single-use virtual credit reversal, account closure/reopen, room minimum without deduction, and guarded room/activity reports. Rollback-only `staff_expansion.sql` passed in hosted staging. Staff login/MFA and real gateway remain unverified; no production promotion or real-money features. See `docs/STAFF-CONSOLE.md`.

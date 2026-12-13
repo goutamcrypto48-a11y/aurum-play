@@ -12,7 +12,18 @@ let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
+let lastStoreRead=0;
 function go(name){
+  if(!staff&&name==='Wallet'){
+    tab=name;draw();
+    if(Number.isSafeInteger(data?.player?.coins)&&Date.now()-lastStoreRead>=30000&&!busy){
+      lastStoreRead=Date.now();run(async()=>{data=await api.hub('read',{},undefined,'store');page=0;draw();});
+    }
+    return;
+  }
+  if(staff&&name==='Rooms'){
+    run(async()=>{data=await api.hub('read',{monitor:true},undefined,'staff');tab=name;draw();});return;
+  }
   if(name==='Daily Cup'){
     run(async()=>{cup=await api.hub('read',{},undefined,'cup');tab=name;draw();});return;
   }
@@ -33,6 +44,7 @@ function go(name){
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
+  lastStoreRead=0;
   confirmEmail=undefined;recovery=false;
   clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced');roomScreen(false);
@@ -135,14 +147,14 @@ $('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut()
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>name!=='Control'||data.role==='super');
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(name==='Rooms'&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(name==='Requests'&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
     b.setAttribute('aria-current',tab===name?'page':'false');
     b.onclick=()=>{selected=null;message('');go(name);};return b;
   });
-  if(!compact.matches||!items.length){tabs.replaceChildren(...buttons);return;}
+  if(staff||!compact.matches||!items.length){tabs.replaceChildren(...buttons);return;}
   const primary=buttons.splice(0,2);
   primary.push(buttons.splice(Math.max(0,buttons.findIndex(b=>b.textContent===tab)),1)[0]);
   const more=document.createElement('button'),menu=document.createElement('div');
@@ -179,6 +191,25 @@ function draw(){
     el.querySelector('.arena')?.scrollIntoView({block:'start'});
   });
   el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
+  if(!staff)el.querySelectorAll('form[data-store]').forEach(form=>form.onsubmit=e=>{
+    e.preventDefault();
+    const action=form.dataset.store,fields=Object.fromEntries(new FormData(form));
+    run(async()=>{
+      let payload={};
+      if(action==='start_skill'){
+        if(!fields.consent)throw new Error('Confirm fixed skill access first.');
+        payload={consent:'fixed-skill-access-v1'};
+      }else if(action==='finish_skill'){
+        const answers=Array.from({length:10},(_,i)=>fields['answer'+i]);
+        if(answers.some(v=>!(/^\d{1,3}$/).test(v||'')))throw new Error('Enter ten whole-number answers.');
+        payload={id:fields.id,answers:answers.map(Number)};
+      }else if(action!=='read')throw new Error('Invalid command.');
+      const fingerprint=JSON.stringify(['store',action,payload]);
+      if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
+      data=await api.hub(action,payload,retry.key,'store');retry=null;lastStoreRead=Date.now();page=0;
+      draw();message(action==='read'?'Purchased balance refreshed.':'Saved.');
+    });
+  });
   el.querySelectorAll('form[data-act]').forEach(form=>form.onsubmit=e=>{
     e.preventDefault();
     const fields=Object.fromEntries(new FormData(form));
@@ -221,7 +252,7 @@ function draw(){
     });
   });
   $('welcome-skip')?.addEventListener('click',()=>$('welcome').close());
-  $('welcome-add')?.addEventListener('click',()=>{tab='Wallet';draw();});
+  $('welcome-add')?.addEventListener('click',()=>go('Wallet'));
   $('export-games')?.addEventListener('click',()=>{
     const lines=['game,players,rounds,wins',...(center.report||[]).filter(r=>/^[a-z0-9]+$/.test(r.game)).map(r=>[r.game,+r.players,+r.rounds,+r.wins].join(','))];
     const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));
@@ -329,7 +360,7 @@ async function refresh(){
   const current=epoch;
   if(!api?.isSignedIn()||!data||busy||data.needsAcceptance)return;
   try{
-    const next=await api.hub('read',{page},undefined,staff?'staff':'player');
+    const next=await api.hub('read',{page,...(staff&&tab==='Rooms'?{monitor:true}:{})},undefined,staff?'staff':'player');
     if(current===epoch&&!busy){
       if($('content').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea'))return;
       data=next;

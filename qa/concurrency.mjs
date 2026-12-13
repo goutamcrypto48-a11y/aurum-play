@@ -36,11 +36,11 @@ try{
  await Promise.all(many(12,()=>hub('alice','allocate',{amount:500000},op)));
  await Promise.all(many(10,()=>hub('alice','play',{game:'wingo',pick:1})));
  const requests=await Promise.allSettled(many(10,()=>hub('alice','convert',{amount:10000})));
- assert.equal(requests.filter(r=>r.status==='fulfilled').length,1);
- for(const failure of requests.filter(r=>r.status==='rejected'))assert.equal(failure.reason.code,'23505');
+ assert.equal(requests.filter(r=>r.status==='fulfilled').length,0);
+ for(const failure of requests.filter(r=>r.status==='rejected'))assert.equal(failure.reason.code,'42501');
  const initial=await hub('alice');
- assert.equal(initial.player.compound,515000);assert.equal(initial.player.practice,490000);
- assert.equal(initial.today.rounds,10);assert.equal(initial.ledger.length,4);
+ assert.equal(initial.player.compound,515000);assert.equal(initial.player.practice,500000);
+ assert.equal(initial.today.rounds,10);assert.equal(initial.ledger.length,3);
  const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
  const started=performance.now();
  const times=await Promise.all(many(100,async()=>{
@@ -55,5 +55,5 @@ try{
  assert.deepEqual(restored.player,initial.player);
  assert.deepEqual(restored.ledger,initial.ledger);
  assert.deepEqual(restored.requests,initial.requests);
- console.log('PASS: concurrent enrollment, allocation replay, reward, request hold and cold restore');
+ console.log('PASS: concurrent enrollment, allocation replay, reward, retired conversion denial and cold restore');
 }catch(err){console.error(readFileSync(join(root,'server.log'),'utf8').slice(-1200));throw err;}finally{await stop();rmSync(root,{recursive:true,force:true});}
