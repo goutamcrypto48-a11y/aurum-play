@@ -32,3 +32,16 @@ npm run verify 70 passed including byte-identical archived runtime. npm run test
 - PostgreSQL 17 concurrency and cold restore passed. Local 100 reads in 135 ms wall time, p50 102 ms, p95 132 ms. These timings are not hosted measurements.
 - Isolated staging read_batch.sql ran four times with 25 reads each. Durations ranged from 23 to 53 ms per batch inside PostgreSQL. Server timestamps did not overlap. No users, players or ledger entries persisted. The ninth migration passed the expanded rollback scenario before and after application. The post-apply 50 serial reads took 56.65 ms. Zero Auth users, staff or signal fixtures remained. Advisor results were informational only.
 - python3 qa/anonymous.py confirmed HTTP 401 with permission denial 42501 on the actual player, Cup, notification, staff eligibility and staff hub endpoints. Live email, authenticator, signed-in subscriptions and physical devices remain unverified. The manual GitHub workflow was not dispatched.
+
+## Independent live staging checks after c657536
+
+- The committed read-only auth readiness query returned true for expected RPC presence, invoker/security execution model, RLS coverage, anonymous table access denial and private-schema direct access denial.
+- The real staging SQL smoke fixture returned hub-ok and rolled back.
+- The full multiplayer review fixture passed and rolled back; 50 sequential practice_hub reads took 59.11 ms inside PostgreSQL.
+- The staging read batch passed; 25 sequential reads took 25.15 ms. This batch is sequential, not a concurrent load test.
+- The profile isolation fixture reported zero persisted profiles.
+- A follow-up count check found zero auth users, identities, players, staff, ledger rows, requests, challenges, social rooms, profiles, signals and Auth audit events in the last 24 hours.
+- Supabase warning-level issue checks returned no findings. Performance advisors reported ten unused indexes at INFO level only. No indexes were removed.
+- GitHub main tree was checked recursively. PR #1 is merged and all original V3 modules/assets, editable source, player/staff clients, migrations, templates and QA files are present. The current main commit is c65753695d2aab611f0b048deb2903e2a6a55729.
+- No GitHub status checks or manual workflow run were returned for this commit. The workflow is manual-only and no dispatch was available.
+- These SQL checks do not verify SMTP delivery, signup, recovery, real MFA, two-device Realtime, mobile visual behavior, hosted concurrency/restore or deployment.
