@@ -464,3 +464,38 @@ body #room-board button[data-mark=O]{background:#ffe3ef;color:#a01a56}
 body #room-board button:is([data-mark=X],[data-mark=O]){opacity:1;font-weight:900}
 @media(max-width:380px){body .arena.panel .pick-grid{gap:7px}.arena.panel .game-title small{font-size:9px}.arena.panel .game-title button{padding-inline:8px;font-size:12px}body .arena.panel .pace button{font-size:11px}}
 @media(prefers-reduced-motion:reduce){body .arena.panel .pick-grid span{transition:none}}
+
+/* Public lobby and account entry. Uses Aurum artwork, not reference-site assets. */
+.guest-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+header .guest-actions button{margin:0;min-height:42px;white-space:nowrap}
+.guest-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 22px;padding:8px;border:1px solid #dfd1b9;border-radius:17px;background:#fffaf0}
+.guest-nav button{min-height:44px;padding:9px 4px;white-space:nowrap;font-size:.9rem}
+.guest-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:24px 0 12px}
+.guest-heading h2{margin:0}.guest-heading p{margin:0 0 5px}.guest-heading span{flex-shrink:0;font-size:.85rem}
+.guest-filters{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:thin}
+.guest-filters button{flex:0 0 auto;min-height:42px}.guest-filters button[aria-pressed=true]{background:#d8b677;color:#271c0b;border-color:#9b783e}
+.guest-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:13px}
+.guest-grid .guest-card{display:flex;flex-direction:column;text-align:left;min-width:0;padding:0 0 12px;overflow:hidden;background:#fffdf8;color:#402b14;border:1px solid #e5d5bb;border-radius:15px;box-shadow:0 3px 10px #5b441211;min-height:0}
+.guest-grid .guest-card img{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;background:#eee2ce}
+.guest-grid .guest-card strong,.guest-grid .guest-card small{padding:0 11px;overflow-wrap:anywhere}
+.guest-grid .guest-card strong{margin:10px 0 4px;font-size:1rem}
+.guest-grid .guest-card small{font-size:.75rem;color:#665541}
+#access{max-width:530px;margin:14px auto 32px}
+#access .eyebrow{margin-top:20px}
+.password-field{display:flex;align-items:center;gap:8px;min-width:0}
+.password-field input{flex:1;min-width:0}
+.password-toggle{flex-shrink:0;min-height:44px}
+#guest-title:focus,#screen-title:focus{outline:none}
+.guest-card:focus-visible,.guest-nav button:focus-visible,.guest-actions button:focus-visible,.guest-filters button:focus-visible,.password-toggle:focus-visible{outline:3px solid #ad802e;outline-offset:3px}
+.arcade-ready .arcade-link{display:inline-block;padding:12px 20px;border:1px solid #bf9b58;border-radius:12px}
+body:not(.light) .guest-nav{background:#211b19;border-color:#5c4930}
+body:not(.light) .guest-grid .guest-card{background:#27211d;color:#fff3db;border-color:#665133}
+body:not(.light) .guest-grid .guest-card small{color:#dfc99d}
+@media(max-width:520px){
+ header{gap:8px}header .guest-actions{gap:6px}header .guest-actions button{font-size:.8rem;padding:8px}
+ .guest-nav{gap:4px;padding:5px}.guest-nav button{font-size:.73rem;padding:8px 2px}
+ .guest-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .guest-grid .guest-card strong{font-size:.9rem}.guest-grid .guest-card small{font-size:.69rem}
+ .guest-heading h2{font-size:1.3rem}.guest-heading span{font-size:.76rem}
+}
+@media(prefers-reduced-motion:reduce){.guest-card,.guest-nav button,.guest-actions button{transition:none}}
