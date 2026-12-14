@@ -128,13 +128,13 @@ export function compound(d,task){
  const a=d.player,t=d.today||d.settings,limit=Math.min(a.practice,1e12-a.compound);
  const blocked=d.settings.maintenance||Date.parse(a.excluded_until)>Date.now();
  const rate=t.paid_at?d.settings.bps:t.bps;
- const allocate=blocked?'<p>Allocations are paused.</p>':limit<100?'<p>No more practice points available to allocate.</p>':
-   form('allocate',`<label>Move practice points permanently<input name="amount" type="number" inputmode="decimal" min="1" max="${limit/100}" step=".01" required></label>
+ const allocate=blocked?'<p>Allocations are paused.</p>':limit<100?'<p>No earned game points available to allocate.</p>':
+   form('allocate',`<label>Move earned game points permanently<input name="amount" type="number" inputmode="decimal" min="1" max="${limit/100}" step=".01" required></label>
    <div class="shortcuts">${[25,50,100].map(n=>`<button type="button" class="secondary" data-fraction="${n}">${n}%</button>`).join('')}</div>
    <output id="allocation-estimate" aria-live="polite">Choose how many points to move. You cannot undo this.</output>`,'Allocate');
  const help=d.settings.paused?'Rewards are paused.':t.paid_at?'Today’s reward has already been credited. New allocations count toward the next eligible day.':'Only a completed task earns points. Missed days earn zero.';
- return `<section class="compound-hero"><div><small>COMPOUND · PRACTICE ONLY</small><h1>${points(a.compound)}</h1><p>Earned +${points(a.earned)} · ${rate/100}% per eligible day</p></div><div><b>Next eligible reward estimate · ${points(rewardPreview(a.compound,rate))}</b><p>${help}</p><small>Virtual points only. No cash value.</small></div></section>
- <div class="split">${card('Allocate points','<p><b>'+points(a.practice)+'</b> practice points available. Test purchases and promotions are separate.</p>'+allocate)}${task}</div>`+
+ return `<section class="compound-hero"><div><small>COMPOUND · GAME POINTS ONLY</small><h1>${points(a.compound)}</h1><p>Earned +${points(a.earned)} · ${rate/100}% per eligible day</p></div><div><b>Next eligible reward estimate · ${points(rewardPreview(a.compound,rate))}</b><p>${help}</p><small>Game progression only. No cash value, withdrawal or investment return.</small></div></section>
+ <div class="split">${card('Allocate points','<p><b>'+points(a.practice)+'</b> earned game points available. Purchased coins and promotional points are not eligible.</p>'+allocate)}${task}</div>`+
  card('Last 14 active days',chart(d.days)+list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><small>${x.paid_at?'Based on '+points(x.basis)+' points at '+Number(x.bps)/100+'%':'No reward credited'}</small>`))+
  form('read','','Refresh');
 }
@@ -146,7 +146,7 @@ export function wireAllocation(el,d){
  input.oninput=()=>{
    try{
      const v=allocationPreview(d.player,rule,input.value);
-     output.textContent='After allocation · Practice '+points(v.remaining)+' · Compound '+points(v.total)+
+     output.textContent='After allocation · Game points '+points(v.remaining)+' · Compound '+points(v.total)+
        (d.settings.paused?' · Rewards paused':' · Next eligible reward +'+points(v.bonus))+'. This move is permanent.';
    }catch(error){output.textContent=error.message;}
  };
