@@ -468,7 +468,7 @@ body #room-board button:is([data-mark=X],[data-mark=O]){opacity:1;font-weight:90
 /* Public lobby and account entry. Uses Aurum artwork, not reference-site assets. */
 .guest-actions{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
 header .guest-actions button{margin:0;min-height:42px;white-space:nowrap}
-.guest-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 22px;padding:8px;border:1px solid #dfd1b9;border-radius:17px;background:#fffaf0}
+.guest-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 22px;padding:8px;border:1px solid #dfd1b9;border-radius:17px;background:#fffaf0}
 .guest-nav button{min-height:44px;padding:9px 4px;white-space:nowrap;font-size:.9rem}
 .guest-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:24px 0 12px}
 .guest-heading h2{margin:0}.guest-heading p{margin:0 0 5px}.guest-heading span{flex-shrink:0;font-size:.85rem}
@@ -493,7 +493,7 @@ body:not(.light) .guest-grid .guest-card{background:#27211d;color:#fff3db;border
 body:not(.light) .guest-grid .guest-card small{color:#dfc99d}
 @media(max-width:520px){
  header{gap:8px}header .guest-actions{gap:6px}header .guest-actions button{font-size:.8rem;padding:8px}
- .guest-nav{gap:4px;padding:5px}.guest-nav button{font-size:.73rem;padding:8px 2px}
+ .guest-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:5px}.guest-nav button{font-size:.73rem;padding:8px 2px}
  .guest-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .guest-grid .guest-card strong{font-size:.9rem}.guest-grid .guest-card small{font-size:.69rem}
  .guest-heading h2{font-size:1.3rem}.guest-heading span{font-size:.76rem}
