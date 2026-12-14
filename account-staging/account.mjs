@@ -1,11 +1,11 @@
 import {createProfileApi} from './profile-api.mjs';
-import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination} from './auth-input.mjs';
+import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,catalogQuery,lobbyTarget} from './auth-input.mjs';
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 sections=[staff?'Overview':'Home'];
-let requestedWallet=!staff&&location.hash==='#wallet';
-let requestedGame=staff?null:location.hash.match(/^#play=(wingo|fived|k3|trx|motorace|sum|tictactoe)$/)?.[1];
-const callback=readEmailCallback(location.search,!location.search&&(requestedWallet||requestedGame)?'':location.hash,staff);
+const initialLobbyTarget=lobbyTarget(location.hash,location.search,staff);
+let requestedWallet=false,requestedGame=null;
+const callback=readEmailCallback(location.search,initialLobbyTarget?'':location.hash,staff);
 let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
@@ -212,29 +212,56 @@ function openGuestAuth(name='login',destination){
   if(api)mode(name);
   $('screen-title').focus();
 }
+// The account hub and guest lobby use the same catalog, art and local search.
+const memberLibraryState={category:'All',query:''};
+function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:'All',query:''},member=false}){
+  const items=guestCatalog.filter(g=>!arcadeOnly||g.number>7);
+  const categories=['All',...new Set(items.map(g=>g.cat))];
+  if(!categories.includes(state.category))state.category='All';
+  const buttons=categories.map(category=>{
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;
+    b.onclick=()=>{state.category=category;paint();};return b;
+  });
+  function paint(){
+    const visible=catalogQuery(guestCatalog,state.category,state.query,arcadeOnly);
+    for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
+    count.textContent=visible.length+' games';
+    grid.replaceChildren(...visible.map(g=>{
+      const card=document.createElement(member?'a':'button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
+      card.className='guest-card';
+      if(member){card.href='/arcade/#game='+g.id;card.target='_blank';card.rel='noopener';}
+      else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
+      image.src='/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
+      image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
+      name.textContent=g.name;detail.textContent=g.cat+' · '+(member?'Open game':'Sign in to play');
+      card.append(image,name,detail);
+      return card;
+    }));
+    if(!visible.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='No matching games. Try another search or category.';grid.append(empty);}
+  }
+  filter.replaceChildren(...buttons);
+  search.value=state.query;
+  search.oninput=()=>{state.query=search.value;paint();};
+  paint();
+  return ()=>{state.category='All';state.query='';search.value='';paint();};
+}
+function mountMemberLibrary(el){
+  if(!guestCatalog.length)return;
+  const section=document.createElement('section'),heading=document.createElement('div'),title=document.createElement('h2'),count=document.createElement('span'),label=document.createElement('label'),search=document.createElement('input'),filters=document.createElement('div'),grid=document.createElement('div');
+  section.className='member-library';section.setAttribute('aria-labelledby','member-library-title');
+  heading.className='guest-heading';title.id='member-library-title';title.textContent='Arcade games';count.setAttribute('aria-live','polite');heading.append(title,count);
+  label.className='library-search';label.textContent='Search arcade games';search.type='search';search.maxLength=80;search.placeholder='Find a game…';label.append(search);
+  filters.className='guest-filters';filters.setAttribute('role','group');filters.setAttribute('aria-label','Arcade game categories');
+  grid.className='guest-grid';section.append(heading,label,filters,grid);
+  const before=el.querySelector('.arcade-promo');if(before)before.before(section);else el.append(section);
+  gameLibrary({filter:filters,grid,count,search,arcadeOnly:true,member:true,state:memberLibraryState});
+}
 function initGuestLobby(catalog){
   guestCatalog=catalog;
-  const filter=$('guest-filters'),grid=$('guest-grid');
-  const categories=['All',...new Set(catalog.map(g=>g.cat))];
-  function paint(category){
-    const items=category==='All'?catalog:catalog.filter(g=>g.cat===category);
-    filter.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===category)));
-    $('guest-count').textContent=items.length+' games';
-    grid.replaceChildren(...items.map(g=>{
-      const button=document.createElement('button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
-      button.type='button';button.className='guest-card';button.dataset.guestTarget='game:'+g.id;
-      image.src='/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
-      name.textContent=g.name;detail.textContent=g.cat+' · Sign in to play';
-      button.append(image,name,detail);button.onclick=()=>openGuestAuth('login',button.dataset.guestTarget);
-      return button;
-    }));
-  }
-  filter.replaceChildren(...categories.map(category=>{
-    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;b.onclick=()=>paint(category);return b;
-  }));
-  paint('All');
-  $('guest-home').onclick=()=>{paint('All');window.scrollTo({top:0});};
-  $('browse-games').onclick=()=>{$('guest-title').focus();$('guest-lobby').scrollIntoView({block:'start'});};
+  const reset=gameLibrary({filter:$('guest-filters'),grid:$('guest-grid'),count:$('guest-count'),search:$('guest-search')});
+  $('guest-home').onclick=()=>{reset();window.scrollTo({top:0});};
+  const browse=()=>{$('guest-title').focus();$('guest-lobby').scrollIntoView({block:'start'});};
+  $('browse-games').onclick=browse;$('guest-browse').onclick=browse;
   $('back-to-lobby').onclick=()=>showGuestLobby(true);
   document.querySelectorAll('[data-guest-target]').forEach(b=>{
     if(!b.classList.contains('guest-card'))b.onclick=()=>openGuestAuth('login',b.dataset.guestTarget);
@@ -245,7 +272,9 @@ function initGuestLobby(catalog){
     field.type=field.type==='password'?'text':'password';
     b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
   });
+  if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
 }
+
 function signedOut(){
   puzzleView=null;
   lastStoreRead=0;
@@ -433,6 +462,7 @@ function draw(){
       panel.append(title,link);el.prepend(panel);
     }
   }
+  if(!staff&&!data.needsAcceptance&&tab==='Games'&&!selected)mountMemberLibrary(el);
   const duration=el.querySelector('select[name=seconds]');
   function setPace(value){
     if(!duration)return;
