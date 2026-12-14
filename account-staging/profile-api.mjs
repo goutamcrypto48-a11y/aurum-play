@@ -1,6 +1,16 @@
 // Verified client. Only publishable configuration, in-memory sessions and fixed RPCs.
 import {subscribe} from './live.mjs';
 export const STAGING_ORIGIN = 'https://xjhikjtwxucpzewlferh.supabase.co';
+export const PUBLIC_ORIGIN = 'https://aurum-play.vercel.app';
+export function emailRedirectOrigin(origin){
+  if(origin===undefined)return null;
+  if(origin===PUBLIC_ORIGIN||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))return origin;
+  throw new Error('Open the public Aurum Play website to register or reset your password: '+PUBLIC_ORIGIN);
+}
+function signupPreferences(value){
+  try{return normalizePreferences({display_name:value,locale:'en',reduced_motion:false,sound_enabled:true});}
+  catch{return null;}
+}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields = 'user_id,display_name,locale,reduced_motion,sound_enabled,created_at';
 export function normalizePreferences(value) {
@@ -33,11 +43,15 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     email=typeof email==='string'?email.trim():'';
     if(!email||email.length>254||!email.includes('@')||typeof password!=='string'||password.length<1||password.length>1024)throw new Error('Enter a valid email and password.');
     const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});
+    return adoptVerifiedSession(data,attempt);
+  }
+  async function adoptVerifiedSession(data,attempt){
     if(!data || typeof data.access_token!=='string'||data.access_token.length>8192||!Number.isFinite(data.expires_in)||data.expires_in<=0)throw new Error('Invalid authentication response.');
     const user=await request('/auth/v1/user',{token:data.access_token});
     if(attempt!==generation)throw new Error('Sign-in cancelled.');
     if(!user||!uuid.test(user.id)||user.is_anonymous!==false||!user.email_confirmed_at)throw new Error('A verified, non-anonymous account is required.');
-    session={token:data.access_token,userId:user.id,expiresAt:clock()+Math.min(data.expires_in,3600)*1000};
+    session={token:data.access_token,userId:user.id,expiresAt:clock()+Math.min(data.expires_in,3600)*1000,
+      initialPreferences:signupPreferences(user.user_metadata?.display_name)};
     const factor=user.factors?.find(f=>f.factor_type==='totp'&&f.status==='verified');
     return factor?{id:user.id,factor:factor.id}:{id:user.id};
   }
@@ -94,9 +108,9 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     return proof;
   }
   async function emailRequest(kind,body){
-    const origin=globalThis.location?.origin;
+    const origin=emailRedirectOrigin(globalThis.location?.origin);
     const path='/auth/v1/'+kind;
-    if(!origin||(!origin.startsWith('https://')&&!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))){
+    if(!origin){
       return request(path,{method:'POST',body});
     }
     const verifier=base64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -136,10 +150,12 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     try{await request('/auth/v1/user',{method:'PUT',token,body:{password}});}
     finally{await request('/auth/v1/logout?scope=global',{method:'POST',token});}
   }
-  async function register(email,password,accepted){
+  async function register(email,password,accepted,displayName){
     if(accepted!==true)throw new Error('Read and accept the practice terms and privacy notice.');
+    const prefs=displayName===undefined?null:signupPreferences(displayName);
+    if(displayName!==undefined&&!prefs)throw new Error('Use a name of 2–48 characters.');
     clear();
-    await emailRequest('signup',{email:address(email),password:passwordCheck(password)});
+    await emailRequest('signup',{email:address(email),password:passwordCheck(password),...(prefs?{data:{display_name:prefs.display_name}}:{})});
   }
   async function sendReset(email){
     clear();
@@ -147,17 +163,15 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   }
   async function confirmCode(email,code,password){
     clear();
-    const recovery=password!==undefined;
+    const recovery=password!==undefined,attempt=generation;
     if(recovery)passwordCheck(password);
     const data=await request('/auth/v1/verify',{method:'POST',body:{email:address(email),token:otp(code),type:recovery?'recovery':'signup'}});
     const token=data?.access_token;
     if(typeof token!=='string'||!token)throw new Error('Cannot verify the code.');
     forgetProof();
-    try{
-      if(recovery)await request('/auth/v1/user',{method:'PUT',token,body:{password}});
-    }finally{
-      await request('/auth/v1/logout?scope='+(recovery?'global':'local'),{method:'POST',token});
-    }
+    if(!recovery)return adoptVerifiedSession(data,attempt);
+    try{await request('/auth/v1/user',{method:'PUT',token,body:{password}});}
+    finally{await request('/auth/v1/logout?scope=global',{method:'POST',token});}
   }
   async function enroll(){
     return authenticated(async s=>{
@@ -226,5 +240,5 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(typeof WebSocket!=='function')return;
     stop=subscribe({origin,publishableKey,...s},()=>{if(session===s)refresh();},status);
   }
-  return Object.freeze({serverTime:()=>clock()+offset,staffEligible,live,exchangeEmailLink,finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  return Object.freeze({serverTime:()=>clock()+offset,initialPreferences:()=>requireSession().initialPreferences,staffEligible,live,exchangeEmailLink,finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }
