@@ -409,3 +409,58 @@ body .puzzle-grid button.tile.picked{outline:3px solid #f0a723;outline-offset:-4
 .club-pad,.hunt-list{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:440px;margin:10px auto}
 body .club-pad button{padding:6px;min-width:40px;min-height:44px}
 .hunt-list b{padding:5px 9px;background:#33294a;border-radius:6px;color:#ffe3a7}
+
+/* Compact solo controls and real account round history */
+body .arena.panel{--night:#19172d;--golden:#ffdb84;max-width:720px;margin-inline:auto;padding:clamp(10px,2vw,20px);border-radius:22px;scroll-margin-top:8px}
+.arena.panel .game-title{gap:10px;margin:0 0 12px}
+.arena.panel .game-title img{width:45px;height:45px;border-radius:15px}
+.arena.panel .game-title h2{font-size:1.32rem;margin:0;line-height:1.2}
+.arena.panel .game-title small{font-size:10px;letter-spacing:1.3px}
+.arena.panel .game-title button{margin-left:auto;padding:8px 12px}
+body .arena .round-strip{display:flex;gap:12px;align-items:center;border-radius:16px;padding:12px;background:radial-gradient(ellipse at 10% 10%,#514283,transparent 68%),#24213d;color:white}
+body .arena .round-strip .arena-image{margin:0;flex:0 0 30%;aspect-ratio:8/5;border-radius:10px}
+body .arena .round-strip p{font-size:13px;line-height:1.35;margin:3px 0;color:#f1edf9}
+body .arena .round-strip small{font-size:10px;letter-spacing:1.1px;color:var(--golden)}
+.arena .round-strip b{display:block;line-height:1.2;font-size:1.22rem}
+body .arena.panel .arena-controls{padding:10px;border-radius:18px;margin-top:10px}
+.arena .native-mode{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.arena .native-mode:focus-within{position:static;width:auto;height:auto;clip-path:none}
+.arena .arena-controls form{display:grid;gap:10px;margin:0}
+.arena .arena-controls fieldset{min-width:0;margin:0;padding:0}
+.arena .arena-controls legend{margin:0 0 8px;padding:0;font-size:13px}
+.arena :is(.choice-tabs,.place-tabs,.pace,.recap-tabs){display:flex;gap:4px;align-items:stretch;min-width:0}
+body .arena.panel :is(.choice-tabs,.pace,.place-tabs,.recap-tabs) button{flex:1 1 0;min-width:0;padding:5px 1px;min-height:42px;line-height:1.2;font-size:12px;background:#332e48;color:#f5edff;box-shadow:none;border:1px solid #514863;border-radius:11px;letter-spacing:0}
+body .arena.panel :is(.choice-tabs,.place-tabs,.pace,.recap-tabs) button[aria-pressed=true]{background:#ffe09d;color:#342500;border-color:#ffe09d}
+body .arena.panel .pace button[aria-pressed=true]{background:#eeeaff;color:#332367}
+body .arena.panel .pace button{font-variant-numeric:tabular-nums}
+body .arena.panel .arena-controls form>button{width:100%;margin:1px 0;padding:10px;background:linear-gradient(110deg,#ffe399,#edb24e);color:#291900;font-size:16px;border:0;border-radius:14px;min-height:46px}
+body .arena.panel .pick-grid{gap:8px}
+body .arena.panel .pick-grid label{background:none;margin:0;padding:0;min-width:0}
+body .arena.panel .pick-grid input{z-index:1;width:100%;padding:0}
+body .arena.panel .pick-grid span{display:grid;place-items:center;min-height:42px;height:44px;padding:0;color:white;font-size:1.1rem;font-weight:800;border:0;background:var(--tile,#514b7c);box-shadow:inset 0 2px 0 #ffffff35,inset 0 -4px 0 #0002;transition:transform .15s ease}
+body .arena.panel .pick-grid input:checked+span{outline:3px solid #f5b941;outline-offset:1px;transform:translateY(-1px)}
+body .arena.panel .pick-grid input:focus-visible+span{box-shadow:inset 0 0 0 3px #fff}
+.arena :is([data-tone=red],[data-tone=Red]){--tile:#cf3657}
+.arena :is([data-tone=green],[data-tone=Green]){--tile:#008260}
+.arena [data-tone=Violet]{--tile:#884bc1}
+.arena [data-tone=dual0]{--tile:linear-gradient(135deg,#cf3657 50%,#864bc1 50%)}
+.arena [data-tone=dual5]{--tile:linear-gradient(135deg,#008260 50%,#864bc1 50%)}
+.arena :is([data-tone=Odd],[data-tone=Big]){--tile:#b75b12}
+.arena :is([data-tone=Even],[data-tone=Small]){--tile:#3467cc}
+body .arena.panel:is(.arena-wingo,.arena-trx,.arena-fived) .pick-grid:not(.group-grid) span{border-radius:50%;width:min(100%,56px);aspect-ratio:1;min-height:0;height:auto;margin:auto;background:radial-gradient(circle at 34% 18%,#fff5,transparent 37%),var(--tile);font-size:1.25rem}
+body .arena.panel .group-grid span{font-size:.96rem}
+body .arena.panel.arena-k3 .dice-grid label:nth-child(n+9){--tile:#226883}
+.arena .past{margin-top:12px;font-size:13px}
+.arena .past ul{list-style:none;margin:8px 0;padding:0}
+.arena .past li{display:grid;grid-template-columns:1fr 1fr .7fr;gap:6px;border-bottom:1px solid #8883;padding:8px 2px;overflow-wrap:anywhere}
+.arena .past li>:last-child{text-align:right}
+.arena .past .good{color:#127055;background:#cef8e7}
+.arena .past .miss{color:#9b2949;background:#ffe0e8}
+.arena .past li b:is(.miss,.good){text-align:center;border-radius:6px;padding:3px}
+.arena .trace{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.arena .trace span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:17px}
+body #room-board button[data-mark=X]{background:#dafff2;color:#075846}
+body #room-board button[data-mark=O]{background:#ffe3ef;color:#a01a56}
+body #room-board button:is([data-mark=X],[data-mark=O]){opacity:1;font-weight:900}
+@media(max-width:380px){body .arena.panel .pick-grid{gap:7px}.arena.panel .game-title small{font-size:9px}.arena.panel .game-title button{padding-inline:8px;font-size:12px}body .arena.panel .pace button{font-size:11px}}
+@media(prefers-reduced-motion:reduce){body .arena.panel .pick-grid span{transition:none}}

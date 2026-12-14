@@ -148,9 +148,9 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
    await a.locator('.orb').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
    await a.screenshot({path:'/tmp/trx-result.png'});
  }
- await a.locator('#play-style').selectOption({label:'Colour'});await a.locator('.pick-grid input[value="2"]').check();
- await click(a,'Play round');await visible(a,'Your pick · Violet');
- await a.locator('[data-game=fived]').click();await a.locator('#play-style').selectOption({label:'Total · Even or odd'});
+ await click(a,'Colour');await a.locator('.pick-grid input[value="2"]').check();
+ await click(a,'Play round');await visible(a,'Your pick · Violet');await click(a,'My chart');await visible(a,'correct out of');await click(a,'Game history');await visible(a,'Violet');
+ await a.locator('[data-game=fived]').click();await click(a,'Σ');await click(a,'Odd / Even');
  await click(a,'Play round');await visible(a,'Your pick · Total · Even');
  await a.locator('[data-game=sum]').click();
  await click(a,'New puzzle');await a.locator('input[name=pick]').waitFor();
@@ -181,7 +181,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  assert.equal((await pg.as('bob','select display_name from public.practice_profiles'))[0].display_name,'Blue Jay');
  await click(b,'Switch light / dark');assert.equal(await b.locator('body.light').count(),1);await viewport(b);
  await click(b,'Games');await b.locator('[data-game=wingo]').click();
- await b.locator('[name=seconds]').selectOption('30');await click(b,'Lock timed pick');
+ await click(b,'30s');await click(b,'Colour');await click(b,'Number');assert.equal(await b.locator('[name=seconds]').inputValue(),'30');await click(b,'Lock timed pick');
  await visible(b,'remaining');assert.equal(await b.locator('[data-act=timer_end] button').isDisabled(),true);
  await click(b,'Home');await click(b,'Games');await visible(b,'Cancel timed round');
  await pg.db.query("update aurum.timed_rounds set ready_at=clock_timestamp()-interval '2 seconds' where owner_id=$1",[identities.bob.id]);

@@ -296,15 +296,30 @@ function draw(){
   const el=$('content');
   updateNetwork(live);
   el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
-  if($('play-style'))$('play-style').onchange=e=>{
-    style=Number(e.target.value);pick=undefined;draw();$('play-style').focus({preventScroll:true});
-  };
   const duration=el.querySelector('select[name=seconds]');
-  if(duration)duration.onchange=()=>{
-    const timed=Number(duration.value)>0;
-    duration.form.querySelector('button').textContent=timed?'Lock timed pick':'Play round';
+  function setPace(value){
+    if(!duration)return;
+    duration.value=value;
+    const timed=Number(value)>0;
+    duration.form.querySelector('button:not([type])').textContent=timed?'Lock timed pick':'Play round';
     $('timer-hint').hidden=!timed;
-  };
+    el.querySelectorAll('[data-pace]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pace===value));
+  }
+  if(duration)duration.onchange=()=>setPace(duration.value);
+  el.querySelectorAll('[data-pace]').forEach(b=>b.onclick=()=>setPace(b.dataset.pace));
+  function switchStyle(value){
+    const seconds=duration?.value;
+    style=Number(value);pick=undefined;draw();
+    const current=el.querySelector('select[name=seconds]');
+    if(current&&seconds){current.value=seconds;current.onchange()}
+    el.querySelector('.choice-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+  }
+  if($('play-style'))$('play-style').onchange=e=>switchStyle(e.target.value);
+  el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>switchStyle(b.dataset.mode));
+  el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{
+    el.querySelectorAll('[data-recap]').forEach(t=>t.setAttribute('aria-pressed',t===b));
+    el.querySelectorAll('[data-view]').forEach(t=>t.hidden=t.dataset.view!==b.dataset.recap);
+  });
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
   if(staff)el.querySelectorAll('[data-monitor]').forEach(b=>b.onclick=()=>monitorPlayer(b.dataset.monitor));
@@ -537,7 +552,7 @@ function renderRoom(){
   document.querySelector('#room-invite').textContent=room.invite?'Invitation code: '+room.invite:'';
   document.querySelector('#room-state').textContent=room.status==='waiting'?'Waiting for your friend. You are X.':room.status==='active'?(turn?'Your turn ('+room.mark+')':'Friend’s turn. You are '+room.mark):room.status==='finished'?(room.winner==='draw'?'Draw.':room.winner===room.mark?'You won.':'Your friend won.'):'Room closed.';
   document.querySelector('#room-cancel').disabled=roomBusy||!open;
-  roomBoard.replaceChildren(...Array.from(room.board,(mark,index)=>{const b=document.createElement('button');b.type='button';b.textContent=mark==='.'?'—':mark;b.setAttribute('aria-label','Cell '+(index+1)+(mark==='.'?', empty':', '+mark));b.disabled=roomBusy||!turn||mark!=='.';b.addEventListener('click',()=>roomRun('move',{roomId:room.id,cell:index+1,revision:room.revision}));return b;}));
+  roomBoard.replaceChildren(...Array.from(room.board,(mark,index)=>{const b=document.createElement('button');b.type='button';b.dataset.mark=mark;b.textContent=mark==='.'?'—':mark;b.setAttribute('aria-label','Cell '+(index+1)+(mark==='.'?', empty':', '+mark));b.disabled=roomBusy||!turn||mark!=='.';b.addEventListener('click',()=>roomRun('move',{roomId:room.id,cell:index+1,revision:room.revision}));return b;}));
   countdown();
 }
 async function roomRun(action,args={},quiet=false){

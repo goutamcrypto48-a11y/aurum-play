@@ -20,7 +20,7 @@
     "measure": "node qa/measure.mjs",
     "test:browser": "node --test qa/browser.test.mjs",
     "test:concurrency": "node qa/concurrency.mjs",
-    "test:arcade": "node --test qa/arcade.test.mjs qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs"
+    "test:arcade": "node --test qa/arcade.test.mjs qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs qa/club-games.test.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -338,9 +338,9 @@ function cards() {
         return (
           '<article class="card">' +
           start +
-          ' class="game-card"><div class="cover"><img loading="lazy" decoding="async" width="640" height="400" alt="" data-src="/art/' +
-          g.cover +
-          '.webp"><span>' +
+          ' class="game-card"><div class="cover"><img loading="lazy" decoding="async" width="640" height="400" alt="" data-src="' +
+          artPath(g) +
+          '"><span>' +
           String(g.number).padStart(2, '0') +
           '</span></div><div class="card-info"><div><small>' +
           g.cat +
@@ -359,7 +359,48 @@ function cards() {
     else image.src = image.dataset.src;
   }
 }
+// Round summaries live only in this tab. Never publish unverified scores.
+const logs=new Map();
+function logRound(text){
+ if(!active)return;
+ const rows=logs.get(active.id)||[];
+ rows.unshift({text,at:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});
+ logs.set(active.id,rows.slice(0,10));
+ if(!$('session-log').hidden)showLog();
+}
+function showLog(){
+ const list=$('session-log'),rows=logs.get(active.id)||[];
+ list.replaceChildren();
+ const title=document.createElement('p');
+ title.textContent=rows.length?'This session · Latest first':'Finish a round to see your results here.';
+ list.append(title);
+ for(const row of rows){
+   const entry=document.createElement('div'),at=document.createElement('time');
+   at.textContent=row.at;entry.append(at,row.text);list.append(entry);
+ }
+}
+function dock(panel){
+ for(const [key,id] of [['recent','session-log'],['related','game-list']]){
+  const visible=key===panel&&$(id).hidden;
+  $(id).hidden=!visible;$(key).setAttribute('aria-expanded',String(visible));
+  if(!visible)continue;
+  if(key==='recent')showLog();
+  else {
+   $(id).replaceChildren();
+   for(const game of games.filter(g=>g.number>7&&g.id!==active.id).sort((a,b)=>Number(b.cat===active.cat)-Number(a.cat===active.cat)).slice(0,6)){
+    const b=document.createElement('button'),image=document.createElement('img');
+    image.src=artPath(game);image.alt='';b.dataset.open=game.id;
+    b.append(image,game.name);$(id).append(b);
+   }
+  }
+  $(id).scrollIntoView({block:'nearest'});
+ }
+}
+$('recent').onclick=()=>dock('recent');
+$('related').onclick=()=>dock('related');
+const artPath=g=>'/art/'+g.cover+(g.vector?'.svg':'.webp');
 function start(id) {
+  dock(null);
   cancel();
   active = games.find((g) => g.id === id);
   if (!active || active.number <= 7) {
@@ -374,7 +415,8 @@ function start(id) {
   $('game-kicker').textContent = active.cat.toUpperCase();
   $('game-tag').textContent =
     id === 'connect' ? 'LOCAL TWO PLAYER' : 'FREE SKILL GAME';
-  const cover='/art/' + active.cover + '.webp';
+  const cover=artPath(active);
+  $('game').dataset.category=active.cat;
   $('detail-cover').src = $('mini-cover').src = cover;
   $('detail-cover').alt = active.name + ' cover';
   $('guide-title').textContent=active.name;
@@ -386,6 +428,7 @@ function start(id) {
   $('game-help').textContent = active.help || '';
   if (active.number > 15) {
     dispose = mount(active, {
+      logRound,
       artwork: $('detail-cover'),
       stage,
       controls,
@@ -441,11 +484,13 @@ const btn = (action, label, key, extra = '') =>
 function render() {
   if (!active) return;
   const focus = document.activeElement?.dataset?.key;
+  let summary='';
   let h = '';
   controls.innerHTML = '';
   switch (active.id) {
     case 'memory': {
       const pairs = s.matched.length / 2;
+      if(pairs===6)summary='All pairs · '+s.moves+' turns';
       if (pairs === 6) best('memory', s.moves, true);
       stats(
         ['Pairs', pairs + '/6'],
@@ -495,6 +540,7 @@ function render() {
     }
     case 'merge': {
       const top = Math.max(...s.board);
+      if(mergeOver(s.board))summary='Final score · '+s.score;
       stats(['Score', s.score], ['Top tile', top], ['Best', best('merge')]);
       h =
         '<div class="board merge-board" aria-label="2048 board">' +
@@ -535,6 +581,7 @@ function render() {
     case 'slide': {
       const done = slideSolved(s.board);
       if (done) best('slide', s.moves, true);
+      if(done)summary='Solved · '+s.moves+' moves';
       stats(['Moves', s.moves], ['Best', best('slide')]);
       h =
         '<div class="board slide-board" aria-label="Sliding puzzle">' +
@@ -571,6 +618,7 @@ function render() {
     case 'connect': {
       const w = connectWinner(s.board),
         full = s.board.every(Boolean);
+      if(w||full)summary=w?'Player '+w+' wins':'Draw';
       stats(
         ['Turn', w ? 'Finished' : full ? 'Draw' : 'Player ' + s.player],
         ['Moves', s.board.filter(Boolean).length],
@@ -624,6 +672,7 @@ function render() {
       break;
     }
     case 'pattern': {
+      if(s.phase==='lost')summary=s.round+' rounds complete';
       stats(['Round', s.round], ['Best', best('pattern')]);
       h =
         '<div class="board pattern-board">' +
@@ -665,6 +714,7 @@ function render() {
       break;
     }
     case 'reaction': {
+      if(s.phase==='done')summary=s.ms+' ms';
       stats(
         ['Last time', s.ms === null ? '—' : s.ms + ' ms'],
         ['Best', best('reaction')],
@@ -704,6 +754,7 @@ function render() {
       break;
     }
     case 'target': {
+      if(s.hits>=20)summary=(s.ms/1000).toFixed(2)+' s · '+s.misses+' misses';
       stats(
         ['Targets', s.hits + '/20'],
         ['Misses', s.misses],
@@ -740,6 +791,7 @@ function render() {
       break;
     }
     case 'word': {
+      if(s.done)summary='Solved · '+s.word;
       stats(['Solved', s.score], ['Best', best('word')]);
       h =
         '<div class="word-stage"><div class="word-letters" aria-label="Scrambled letters">' +
@@ -764,6 +816,8 @@ function render() {
       break;
     }
   }
+  if(summary&&!s.reported)logRound(summary);
+  s.reported=!!summary;
   stage.innerHTML = h;
   if (focus) {
     const f = [
