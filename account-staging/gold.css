@@ -499,3 +499,7 @@ body:not(.light) .guest-grid .guest-card small{color:#dfc99d}
  .guest-heading h2{font-size:1.3rem}.guest-heading span{font-size:.76rem}
 }
 @media(prefers-reduced-motion:reduce){.guest-card,.guest-nav button,.guest-actions button{transition:none}}
+
+/* Shared guest/member catalog: fast, responsive, with full-size tap targets. */
+.library-search{display:flex;flex-direction:column;gap:6px;max-width:100%;font-size:.8rem;font-weight:700;margin:0 0 10px;color:inherit}.library-search input{width:100%;min-width:0;min-height:44px;margin:0;border:1px solid #d6c7ae;border-radius:12px;padding:10px 14px;background:#fffdf8;color:#342716}.member-library{margin:22px 0 28px;min-width:0}.member-library .guest-heading h2{margin:0}.guest-grid a.guest-card{text-decoration:none;cursor:pointer}.guest-grid .guest-card:focus-visible{outline:3px solid #9b782f;outline-offset:3px}.guest-grid .guest-card img.art-fallback{object-fit:contain;background:#f4ebd8}.library-empty{grid-column:1/-1;padding:18px;border:1px dashed #c6ac7b;border-radius:12px}.guest-grid .guest-card{touch-action:manipulation}.guest-grid a.guest-card:hover{border-color:#ad8648}.guest-grid a.guest-card:active{transform:scale(.98)}.guest-grid img{content-visibility:auto}
+@media(max-width:370px){.library-search input{font-size:16px}.member-library .guest-grid{gap:8px}}
