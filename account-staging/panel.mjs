@@ -12,9 +12,11 @@ function friends(d){
  card('Recent rooms',list(d.rooms,r=>`<button data-room="get" value="${esc(r.id)}">${esc(r.status)} · You are ${esc(r.mark)} · ${esc(r.id.slice(0,8))}</button>`));
 }
 function activityPanel(a,stats){
+ a=a??{};
+ stats={won:stats?.won??0,played:stats?.played??0};
  const table=rows=>list(rows,row=>'<b>'+esc(row.me?'You':row.name)+'</b> · '+Number(row.score)+' points','Finish a match with a friend to enter.');
- const badges=[['First round',stats.played>=1],['Mental maths',a.skill>=1],['Three-day streak',a.streak>=3],['Friendly rivalry',a.matches?.length>0]];
- return card('Achievements','<div class="metrics">'+metric('Level',1+Math.floor(stats.played/10))+metric('Active streak',a.streak+' days')+metric('Sums solved',a.skill)+metric('Wins',stats.won)+'</div>'+badges.map(([name,earned])=>'<p>'+(earned?'★ ':'☆ ')+name+'</p>').join(''))+
+ const badges=[['First round',stats.played>=1],['Mental maths',(a.skill??0)>=1],['Three-day streak',(a.streak??0)>=3],['Friendly rivalry',a.matches?.length>0]];
+ return card('Achievements','<div class="metrics">'+metric('Level',1+Math.floor(stats.played/10))+metric('Active streak',(a.streak??0)+' days')+metric('Sums solved',a.skill??0)+metric('Wins',stats.won)+'</div>'+badges.map(([name,earned])=>'<p>'+(earned?'★ ':'☆ ')+name+'</p>').join(''))+
  '<p>Friends standings · Best result per opponent. Win 3, draw 1, loss 0. Resets at midnight UTC and on Mondays. No prizes.</p>'+
  '<div class="split">'+card('Today',table(a.daily))+card('This week',table(a.weekly))+'</div>'+
  card('Match history',list(a.matches,m=>'<b>'+esc(m.outcome)+'</b> · '+when(m.finished)+
@@ -66,8 +68,8 @@ function purchasedAccess(d,showSkill=false){
 
 export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(d.needsAcceptance)return card('Start playing','<p>Game terms & privacy · v1</p><p>Use your own account and play fairly. Free-play points have no monetary value. Purchased credits are non-transferable access entitlements. We store profile, device sessions, activity and request records to operate games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the game terms and privacy notice.</label>','Continue'));
- const a=d.player,t=d.today||d.settings;
- const alert=d.settings.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings.announcement;
+ const a=d.player,stats={won:d.stats?.won??0,played:d.stats?.played??0};
+ const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
  if(view==='Wallet')return banner+purchasedAccess(d);
  if(view==='Daily Cup')return banner+cupPanel(cup);
@@ -75,8 +77,8 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  if(view==='Games'&&selected)return banner+timedPanel(d.timer)+play(d,selected,level,pick,style)+'<h2>Switch game</h2>'+gallery();
  if(view==='Games')return banner+'<button class="secondary" data-tab="Puzzles">Puzzle Club · Save and resume 24 levels</button>'+purchasedAccess(d,true)+timedPanel(d.timer)+'<h2>Choose a game</h2>'+gallery()+'<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
- if(view==='Activity')return banner+activityPanel(activity,d.stats);
- if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Switch light / dark</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<a href="/guide/" target="_blank" rel="noopener">Help centre, terms and privacy</a><details><summary>Can I cash out?</summary><p>No. Free-play points and purchased access credits cannot be exchanged for cash.</p></details>'+
+ if(view==='Activity')return banner+activityPanel(activity,stats);
+ if(view==='Settings')return banner+card('Devices & sessions',list(activity?.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Switch light / dark</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<a href="/guide/" target="_blank" rel="noopener">Help centre, terms and privacy</a><details><summary>Can I cash out?</summary><p>No. Free-play points and purchased access credits cannot be exchanged for cash.</p></details>'+
  form('ticket','<label>Contact support<textarea name="message" minlength="3" maxlength="500" required rows="3"></textarea></label><small>Leave out passwords, verification codes and payment details.</small>','Send ticket')+'<h3>Recent tickets</h3>'+list(d.tickets,t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.')+
  form('exclude','<label class="check"><input type="checkbox" required>Pause games for 24 hours. I cannot undo this.</label>','Start break'));
  return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Purchased coins: ${purchasedQuantity(d)}. Credits are non-transferable and have no cash redemption.</p><div class="row"><button id="welcome-add">Open wallet</button><button id="welcome-skip">Close</button></div></dialog>
@@ -85,7 +87,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
  <button data-tab="Wallet"><small>Purchased coins</small><strong>${purchasedQuantity(d)}</strong><span>Wallet and payment history</span></button></div>
  <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>`+
- '<div class="split">'+card('Solo record','<h2>'+d.stats.won+' wins · '+(d.stats.played-d.stats.won)+' losses</h2><p>'+d.stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>';
+ '<div class="split">'+card('Solo record','<h2>'+stats.won+' wins · '+(stats.played-stats.won)+' losses</h2><p>'+stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>';
 }
 function challengePanel(state,friends){
  const c=state.current;
