@@ -102,3 +102,32 @@ test('catalog, all local launchers, input, restart, return and responsive widths
   }
   assert.deepEqual(errors, []);
 });
+
+test('an interrupted game download can resume on the same title after reconnect', async (t) => {
+  const server = createAccountStagingServer({
+    publishableKey: 'sb_publishable_mock_01234567890123456789',
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  });
+  t.after(() => browser.close());
+  const p = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  p.setDefaultTimeout(5000);
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  const url = 'http://127.0.0.1:' + server.address().port + '/arcade/#game=chess';
+  await p.route('**/arcade/chess.mjs', r => r.abort('internetdisconnected'), { times: 1 });
+  await p.goto(url);
+  const reload = p.getByRole('button', { name: 'Reload game' });
+  await reload.waitFor();
+  await p.context().setOffline(true);
+  await p.waitForFunction(() => document.querySelector('#controls button')?.disabled);
+  await p.context().setOffline(false);
+  await reload.click();
+  await p.locator('#stage .matrix button').first().waitFor();
+  assert.equal(p.url(), url);
+  assert.equal(await p.locator('#stage .matrix button').count(), 64);
+  assert.deepEqual(errors, []);
+});

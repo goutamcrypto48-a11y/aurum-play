@@ -100,10 +100,18 @@ export function mount(g, ctx) {
           stopped: () => signal.aborted || done,
         });
     })
-    .catch((e) => {
+    .catch(() => {
       if (!signal.aborted) {
-        console.error(e);
-        msg('Game unavailable. Reconnect and choose Restart.');
+        // Browsers can cache a failed module import until the next navigation.
+        // The URL fragment restores this game without contacting the account app.
+        stage.replaceChildren();
+        controls.replaceChildren();
+        msg('Game unavailable. Reconnect to reload this game.');
+        const reload = button('Reload game', () => location.reload(), 'primary');
+        const connection = () => { reload.disabled = !navigator.onLine; };
+        on(window, 'online', connection);
+        on(window, 'offline', connection);
+        connection();
       }
     });
   return () => life.abort();
