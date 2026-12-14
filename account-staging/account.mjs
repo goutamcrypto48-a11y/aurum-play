@@ -9,7 +9,7 @@ const callback=readEmailCallback(location.search,initialLobbyTarget?'':location.
 let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
-let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0;
+let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0,securityOnly=false;
 let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
@@ -284,7 +284,7 @@ function initGuestLobby(catalog){
 function signedOut(){
   puzzleView=null;
   lastStoreRead=0;
-  confirmEmail=undefined;recovery=false;
+  confirmEmail=undefined;recovery=false;securityOnly=false;
   clearTimeout(signalTimer);reminder=nullifyReminder();cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';activity=data=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced','light');roomScreen(false);
   for(const el of document.forms)el.reset();
@@ -395,16 +395,36 @@ async function load(checkedStaff=false){
   }
   draw();
 }
-bind('login',async({email,password})=>{
+bind('login',async({email,password,security_only})=>{
   const user=await api.signIn(email,password);
+  securityOnly=staff&&security_only==='yes';
+  if(user.factor)return showFactor(user.factor);
+  if(staff){
+    try{
+      if(securityOnly){
+        const enrollment=await api.enroll();
+        return showFactor(enrollment.id,enrollment.secret);
+      }
+      if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required. Use authenticator-only setup if needed.'),{status:403});
+    }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+  }
+  await load(staff);
+});
+bind('factor',async({code})=>{
+  await api.verifyFactor(factor,code);
+  if(staff&&securityOnly){
+    let eligible=false;
+    try{eligible=await api.staffEligible()===true;}catch{}
+    await api.signOut().catch(()=>{});signedOut();
+    message(eligible?'Authenticator verified. Sign in again to use your authorized staff account.':'Authenticator verified. Staff access remains unavailable until account eligibility is resolved.');
+    return;
+  }
   if(staff){
     try{if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});}
     catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
-  if(user.factor)return showFactor(user.factor);
-  await load(staff);
+  await load();
 });
-bind('factor',async({code})=>{await api.verifyFactor(factor,code);await load();});
 bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
   message('Preferences saved.');
