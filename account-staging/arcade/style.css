@@ -69,3 +69,6 @@ body{background:#0c0a12;color:var(--ink)}.top,.game-card,.side-card,.play-surfac
 .hero .banner{object-position:center 42%}
 .top nav button[aria-current=page]{background:#f3c85e;color:#16131f}
 @media(max-width:640px){.hero-copy{padding-top:39%}.hero .banner{object-fit:contain;object-position:top}.hero:before{background:linear-gradient(to bottom,transparent 0%,#100e17 32%,#100e17 100%)}}
+.bowling-sheet{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:min(100%,420px);margin:10px auto;font-size:12px;text-align:center}
+.bowling-sheet div{display:grid;min-height:54px;gap:2px;background:#ffefc0;color:#30200d;padding:3px;border-radius:6px}
+.bowling-sheet div small{color:#705019;font-size:10px}

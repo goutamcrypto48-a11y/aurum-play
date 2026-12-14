@@ -27,7 +27,7 @@ const descriptions = {
   ],
   58: [
     'BOWLING',
-    'Tap the lane to aim. Two rolls per frame unless you strike. Play three frames and score one point per pin.',
+    'Tap the lane to aim. Two rolls per frame unless you strike. Play ten frames. A strike adds your next two rolls and a spare adds one. Earn extra rolls in the tenth. Only settled frames count in your score.',
   ],
   59: [
     'MINI GOLF',
@@ -374,7 +374,33 @@ export function play(n, c) {
     }
     const bowling = n === 58;
     let frame = 1,
-      rolls = 0;
+      ball = 1;
+    const deliveries = [];
+    const scorecard = bowling
+      ? c.el('div', c.stage, '', 'bowling-sheet')
+      : null;
+    function renderFrames(game) {
+      scorecard.replaceChildren();
+      for (let f = 0; f < 10; f++) {
+        const entry = game.frames[f];
+        const slot = c.el('div', scorecard);
+        c.el('small', slot, 'F' + (f + 1));
+        const pins =
+          entry?.rolls ??
+          (game.frame === f + 1
+            ? deliveries.slice(deliveries.length - game.ball + 1)
+            : []);
+        const symbols = pins.map((n, i) => {
+          if (i === 1 && pins[0] < 10 && n + pins[0] === 10) return '/';
+          if (i === 2 && pins[0] === 10 && pins[1] < 10 && pins[1] + n === 10)
+            return '/';
+          return n === 10 ? 'X' : n || '–';
+        });
+        c.el('b', slot, symbols.join(' ') || '·');
+        c.el('span', slot, entry?.score ?? '');
+      }
+    }
+    if (bowling) renderFrames(scoreBowling(deliveries));
     function rack() {
       objects = [];
       if (bowling) {
@@ -400,7 +426,7 @@ export function play(n, c) {
       striker.dy = ((v - 304) / d) * 10;
       live = true;
       shots++;
-      rolls++;
+
       t = 0;
     });
     return {
@@ -459,17 +485,29 @@ export function play(n, c) {
         ) {
           live = false;
           striker = { x: 180, y: 304, dx: 0, dy: 0 };
-          if (bowling) s += objects.filter((o) => o.hit || o.out).length;
-          objects = objects.filter((o) => !o.out && !o.hit);
-          if (bowling && (rolls === 2 || !objects.length)) {
-            frame++;
-            rolls = 0;
-            rack();
+          if (bowling) {
+            deliveries.push(objects.filter((o) => o.hit || o.out).length);
+            const game = scoreBowling(deliveries);
+            renderFrames(game);
+            frame = game.frame;
+            ball = game.ball;
+            s = game.score;
+            if (game.done)
+              return finish(s, s === 300 ? 'Perfect game' : 'Ten frames');
+            if (game.pins === 10) rack();
+            else objects = objects.filter((o) => !o.out && !o.hit);
+          } else {
+            objects = objects.filter((o) => !o.out);
+            if (!objects.length || shots === 15)
+              return finish(s, 'Pocket score');
           }
-          if (bowling ? frame > 3 : !objects.length || shots === 15)
-            return finish(s, bowling ? 'Pins down' : 'Pocket score');
         }
-        hud(s, bowling ? 'Frame ' + frame : 'Shot ' + shots + '/15');
+        hud(
+          s,
+          bowling
+            ? 'Frame ' + frame + ' · Roll ' + ball
+            : 'Shot ' + shots + '/15',
+        );
       },
       draw() {
         if (bowling) {
@@ -492,4 +530,54 @@ export function play(n, c) {
       },
     };
   });
+}
+
+// Strike and spare bonuses use the next physical deliveries, including fills in the tenth.
+export function scoreBowling(rolls) {
+  const frames = [];
+  let pos = 0,
+    score = 0,
+    pins = 10,
+    frame = 1,
+    ball = 1;
+  const take = () => {
+    const n = rolls[pos++];
+    if (!Number.isInteger(n) || n < 0 || n > pins)
+      throw Error('Invalid pin count');
+    pins -= n;
+    return n;
+  };
+  for (; frame <= 10 && pos < rolls.length; frame++) {
+    const start = pos;
+    const first = take();
+    if (first === 10) pins = 10;
+    else if (pos === rolls.length) {
+      ball = 2;
+      break;
+    } else take();
+    if (frame === 10) {
+      const bonus = first === 10 || pins === 0;
+      if (pins === 0) pins = 10;
+      const need = bonus ? 3 : 2;
+      while (pos - start < need && pos < rolls.length) {
+        take();
+        if (!pins) pins = 10;
+      }
+      if (pos - start < need) {
+        ball = pos - start + 1;
+        break;
+      }
+    }
+    const end =
+      frame === 10 ? pos : first === 10 ? pos + 2 : !pins ? pos + 1 : pos;
+    if (end <= rolls.length)
+      score += rolls.slice(start, end).reduce((a, b) => a + b, 0);
+    frames.push({
+      score: end <= rolls.length ? score : null,
+      rolls: rolls.slice(start, pos),
+    });
+    pins = 10;
+  }
+  if (pos !== rolls.length) throw Error('Too many rolls');
+  return { frame, ball, pins, score, frames, done: frame > 10 };
 }

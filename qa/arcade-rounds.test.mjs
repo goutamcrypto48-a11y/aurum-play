@@ -83,7 +83,7 @@ test('complete individual arcade rounds with a test clock', async (t) => {
           c.setPointerCapture = () => {};
           if (n === 41 || n === 49) press('ArrowRight');
           if (n === 53 || n === 57) tap(35, 301);
-          for (let i = 0; i < 36 && !done(); i++) {
+          for (let i = 0; i < (n === 58 ? 85 : 36) && !done(); i++) {
             if ([19, 58, 59].includes(n)) tap(i % 2 ? 120 : 180, 45);
             if (n === 44) btn('Drop').click();
             if (n === 46) btn('Jump').click();

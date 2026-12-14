@@ -209,13 +209,186 @@ body:not(.light) #access form button[type='submit'] {
     padding-top: 38%;
   }
 }
-body:not(.light) .lobby-hero p,body:not(.light) #allocation-estimate {color:#c3bdcf}
-body:not(.light) .panel .arena-display h3 {color:#221e2f}
-body:not(.light) .panel .arena-controls {background:#221e2f;color:#faf8f3}
-body:not(.light) .panel :is(.arena-controls,.arena-controls fieldset) label {color:#f2eee6}
-body:not(.light) .result {background:#302843;color:#faf8f3}
-body:not(.light) #status[data-error=true]{color:#ff9ca7;background:#291724}
-body:not(.light) .panel :is(.arena-controls,.round-end) .clock{color:#221e2f}
-body:not(.light) .lobby-hero{background:linear-gradient(95deg,#110f18 8%,#110f18d9 47%,#110f1830),url(/art/hero-small.webp) 85% 55%/cover}
-body:not(.light) .lobby-hero button:first-child{background:#f3c85e;color:#110f18}
-@media(max-width:560px){header small{display:none}header strong{font-size:.86rem}header{gap:8px}header .arcade-nav, header button{font-size:.8rem;padding:8px}}
+body:not(.light) .lobby-hero p,
+body:not(.light) #allocation-estimate {
+  color: #c3bdcf;
+}
+body:not(.light) .panel .arena-display h3 {
+  color: #221e2f;
+}
+body:not(.light) .panel .arena-controls {
+  background: #221e2f;
+  color: #faf8f3;
+}
+body:not(.light) .panel :is(.arena-controls, .arena-controls fieldset) label {
+  color: #f2eee6;
+}
+body:not(.light) .result {
+  background: #302843;
+  color: #faf8f3;
+}
+body:not(.light) #status[data-error='true'] {
+  color: #ff9ca7;
+  background: #291724;
+}
+body:not(.light) .panel :is(.arena-controls, .round-end) .clock {
+  color: #221e2f;
+}
+body:not(.light) .lobby-hero {
+  background:
+    linear-gradient(95deg, #110f18 8%, #110f18d9 47%, #110f1830),
+    url(/art/hero-small.webp) 85% 55% / cover;
+}
+body:not(.light) .lobby-hero button:first-child {
+  background: #f3c85e;
+  color: #110f18;
+}
+@media (max-width: 560px) {
+  header small {
+    display: none;
+  }
+  header strong {
+    font-size: 0.86rem;
+  }
+  header {
+    gap: 8px;
+  }
+  header .arcade-nav,
+  header button {
+    font-size: 0.8rem;
+    padding: 8px;
+  }
+}
+.club-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 16px;
+}
+.club-shelf article.panel {
+  margin: 0;
+  padding: 16px;
+  min-width: 0;
+}
+.club-shelf img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 14px;
+  aspect-ratio: 8/5;
+  object-fit: cover;
+}
+.club-title progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #bd8724;
+}
+button.club-level {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 10px;
+}
+.puzzle {
+  max-width: 620px;
+  margin: auto;
+}
+.puzzle h2,
+.club-title h2 {
+  outline: none;
+}
+.puzzle-grid {
+  display: grid;
+  max-width: 420px;
+  margin: 20px auto;
+  align-items: stretch;
+  gap: 3px;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  background: #262039;
+  border: 5px solid #262039;
+  border-radius: 14px;
+}
+.size-3 {
+  --n: 3;
+}
+.size-5 {
+  --n: 5;
+}
+.size-6 {
+  --n: 6;
+}
+.size-7 {
+  --n: 7;
+}
+.size-9 {
+  --n: 9;
+}
+.puzzle-grid.picross {
+  grid-template-columns: 1.65fr repeat(var(--n), minmax(0, 1fr));
+  gap: 2px;
+}
+body .puzzle-grid small {
+  align-self: center;
+  text-align: center;
+  font-size: clamp(10px, 2.6vw, 15px);
+  color: #ffe9ad;
+  line-height: 1.25;
+}
+body .puzzle-grid button.tile {
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  touch-action: manipulation;
+  display: grid;
+  place-content: center;
+  padding: 0;
+  border-radius: 4px;
+  border: 0;
+  background: #fff5d9;
+  color: #472c0b;
+  font-size: clamp(15px, 4.8vw, 30px);
+  opacity: 1;
+  font-variant-numeric: tabular-nums;
+}
+body .puzzle-grid button.tile.wall {
+  background: #393252;
+}
+body .puzzle-grid button.tile.filled,
+body .puzzle-grid button.tile.crate {
+  background: #e5a52d;
+  color: #392406;
+}
+body .puzzle-grid button.tile.goal {
+  background: #a6e7c9;
+  color: #064428;
+}
+body .puzzle-grid button.tile:focus-visible {
+  outline: 3px solid #3478e4;
+  outline-offset: -3px;
+}
+.puzzle .row {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+@media (max-width: 420px) {
+  section.panel.puzzle {
+    padding: 10px;
+  }
+  .puzzle-grid {
+    gap: 2px;
+    border-width: 3px;
+  }
+}
+main.guide{max-width:800px;line-height:1.65}
+.guide header,.guide nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.guide header strong{margin-right:auto}
+.guide nav{position:static;margin:24px 0}
+.guide a{display:inline-flex;align-items:center;min-height:44px}
+.guide summary{padding-block:12px;cursor:pointer;font-weight:650}
+.guide details+details{border-top:1px solid var(--line)}
+.guide section:target{outline:2px solid var(--brand);scroll-margin-top:12px}
+body #status:not(:empty){position:static}
+body:not(.light) #status:not(:empty){background:#221e2f}
+body:not(.light) #status[data-error=true]{color:#ffb4bc}
+.puzzle-grid.picross.size-9{gap:1px}

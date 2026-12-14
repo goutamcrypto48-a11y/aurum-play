@@ -4,7 +4,7 @@
 -- real email delivery, password recovery, two-player isolation and staff TOTP
 -- still require acceptance tests using approved identities.
 with expected_rpc(name) as (
-  values ('practice_activity'), ('practice_center'), ('practice_challenge'),
+  values ('practice_club'), ('practice_activity'), ('practice_center'), ('practice_challenge'),
          ('practice_cup'), ('practice_store'), ('staff_store_report'), ('practice_hub'),
          ('practice_room_action'), ('practice_staff_eligible'), ('staff_hub')
 ), exposed_rpc as (

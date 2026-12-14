@@ -29,7 +29,7 @@ async function click(p,t){
  await p.getByRole('button',{name:t,exact:true}).first().click();
 }
 const visible=(p,t)=>p.getByText(t,{exact:false}).filter({visible:true}).first().waitFor({state:'visible'});
-const field=(p,name,value)=>p.locator('input[name="'+name+'"]:visible').first().fill(String(value));
+const field=(p,name,value)=>p.locator(':is(input, textarea)[name="'+name+'"]:visible').first().fill(String(value));
 async function viewport(p){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 }
@@ -66,6 +66,7 @@ async function open(name,width,isStaff=false){
         'insert into public.practice_profiles(user_id,display_name,locale,reduced_motion,sound_enabled) values($1,$2,$3,$4,$5) returning *':
         'update public.practice_profiles set display_name=$2,locale=$3,reduced_motion=$4,sound_enabled=$5 where user_id=$1 returning *',values));
      }
+     if(path.endsWith('/practice_club'))return reply((await pg.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
@@ -331,4 +332,71 @@ test('wallet throttles tab reads, survives outages and clears private UI after e
  assert.equal(await p.locator('#workspace').isVisible(),false);
  // Only the deliberately failed HTTP responses may produce browser diagnostics.
  assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*?(401|429|503|ERR_INTERNET_DISCONNECTED)/.test(e)),[]);
+});
+
+test('puzzles save to the account, resume in another browser and show audited staff aggregates',async t=>{
+ const openPuzzles=async width=>{
+  const p=await open('bob',width);t.after(()=>p.close());
+  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+  await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+  if(await p.locator('form[data-act=accept]').isVisible()){
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
+   await click(p,'Start playing');
+  }
+  await visible(p,'Solo record');await click(p,'Puzzles');await visible(p,'Your puzzle trail');await viewport(p);
+  return p;
+ };
+ const a=await openPuzzles(320);
+ if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/club-mobile.png'});
+ const first='button[data-id=slide][data-level="1"]';
+ assert.equal(await a.locator('.club-level').count(),12);
+ await a.locator(first).click();await a.locator('[data-cell="6"]').click();await click(a,'Save progress');
+ await visible(a,'Progress loaded.');await viewport(a);
+ assert.equal(await a.evaluate(()=>localStorage.length),0);
+ const b=await openPuzzles(768);await visible(b,'Resume · 1');await b.locator(first).click();
+ await b.locator('[data-cell="7"]').click();await b.locator('[data-cell="8"]').click();
+ await click(b,'Verify solution');await visible(b,'Solved · Best 3 moves · Rank #1');
+ await click(b,'Next level');await visible(b,'Level 2 / 3');await click(b,'All puzzles');
+ await visible(b,'1 of 12 medals earned');
+ for(const game of ['sokoban','maze-escape','nonogram']){
+   for(const level of [1,2,3]){
+    await a.locator('[data-tool=back]').click();
+    await a.locator('button[data-id="'+game+'"][data-level="'+level+'"]').click();
+    if(process.env.QA_CAPTURE&&level===3)await a.screenshot({path:'/tmp/club-'+game+'.png',fullPage:true});
+    await viewport(a);
+   }
+ }
+ const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Review');await visible(s,'Reports for review');await visible(s,'1 solved');
+ const file=s.waitForEvent('download');await click(s,'Export puzzle report');
+ assert.equal((await file).suggestedFilename(),'puzzle-progress.csv');
+ await click(s,'Control');await visible(s,'Nonogram · Club');await viewport(s);
+});
+
+test('guide topics, route isolation and account break reminder controls',async t=>{
+ for(const width of [320,360,768,1366]){
+  const p=await browser.newPage({viewport:{width,height:820}});
+  t.after(()=>p.close());
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(player+'/guide/');
+  for(const topic of ['help','points','terms','privacy','breaks']){
+    await p.locator('nav a[href="#'+topic+'"]').click();
+    assert.equal(new URL(p.url()).hash,'#'+topic);
+    await viewport(p);
+  }
+  assert.deepEqual(errors,[]);
+  assert.equal((await p.request.get(staff+'/guide/')).status(),404);
+  await p.close();
+ }
+ const p=await open('bob',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
+   await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');await click(p,'Settings');await click(p,'Remind me every 20 minutes');
+ await click(p,'Home');await click(p,'Settings');await click(p,'Turn off break reminders');
+ assert.equal(await p.locator('#remind').getAttribute('aria-pressed'),'false');
+ await viewport(p);
 });

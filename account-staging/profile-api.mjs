@@ -180,11 +180,21 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
-    if(!path||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    const path=new Map([['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
+    if(!path||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
-      const r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});
+      let r;
+      try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});}
+      catch(e){
+        // A refused primary workspace read invalidates the visible account, even for a still-unexpired token.
+        if(e.status===403&&action==='read'&&['player','staff'].includes(scope)&&session===s)clear();
+        throw e;
+      }
       if(!r||typeof r!=='object'||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
+        (scope==='club'&&(action==='review'?(!Array.isArray(r.flags)||!Array.isArray(r.summary)):
+          (!Array.isArray(r.levels)||r.levels.length!==12||r.levels.some(l=>!['slide','sokoban','maze-escape','nonogram'].includes(l.game)||
+          ![1,2,3].includes(l.level)||!Number.isInteger(l.width)||l.width<3||l.width>9||typeof l.board!=='string'||l.board.length!==l.width*l.width||
+          !Number.isSafeInteger(l.moves)||!Number.isSafeInteger(l.revision)||![l.rank,l.best].every(v=>v===null||Number.isSafeInteger(v))))))||
         (scope==='review'&&(r.enabled!==false||!Array.isArray(r.rows)||r.rows.length>26||r.rows.some(e=>!uuid.test(e.id)||!uuid.test(e.code)||!uuid.test(e.settlement_id)||!Number.isSafeInteger(e.coins)||!['purchase','reversal'].includes(e.kind))))||
         (scope==='store'&&(!uuid.test(r.player?.code)||!Number.isSafeInteger(r.player.coins)||r.player.coins<0||r.store_enabled!==false))||(scope==='staff'&&!['super','finance','moderator','support'].includes(r.role))||(scope==='challenge'&&(!('rooms' in r)||!('current' in r))))throw new Error('Invalid service response.');
       return r;
