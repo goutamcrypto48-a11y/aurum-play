@@ -1,8 +1,8 @@
 import {createProfileApi} from './profile-api.mjs';
 import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.mjs';
-import {render,sections} from './panel.mjs';
-import {centerPanel,hundredths} from './shared.mjs';
+let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
+sections=[staff?'Overview':'Home'];
 let requestedGame=staff?null:location.hash.match(/^#play=(wingo|fived|k3|trx|motorace|sum|tictactoe)$/)?.[1];
 const callback=readEmailCallback(location.search,location.hash,staff);
 if(location.search||location.hash)history.replaceState(null,'','/');
@@ -13,7 +13,7 @@ let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
-let lastStoreRead=0;
+let lastStoreRead=0,foreground=0,refreshing=null;
 function reviewPage(before){
   if(!staff||!['super','finance'].includes(data?.role))return;
   run(async()=>{
@@ -21,7 +21,25 @@ function reviewPage(before){
     data={...data,report};tab='Settlements';draw();
   })
 }
+let puzzleView;
+window.addEventListener('beforeunload',e=>{
+  if(puzzleView?.dirty()){e.preventDefault();e.returnValue=true}
+});
 function go(name){
+  if(puzzleView&&!puzzleView.guard())return;
+  if(name===(staff?'Review':'Puzzles')){
+    if(staff&&!['super','moderator'].includes(data?.role))return;
+    run(async()=>{
+      const {openClub}=await import('./puzzles.mjs');
+      const initial=await api.hub(staff?'review':'read',{},undefined,'club');
+      tab=name;navigation();$('settings').hidden=roomPanel.hidden=true;updateNetwork(live);
+      puzzleView=openClub($('content'),initial,(action,payload,key,apply)=>run(async()=>{
+        try{apply(await api.hub(action,payload,key,'club'))}
+        catch(e){if(e.status===409)apply(null);else throw e}
+      }),message);
+    });
+    return;
+  }
   if(!staff&&name==='Wallet'){
     tab=name;draw();
     if(Number.isSafeInteger(data?.player?.coins)&&Date.now()-lastStoreRead>=30000&&!busy){
@@ -53,9 +71,10 @@ function go(name){
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function signedOut(){
+  puzzleView=null;
   lastStoreRead=0;
   confirmEmail=undefined;recovery=false;
-  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
+  clearTimeout(signalTimer);reminder=nullifyReminder();cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';activity=data=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced','light');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -77,7 +96,7 @@ function fill(row){
 }
 async function run(work){
   if(busy||!api)return;
-  busy=true;document.querySelector('main').inert=true;
+  foreground++;busy=true;document.querySelector('main').inert=true;
   const loading=setTimeout(()=>document.body.classList.add('loading'),180);message('Working…');
   try{await work();if(status.textContent==='Working…')message('');}
   catch(error){
@@ -107,7 +126,15 @@ async function load(){
       const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);
     }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
-  try{data=await api.hub('read',{},undefined,staff?'staff':'player');}
+  try{
+    const snapshot=await api.hub('read',{},undefined,staff?'staff':'player');
+    if(!render){
+      const [panel,shared,module]=await Promise.all([import('./panel.mjs'),import('./shared.mjs'),staff?null:import('./practice.mjs')]);
+      ({render,sections}=panel);({centerPanel,hundredths}=shared);practice=module;
+    }
+    if(!api.isSignedIn())throw new Error('Session expired. Sign in again.');
+    data=snapshot;
+  }
   catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   if(!staff&&!data.needsAcceptance){
     fill(await api.readProfile());
@@ -157,11 +184,11 @@ bind('confirm',async({code,password,again})=>{
 document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
 $('others').onclick=()=>run(async()=>{await api.signOutOthers();message('Signed out other devices.');});
 $('enroll').onclick=()=>run(async()=>{const f=await api.enroll();showFactor(f.id,f.secret);});
-$('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut();}finally{signedOut();}});
+$('exit').onclick=$('signout').onclick=()=>run(async()=>{if(puzzleView&&!puzzleView.guard())return;try{await api.signOut();}finally{signedOut();}});
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(name==='Rooms'&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(['Requests','Settlements'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(['Requests','Settlements'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
@@ -183,6 +210,7 @@ function navigation(){
   tabs.replaceChildren(...primary,more,menu);
 }
 function draw(){
+  puzzleView=null;
   $('workspace').hidden=false;
   navigation();
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
@@ -295,10 +323,18 @@ function draw(){
     a.download='practice-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
   if($('theme'))$('theme').onclick=()=>document.body.classList.toggle('light');
-  if($('remind'))$('remind').onclick=()=>{
-    clearInterval(reminder);reminder=setInterval(()=>message('You’ve played another 20 minutes. Take a break and stretch.'),1200000);
-    message('Break reminders are on for this session.');
-  };
+  const remind=$('remind');
+  if(remind){
+    const label=()=>{
+      remind.setAttribute('aria-pressed',String(!!reminder));
+      remind.textContent=reminder?'Turn off break reminders':'Remind me every 20 minutes';
+    };
+    label();
+    remind.onclick=()=>{
+      reminder=reminder?nullifyReminder():setInterval(()=>message('You’ve played another 20 minutes. Take a break and stretch.'),1200000);
+      label();message(reminder?'Break reminders are on for this session.':'Break reminders are off.');
+    };
+  }
   countdown();
 }
 async function pollChallenge(){
@@ -387,17 +423,21 @@ function countdown(){
   const t=Math.max(0,Date.parse(data.reset)-Date.now());
   $('countdown').textContent=t?new Date(t).toISOString().slice(11,19):'Refresh for today';
 }
+function nullifyReminder(){clearInterval(reminder);return null;}
 async function refresh(){
-  const current=epoch;
-  if(!api?.isSignedIn()||!data||busy||data.needsAcceptance)return;
+  const current=epoch,sequence=foreground,view=tab;
+  if(!api?.isSignedIn()||!data||busy||data.needsAcceptance||staff||!['Home','Friends','Wallet','Compound'].includes(view))return;
+  if(refreshing?.epoch===epoch&&refreshing.foreground===foreground)return;
+  const request=refreshing={epoch,foreground};
   try{
     const next=await api.hub('read',{page,...(staff&&tab==='Rooms'?{monitor:true}:{})},undefined,staff?'staff':'player');
-    if(current===epoch&&!busy){
+    if(current===epoch&&sequence===foreground&&tab===view&&!busy){
       if($('content').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea'))return;
       data=next;
       if(!staff&&['Home','Friends','Wallet','Compound'].includes(tab))draw();
     }
-  }catch{if(!api.isSignedIn())signedOut();}
+  }catch{if(current===epoch&&!api.isSignedIn())signedOut();}
+  finally{if(refreshing===request)refreshing=null;}
 }
 setInterval(()=>{if(!$('exit').hidden&&!api?.isSignedIn()){signedOut();message('Session expired. Sign in again.');}countdown();},1000);
 setInterval(()=>{
@@ -432,7 +472,6 @@ document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomR
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
 setInterval(()=>{if(!live&&!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
 try{
-  if(!staff)practice=await import('./practice.mjs');
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();

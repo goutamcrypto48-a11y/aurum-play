@@ -1,5 +1,5 @@
 import {esc,when,points,card,list,metric,form,hidden,refresh,ledger} from './shared.mjs';
-export const sections=['Overview','Customers','Rooms','Requests','Settlements','Support','Control','Rules','Audit'];
+export const sections=['Overview','Customers','Rooms','Review','Requests','Settlements','Support','Control','Rules','Audit'];
 const roles={super:'Administrator',finance:'Virtual points reviewer',moderator:'Moderator',support:'Support agent'};
 const gameNames={sum:'Sum Sprint',tic:'Tic-Tac-Toe',motorace:'MotoRace',fived:'5D',k3:'K3 Dice',wingo:'Win Go',trx:'TRX Win Go'};
 const reason='<label>Reason or reply<input name="reason" required minlength="3" maxlength="240"></label>';

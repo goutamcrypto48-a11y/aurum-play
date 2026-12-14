@@ -1,4 +1,5 @@
 """Check public-client denial on the isolated staging project, without any account."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import re
 import urllib.error
@@ -19,7 +20,10 @@ def main():
         raise SystemExit("Missing isolated staging publishable configuration")
     client = urllib.request.build_opener(NoRedirect)
     read = {"act": "read", "k": None, "p": {}}
-    for path in ["practice_hub", "practice_cup", "practice_center", "practice_staff_eligible", "staff_hub"]:
+    paths = ["practice_hub", "practice_cup", "practice_center", "practice_staff_eligible", "staff_hub", "practice_store", "staff_store_report", "practice_club"]
+
+    def check(path):
+        client = urllib.request.build_opener(NoRedirect())
         payload = {} if path == "practice_staff_eligible" else read
         req = urllib.request.Request(
             origin + "/rest/v1/rpc/" + path,
@@ -27,12 +31,16 @@ def main():
             headers={"apikey": key, "Content-Type": "application/json"},
         )
         try:
-            with client.open(req, timeout=15):
+            with client.open(req, timeout=40):
                 raise SystemExit("Unexpected anonymous access on " + path)
         except urllib.error.HTTPError as error:
             if error.code not in [401, 403] or json.loads(error.read()).get("code") != "42501":
                 raise SystemExit("Unexpected response on " + path + " HTTP " + str(error.code))
-            print(path, error.code, "access denied")
+            return path, error.code, "access denied"
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        for result in executor.map(check, paths):
+            print(*result, flush=True)
 
 
 if __name__ == "__main__":

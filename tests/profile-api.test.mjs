@@ -65,3 +65,17 @@ test('skill entitlement adapter has no gateway sync or credit-issuing command',a
  assert.equal(calls.length,prior);
  await assert.rejects(api.hub('read',{},uid,'store'),/Invalid service response/);
 });
+test('a revoked player or staff workspace clears that session on a denied read',async()=>{
+ for(const scope of ['player','staff']){
+  const {api}=mock([[200,auth],[200,verified],[403,{}]]);
+  await api.signIn('test@example.invalid','mock-password');
+  await assert.rejects(api.hub('read',{},uid,scope),e=>e.status===403);
+  assert.equal(api.isSignedIn(),false);
+ }
+});
+test('an unrelated role restriction does not invalidate a player session',async()=>{
+ const {api}=mock([[200,auth],[200,verified],[403,{}]]);
+ await api.signIn('test@example.invalid','mock-password');
+ await assert.rejects(api.hub('review',{},uid,'club'),e=>e.status===403);
+ assert.equal(api.isSignedIn(),true);
+});

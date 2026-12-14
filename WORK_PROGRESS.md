@@ -1,3 +1,19 @@
+# Aurum Play · 14 December 2026
+
+**Protected staging only. Production is on hold.** [Release evidence and recovery steps](docs/RELEASE-2026-12-14.md) supersede the historical notes below. Continue on integration/verified-arcade. Check GitHub for the current head before editing. The documentation commit follows the tested runtime.
+
+| Preview | GitHub commit |
+| --- | --- |
+| [Player](https://aurum-play-iez0dot64-goutamcrypto48-7992.vercel.app/) · [Free Arcade](https://aurum-play-iez0dot64-goutamcrypto48-7992.vercel.app/arcade/) | 15c334ea2bd6d2b01a129ed4380cd0d65694da3e |
+| [Staff](https://aurum-play-aregw5v44-goutamcrypto48-7992.vercel.app/) · integration/verified-staff | e383db4a587ed731b0a2e9b57067015723823127 |
+
+- Rechecked the supplied checkpoint, built both design archives and reviewed the older store archive. Kept account, game and wallet authority on the existing backend. Integrated the gallery, branding and 60 covers. Seven account games and 53 free Arcade games have implementations. Some use simplified rules. Arcade progress is session-only.
+- Fixed Air Hockey stalls and interrupted game loading. Added wallet failure tests and separate role-checked settlement reporting. Staging xjhikjtwxucpzewlferh matches 13 migrations through 20261214022607. Payment collection stays disabled. Do not reintroduce demo accounts, simulated top-ups, withdrawals or outcome-based charges.
+- Passed application 108/108, verify, database 25/25, browser 6/6, Arcade 58/58 including 212 launches and 53 result paths, hosted rollback 6/6, local concurrency and restore, both builds and seven anonymous denial checks. These suites do not verify live email, MFA or real devices.
+- Next gates include real email and redirects, independent staff enrollment and MFA acceptance, owner-run live multiplayer, device and accessibility checks, remaining game rules and product workflows, security and backup verification. Do not trigger OTP or live multiplayer during unattended work. No live payment provider has been approved. Added cost ₹0.
+
+## Historical log through 13 December
+
 # Aurum Play • 13 December 2026
 
 Started at main 09e8e99 after PR #1. All 69 retrieved blobs matched GitHub. Current revision is the latest commit containing this file (git log -1 -- WORK_PROGRESS.md).

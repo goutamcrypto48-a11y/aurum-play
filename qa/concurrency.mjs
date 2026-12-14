@@ -24,7 +24,7 @@ const txApi=c=>({exec:s=>c.query(s),query:(s,args)=>c.query(s,args)});
 try{
  run('initdb','-U','postgres','--no-locale','-E','UTF8','-A','scram-sha-256','--pwfile='+join(root,'pass'),'-D',join(root,'primary'));
  start('primary');
- const {hub}=await setup({...txApi(pool),async transaction(work){
+ const {hub,as}=await setup({...txApi(pool),async transaction(work){
    const c=await pool.connect();
    try{
      await c.query('begin');const value=await work(txApi(c));await c.query('commit');return value;
@@ -32,6 +32,14 @@ try{
  }});
  const many=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
  await Promise.all(many(12,()=>hub('alice','accept',{version:'practice-v1'})));
+ const step=(key)=>as('alice',"select public.practice_club('save',$1,$2) r",[key,JSON.stringify({game:'slide',level:1,revision:0,steps:[6]})]);
+ const races=await Promise.allSettled(many(8,()=>step(crypto.randomUUID())));
+ assert.equal(races.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(races.filter(r=>r.reason?.code==='PT409').length,7);
+ const same=crypto.randomUUID();
+ const repeat=await Promise.all(many(6,()=>as('alice',"select public.practice_club('save',$1,$2) r",[same,JSON.stringify({game:'slide',level:1,revision:1,steps:[7,8]})])));
+ assert.ok(repeat.every(r=>r[0].r.levels.some(l=>l.game==='slide'&&l.level===1&&l.complete&&l.best===3&&l.revision===2)));
+ console.log('PASS: 8 competing saves, 7 stale revisions, 6 identical finish retries');
  const op=crypto.randomUUID();
  await Promise.all(many(12,()=>hub('alice','allocate',{amount:500000},op)));
  await Promise.all(many(10,()=>hub('alice','play',{game:'wingo',pick:1})));

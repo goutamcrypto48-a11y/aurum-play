@@ -62,3 +62,8 @@ test('purchased balance is independent, disconnected, and does not offer checkou
  const games=render(base,'Games');assert.match(games,/Extended Sum Sprint/);assert.match(games,/fixed cost of 1 purchased coin/);assert.doesNotMatch(games,/data-store="start_skill"/);
  const funded=render({...base,player:{...base.player,coins:1}},'Games');assert.match(funded,/data-store="start_skill"/);assert.match(funded,/The score does not grant coins/);
 });
+test('payment statuses are explicit without allowing provider markup or inferring a credit',async()=>{
+ const {paymentState}=await import('../account-staging/panel.mjs');
+ assert.deepEqual(['pending','approved','rejected','failed','refunded','reversed','<script>'].map(paymentState),
+ ['Pending verification','Approved','Rejected','Failed','Refunded','Reversed','Status unavailable']);
+});
