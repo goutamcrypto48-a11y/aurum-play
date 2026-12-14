@@ -36,10 +36,26 @@ test('catalog, all local launchers, input, restart, return and responsive widths
       assert.deepEqual(errors, [], id);
     };
     await p.goto(base);
+    await p.locator('#guest-grid .guest-card').first().waitFor();
+    assert.equal(await p.locator('#guest-grid .guest-card').count(),72);
+    assert.equal(await p.locator('#access').isVisible(),false);
+    await p.fill('#guest-search','chess');
+    assert.equal(await p.locator('#guest-grid .guest-card').count(),1);
+    await p.locator('#guest-grid [data-guest-target="game:chess"]').tap();
     await p.locator('#login').waitFor();
+    assert.match(await p.locator('#auth-destination').innerText(),/Chess/);
     await check('login');
     if (process.env.QA_CAPTURE)
       await p.screenshot({ path: '/tmp/auth' + width + '.png' });
+    await p.locator('#back-to-lobby').tap();
+    assert.equal(await p.locator('#access').isVisible(),false);
+    await p.locator('[data-guest-auth="signup"]').tap();
+    await p.locator('#signup').waitFor();
+    assert.equal(await p.locator('#signup input[name=again]').isVisible(),true);
+    await p.locator('#back-to-lobby').tap();
+    await p.goto(base+'/#play=chess');
+    await p.locator('#login').waitFor();
+    assert.match(await p.locator('#auth-destination').innerText(),/Chess/);
     await p.goto(base + '/arcade/');
     await p.locator('#cards .game-card').first().waitFor();
     assert.equal(await p.locator('#cards .game-card').count(), 72);
@@ -197,4 +213,25 @@ test('two-player fleet hides both boards on handover and restores solo on restar
   await p.locator('#restart').tap();
   await p.getByText('Two players', { exact: true }).waitFor();
   assert.equal(await board.count(), 64);
+});
+
+test('restoring a cached arcade page remounts the current game',async t=>{
+ const server=createAccountStagingServer({publishableKey:'sb_publishable_mock_01234567890123456789'});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium'});
+ t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+ const errors=[];p.on('pageerror',error=>errors.push(error.message));
+ await p.goto('http://127.0.0.1:'+server.address().port+'/arcade/#game=chess');
+ await p.locator('#stage .matrix button').first().waitFor();
+ await p.evaluate(()=>{
+   window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+   window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+ });
+ await p.locator('#stage .matrix button').first().waitFor();
+ await p.locator('#stage .matrix button').nth(52).tap();
+ await p.locator('#stage .matrix button').nth(36).tap();
+ assert.match(await p.locator('#stats').innerText(),/black/i);
+ assert.deepEqual(errors,[]);
 });
