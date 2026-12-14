@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {Pool} from 'pg';
-import {setup} from './db.mjs';
+import {setup,identities} from './db.mjs';
 const root=mkdtempSync('/tmp/aurum-pg-'),bin=process.env.PGBIN||'';
 const run=(name,...args)=>execFileSync(join(bin,name),args,{encoding:'utf8',timeout:30000});
 let active=null,pool;
@@ -24,12 +24,13 @@ const txApi=c=>({exec:s=>c.query(s),query:(s,args)=>c.query(s,args)});
 try{
  run('initdb','-U','postgres','--no-locale','-E','UTF8','-A','scram-sha-256','--pwfile='+join(root,'pass'),'-D',join(root,'primary'));
  start('primary');
- const {hub,as,room}=await setup({...txApi(pool),async transaction(work){
+ const transaction = async work=>{
    const c=await pool.connect();
    try{
      await c.query('begin');const value=await work(txApi(c));await c.query('commit');return value;
    }catch(e){await c.query('rollback');throw e;}finally{c.release();}
- }});
+ };
+ const {hub,as,room}=await setup({...txApi(pool),transaction});
  const many=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
  await Promise.all(many(12,()=>hub('alice','accept',{version:'practice-v1'})));
  const step=(key)=>as('alice',"select public.practice_club('save',$1,$2) r",[key,JSON.stringify({game:'slide',level:1,revision:0,steps:[6]})]);
@@ -95,6 +96,19 @@ try{
  const balance=async()=> (await hub('bob')).player.coins+(await hub('eve')).player.coins;
  assert.equal(await balance(),200);
  console.log('PASS: single credit across 16 deliveries, one UTR across two players, one refund across 12 retries');
+ const {createOrderIssuer}=await import('../server/payment-order.mjs');
+ const {randomBytes}=await import('node:crypto');
+ const issue=createOrderIssuer({transaction,merchant:o.merchant,orderKey:randomBytes(32),
+   verifySession:async()=>({sub:identities.alice.id,session_id:identities.alice.session_id,
+     is_anonymous:false,aal:'aal2',role:'authenticated',exp:Math.floor(Date.now()/1000)+60})});
+ const request={requestId:crypto.randomUUID(),coins:200};
+ const attempts=await Promise.all(many(14,()=>issue('fixture',request)));
+ assert.equal(new Set(attempts.map(a=>a.id)).size,1);
+ const extra=await Promise.allSettled(many(10,()=>issue('fixture',{...request,requestId:crypto.randomUUID()})));
+ assert(extra.every(a=>a.status==='rejected' && /history/.test(a.reason.message)));
+ const check=await pool.query('select count(*)::int as n from aurum.payment_orders where owner_id=$1',[identities.alice.id]);
+ assert.equal(check.rows[0].n,1);
+ console.log('PASS: one pending order from 14 deliveries, 10 competing new orders held');
  const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
  const started=performance.now();
  const times=await Promise.all(many(100,async()=>{
