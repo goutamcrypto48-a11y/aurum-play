@@ -156,6 +156,20 @@ test('free arcade finishes, navigation, real image decoding and offline recovery
     for (let i of [0, 1, 0, 1, 0, 1, 0])
       await page.locator('[data-do=drop]').nth(i).tap();
     assert.match(await page.innerText('#message'), /Player 1 wins/);
+    await page.getByRole('button',{name:'Game history',exact:true}).tap();
+    assert.match(await page.locator('#session-log').innerText(),/Player 1 wins/);
+    await page.reload();
+    await page.locator('#stage.stage-connect > *').first().waitFor();
+    await page.getByRole('button',{name:'Game history',exact:true}).tap();
+    assert.match(await page.locator('#session-log').innerText(),/Player 1 wins/);
+    await page.getByRole('button',{name:'Game history',exact:true}).tap();
+    for (let i of [0,1,0,1,0,1,0]) await page.locator('[data-do=drop]').nth(i).tap();
+    await page.getByRole('button',{name:'Play again',exact:true}).tap();
+    assert.equal(await page.locator('.disc.p0').count(),42);
+    await page.getByRole('button',{name:'How to play',exact:true}).tap();
+    assert.equal(await page.locator('#guide-button').getAttribute('aria-expanded'),'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#guide-button').getAttribute('aria-expanded'),'false');
   });
   await t.test('sequence rejects an incorrect signal', async () => {
     await launch('pattern');
