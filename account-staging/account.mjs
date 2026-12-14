@@ -181,7 +181,12 @@ function go(name){
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
 function showGuestLobby(clear=false){
   if(staff||api?.isSignedIn())return;
-  if(clear){requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;guestAuthMode=null;}
+  if(clear){
+    requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;guestAuthMode=null;
+    for(const id of ['login','signup','reset','confirm','change'])$(id)?.reset();
+    document.querySelectorAll('[data-password-toggle]').forEach(b=>{const field=$(b.dataset.passwordToggle);if(field)field.type='password';b.textContent='Show';b.setAttribute('aria-pressed','false');});
+  }
+  document.body.classList.add('light');
   $('intro').hidden=$('guest-lobby').hidden=$('guest-actions').hidden=false;
   $('access').hidden=true;
   if(clear){message('');$('guest-title').focus();window.scrollTo({top:0});}
@@ -197,6 +202,7 @@ function openGuestAuth(name='login',destination){
     requestedArcade=target.arcade??null;
   }
   guestAuthMode=name;
+  document.body.classList.add('light');
   $('intro').hidden=$('guest-lobby').hidden=true;
   $('guest-actions').hidden=false;$('access').hidden=false;
   const game=guestCatalog.find(g=>g.id===(requestedGame||requestedArcade));
