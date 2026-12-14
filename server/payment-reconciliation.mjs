@@ -8,6 +8,7 @@ export function createReconciler({
   settings,
   receiptFor,
   approvalFor,
+  confirmReview,
   timeoutMs = 5000,
 }) {
   const verify = createProofVerifier(settings);
@@ -16,7 +17,8 @@ export function createReconciler({
     timeoutMs < 1 ||
     timeoutMs > 10000 ||
     typeof receiptFor !== 'function' ||
-    typeof approvalFor !== 'function'
+    typeof approvalFor !== 'function' ||
+    typeof confirmReview !== 'function'
   )
     throw Error('Invalid worker configuration');
   const merchant = settings.merchant;
@@ -56,6 +58,18 @@ export function createReconciler({
       ]);
       if (receipt == null || approval == null) return wait('pending');
       evidence = verify(order, receipt, approval);
+      // Only use the UTR after both signatures and order bindings were verified.
+      // The same deadline covers the two lookups and the store cross-check.
+
+      const approved = await Promise.race([
+        deadline,
+        confirmReview(
+          evidence,
+          JSON.parse(receipt.body).utr,
+          controller.signal,
+        ),
+      ]);
+      if (approved !== true) return wait('pending');
     } catch {
       // Do not persist an adapter exception, packet or reference. Unsigned negative
       // responses cannot mark an order permanently failed.

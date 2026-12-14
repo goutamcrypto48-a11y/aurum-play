@@ -180,8 +180,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
-    if(!path||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    const path=new Map([['directory','staff_access'],['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
+    if(!path||(scope==='directory'&&!['read','assign'].includes(action))||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       let r;
       try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});}
@@ -191,6 +191,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
         throw e;
       }
       if(!r||typeof r!=='object'||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
+        (scope==='directory'&&(!Array.isArray(r.members)||r.members.some(x=>!uuid.test(x.id)||!Number.isInteger(x.revision)||!['support','finance','moderator','super'].includes(x.role)||typeof x.active!=='boolean'||typeof x.mfa!=='boolean')))||
         (scope==='club'&&(action==='review'?(!Array.isArray(r.flags)||!Array.isArray(r.summary)):
           (!Array.isArray(r.levels)||r.levels.length!==12||r.levels.some(l=>!['slide','sokoban','maze-escape','nonogram'].includes(l.game)||
           ![1,2,3].includes(l.level)||!Number.isInteger(l.width)||l.width<3||l.width>9||typeof l.board!=='string'||l.board.length!==l.width*l.width||

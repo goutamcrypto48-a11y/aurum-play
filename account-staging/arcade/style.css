@@ -72,3 +72,8 @@ body{background:#0c0a12;color:var(--ink)}.top,.game-card,.side-card,.play-surfac
 .bowling-sheet{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:min(100%,420px);margin:10px auto;font-size:12px;text-align:center}
 .bowling-sheet div{display:grid;min-height:54px;gap:2px;background:#ffefc0;color:#30200d;padding:3px;border-radius:6px}
 .bowling-sheet div small{color:#705019;font-size:10px}
+.ludo-cross{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:1px;width:min(100%,450px);aspect-ratio:1;background:#201e30;border:3px solid #564b68;border-radius:10px;overflow:hidden}
+.ludo-cross span{display:grid;place-items:center;font:bold clamp(8px,2.5vw,14px) system-ui;line-height:1}
+.ludo-cross .lane{background:#45425c;color:#fff1cf;border-radius:3px}.gold-yard{background:#785321}.blue-yard{background:#163e6b}
+.ludo-cross .gold-pawn,.ludo-cross .blue-pawn,.ludo-cross .mixed{border-radius:50%;background:#ffd675;color:#171320}.ludo-cross .blue-pawn{background:#71c6ff}.ludo-cross .mixed{background:linear-gradient(115deg,#ffd675 49%,#71c6ff 51%);font-size:10px}
+.pawn-row{font-size:clamp(10px,2.7vw,14px);text-align:center;line-height:1.5}

@@ -69,6 +69,7 @@ async function open(name,width,isStaff=false){
      if(path.endsWith('/practice_club'))return reply((await pg.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_access'))return reply((await pg.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
@@ -451,4 +452,18 @@ test('coin selection never pays, owner order history, staff finance review, usag
  if(process.env.QA_CAPTURE)await s.screenshot({path:'/tmp/payment-staff.png',fullPage:true});
  const file=s.waitForEvent('download');await click(s,'Export current page');assert.equal((await file).suggestedFilename(),'aurum-alerts.csv');
  await click(s,'Settlement ledger');await visible(s,'Linked reversal');await click(s,'Orders and duplicate alerts');await visible(s,'Reconciliation');
+});
+
+test('super-only staff directory validates role changes and persists a reason',async()=>{
+ const s=await open('super',375,true);
+ await login(s,true);await click(s,'Staff');await visible(s,'Team permissions');await viewport(s);
+ const row=s.locator('article').filter({hasText:'support@example.invalid'});
+ await row.locator('summary').click();
+ await row.locator('select[name=role]').selectOption('moderator');
+ await row.locator('input[name=reason]').fill('Review this support queue');
+ await row.getByRole('button',{name:'Confirm role change'}).click();
+ await row.getByText('Moderator',{exact:false}).waitFor();
+ await click(s,'Refresh');await viewport(s);
+ assert.equal(await s.locator('article').filter({hasText:'super@example.invalid'}).locator('select').count(),0);
+ await s.close();
 });

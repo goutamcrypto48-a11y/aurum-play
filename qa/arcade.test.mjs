@@ -116,18 +116,71 @@ test('an interrupted game download can resume on the same title after reconnect'
   const p = await browser.newPage({ viewport: { width: 360, height: 740 } });
   p.setDefaultTimeout(5000);
   const errors = [];
-  p.on('pageerror', e => errors.push(e.message));
-  const url = 'http://127.0.0.1:' + server.address().port + '/arcade/#game=chess';
-  await p.route('**/arcade/chess.mjs', r => r.abort('internetdisconnected'), { times: 1 });
+  p.on('pageerror', (e) => errors.push(e.message));
+  const url =
+    'http://127.0.0.1:' + server.address().port + '/arcade/#game=chess';
+  await p.route('**/arcade/chess.mjs', (r) => r.abort('internetdisconnected'), {
+    times: 1,
+  });
   await p.goto(url);
   const reload = p.getByRole('button', { name: 'Reload game' });
   await reload.waitFor();
   await p.context().setOffline(true);
-  await p.waitForFunction(() => document.querySelector('#controls button')?.disabled);
+  await p.waitForFunction(
+    () => document.querySelector('#controls button')?.disabled,
+  );
   await p.context().setOffline(false);
   await reload.click();
   await p.locator('#stage .matrix button').first().waitFor();
   assert.equal(p.url(), url);
   assert.equal(await p.locator('#stage .matrix button').count(), 64);
   assert.deepEqual(errors, []);
+});
+test('two-player fleet hides both boards on handover and restores solo on restart', async (t) => {
+  const server = createAccountStagingServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  });
+  t.after(() => browser.close());
+  const p = await browser.newPage({
+    viewport: { width: 320, height: 700 },
+    hasTouch: true,
+  });
+  p.setDefaultTimeout(5000);
+  await p.goto(
+    'http://127.0.0.1:' + server.address().port + '/arcade/#game=battleships',
+  );
+  const tap = (name) => p.getByRole('button', { name, exact: true }).tap();
+  const board = p.locator('#stage .matrix button');
+  await tap('Two players');
+  assert.equal(await board.count(), 0);
+  await tap('Ready · Gold');
+  await tap('My fleet');
+  assert.equal(
+    (await board.allTextContents()).filter((x) => x === '◆').length,
+    17,
+  );
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    true,
+  );
+  await tap('Return to search');
+  await board.first().tap();
+  assert.equal(await board.count(), 0);
+  await tap('Ready · Blue');
+  assert.equal((await board.allTextContents()).join(''), '');
+  const ended = await p.evaluate(() => {
+    const click = () => document.querySelector('#controls button').click();
+    for (let i = 1; i < 200 && !document.querySelector('#stage .result'); i++) {
+      document.querySelector('#stage .matrix button:enabled').click();
+      if (!document.querySelector('#stage .result')) click();
+    }
+    return document.querySelector('#stage .result')?.textContent;
+  });
+  assert.match(ended, /wins/);
+  await p.locator('#restart').tap();
+  await p.getByText('Two players', { exact: true }).waitFor();
+  assert.equal(await board.count(), 64);
 });

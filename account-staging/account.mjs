@@ -43,6 +43,10 @@ window.addEventListener('beforeunload',e=>{
 });
 function go(name){
   if(puzzleView&&!puzzleView.guard())return;
+  if(staff&&name==='Staff'){
+    if(data.role!=='super')return;
+    run(async()=>{data.directory=await api.hub('read',{},undefined,'directory');tab=name;draw()});return;
+  }
   if(name==='Payments'){paymentPage();return}
   if(name===(staff?'Review':'Puzzles')){
     if(staff&&!['super','moderator'].includes(data?.role))return;
@@ -205,7 +209,7 @@ $('exit').onclick=$('signout').onclick=()=>run(async()=>{if(puzzleView&&!puzzleV
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(['Requests','Settlements','Payments'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit'||name==='Staff')&&data.role==='super')||(['Requests','Settlements','Payments'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
@@ -287,7 +291,7 @@ function draw(){
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
       if(action==='toggle')fields.enabled=fields.enabled==='true';
-      const scope=tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':staff?'staff':'player';
+      const scope=staff&&tab==='Staff'?'directory':tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':staff?'staff':'player';
       const fingerprint=JSON.stringify([scope,action,fields]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
@@ -295,7 +299,8 @@ function draw(){
       if(action==='timer_end'){
         selected=data.timer.selection.game;style=0;pick=undefined;
       }
-      if(scope==='cup')cup=next;
+      if(scope==='directory')data.directory=next;
+      else if(scope==='cup')cup=next;
       else if(scope==='center')center=next;
       else if(scope==='challenge'){
         challengeEpoch++;duel=next;watchKey=action==='watch'?fields.viewer:null;
