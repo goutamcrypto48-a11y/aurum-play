@@ -9,3 +9,15 @@ export function matchingPassword(password,again){
   if(typeof password!=='string'||password!==again)throw new Error('The two passwords do not match.');
   return password;
 }
+
+ 
+// Only internal, catalog-backed destinations may resume after sign-in.
+const guestSections=new Set(['Home','Games','Friends','Wallet','Settings','Activity']);
+const accountGames=new Set(['wingo','fived','k3','trx','motorace','sum','tictactoe']);
+export function guestDestination(target,catalog=[]){
+  if(guestSections.has(target))return {section:target};
+  const id=typeof target==='string'?/^game:([a-z0-9-]+)$/.exec(target)?.[1]:null;
+  if(!id||!catalog.some(g=>g.id===id))return null;
+  if(id==='tictactoe')return {section:'Friends'};
+  return accountGames.has(id)?{section:'Games',game:id}:{section:'Games',arcade:id};
+}
