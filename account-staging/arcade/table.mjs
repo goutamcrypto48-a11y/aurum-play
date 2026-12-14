@@ -118,6 +118,17 @@ export async function play(n, c) {
               ? 'hint'
               : alt(i),
       );
+      for(const [i,cell] of [...stage.querySelectorAll('.matrix button')].entries()){
+        const a=game.get(square(i));
+        const side=a?.color==='b'?'Black':'White';
+        const piece={p:'pawn',r:'rook',b:'bishop',q:'queen',k:'king',n:'knight'}[a?.type];
+        if(a){
+          cell.classList.add(a.color==='b'?'ebony':'ivory');
+          cell.textContent=String.fromCodePoint(9818+'kqrbnp'.indexOf(a.type))+'\uFE0E';
+        }
+        cell.setAttribute('aria-label',square(i)+(a?' '+side+' '+piece:' empty')+
+          (cell.classList.contains('hint')?' · legal move':''));
+      }
       let turn = game.turn() === 'w' ? 'White' : 'Black';
       stats(['Turn', turn], ['Plies', turns]);
       msg(game.inCheck() ? 'Check · ' + turn + ' to move' : turn + ' to move');

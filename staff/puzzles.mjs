@@ -1,5 +1,6 @@
 import { card, esc, when, list } from './shared.mjs';
 const names = {
+  jigsaw:'Jigsaw Puzzle', sudoku:'Sudoku', 'word-search':'Word Search', crossword:'Crossword',
   slide: 'Tile Shift',
   sokoban: 'Sokoban',
   nonogram: 'Nonogram',

@@ -184,7 +184,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(!path||(scope==='directory'&&!['read','assign'].includes(action))||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       let r;
-      try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});}
+      try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:scope==='club'&&action!=='review'?{...payload,trail:2}:payload}});}
       catch(e){
         // A refused primary workspace read invalidates the visible account, even for a still-unexpired token.
         if(e.status===403&&action==='read'&&['player','staff'].includes(scope)&&session===s)clear();
@@ -193,7 +193,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
       if(!r||typeof r!=='object'||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
         (scope==='directory'&&(!Array.isArray(r.members)||r.members.some(x=>!uuid.test(x.id)||!Number.isInteger(x.revision)||!['support','finance','moderator','super'].includes(x.role)||typeof x.active!=='boolean'||typeof x.mfa!=='boolean')))||
         (scope==='club'&&(action==='review'?(!Array.isArray(r.flags)||!Array.isArray(r.summary)):
-          (!Array.isArray(r.levels)||r.levels.length!==12||r.levels.some(l=>!['slide','sokoban','maze-escape','nonogram'].includes(l.game)||
+          (!Array.isArray(r.levels)||r.levels.length!==24||new Set(r.levels.map(l=>l.game+'-'+l.level)).size!==24||r.levels.some(l=>!['slide','sokoban','maze-escape','nonogram','sudoku','word-search','jigsaw','crossword'].includes(l.game)||
           ![1,2,3].includes(l.level)||!Number.isInteger(l.width)||l.width<3||l.width>9||typeof l.board!=='string'||l.board.length!==l.width*l.width||
           !Number.isSafeInteger(l.moves)||!Number.isSafeInteger(l.revision)||![l.rank,l.best].every(v=>v===null||Number.isSafeInteger(v))))))||
         (scope==='review'&&(r.enabled!==false||!Array.isArray(r.rows)||r.rows.length>26||r.rows.some(e=>!uuid.test(e.id)||!uuid.test(e.code)||!uuid.test(e.settlement_id)||!Number.isSafeInteger(e.coins)||!['purchase','reversal'].includes(e.kind))))||

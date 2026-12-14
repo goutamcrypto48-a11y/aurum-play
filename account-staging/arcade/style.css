@@ -52,18 +52,18 @@ body{background:#0c0a12;color:var(--ink)}.top,.game-card,.side-card,.play-surfac
 .matrix.cols11{gap:1px}.matrix.cols11 button{border-radius:2px}
 .matrix.sudoku button:nth-child(3n){border-right:2px solid #c3bdcf}.matrix.sudoku button:nth-child(n+19):nth-child(-n+27),.matrix.sudoku button:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #c3bdcf}
 .matrix.jigsaw button{background-image:url(/art/jigsaw.webp);background-size:400% 300%;aspect-ratio:1.2}.matrix.jigsaw button.on{outline:3px solid #f3c85e}
-.piece0{background-position:0.0000% 0%}
-.piece1{background-position:33.3333% 0%}
-.piece2{background-position:66.6667% 0%}
-.piece3{background-position:100.0000% 0%}
-.piece4{background-position:0.0000% 50%}
-.piece5{background-position:33.3333% 50%}
-.piece6{background-position:66.6667% 50%}
-.piece7{background-position:100.0000% 50%}
-.piece8{background-position:0.0000% 100%}
-.piece9{background-position:33.3333% 100%}
-.piece10{background-position:66.6667% 100%}
-.piece11{background-position:100.0000% 100%}
+.matrix.jigsaw button.piece0{background-position:0.0000% 0%}
+.matrix.jigsaw button.piece1{background-position:33.3333% 0%}
+.matrix.jigsaw button.piece2{background-position:66.6667% 0%}
+.matrix.jigsaw button.piece3{background-position:100.0000% 0%}
+.matrix.jigsaw button.piece4{background-position:0.0000% 50%}
+.matrix.jigsaw button.piece5{background-position:33.3333% 50%}
+.matrix.jigsaw button.piece6{background-position:66.6667% 50%}
+.matrix.jigsaw button.piece7{background-position:100.0000% 50%}
+.matrix.jigsaw button.piece8{background-position:0.0000% 100%}
+.matrix.jigsaw button.piece9{background-position:33.3333% 100%}
+.matrix.jigsaw button.piece10{background-position:66.6667% 100%}
+.matrix.jigsaw button.piece11{background-position:100.0000% 100%}
 
 .hero:before{background:linear-gradient(90deg,#07060b 5%,#07060be6 42%,#07060b25)}
 .hero .banner{object-position:center 42%}
@@ -77,3 +77,48 @@ body{background:#0c0a12;color:var(--ink)}.top,.game-card,.side-card,.play-surfac
 .ludo-cross .lane{background:#45425c;color:#fff1cf;border-radius:3px}.gold-yard{background:#785321}.blue-yard{background:#163e6b}
 .ludo-cross .gold-pawn,.ludo-cross .blue-pawn,.ludo-cross .mixed{border-radius:50%;background:#ffd675;color:#171320}.ludo-cross .blue-pawn{background:#71c6ff}.ludo-cross .mixed{background:linear-gradient(115deg,#ffd675 49%,#71c6ff 51%);font-size:10px}
 .pawn-row{font-size:clamp(10px,2.7vw,14px);text-align:center;line-height:1.5}
+
+/* Keep the artwork in proportion and the controls in reach on a phone. */
+.cover img,#detail-cover,#mini-cover{aspect-ratio:8/5;object-fit:contain;background:#211c30}
+#mini-cover{display:none;border-radius:9px}
+#guide-button{display:none}
+#game-tips{border-top:1px solid var(--line);padding-top:14px;font-size:.93rem}
+.matrix.jigsaw button{background-repeat:no-repeat;box-shadow:inset 0 0 0 1px #ffffff24}
+.matrix.jigsaw button.on{outline-offset:-3px}
+.ludo-cross{grid-template-rows:repeat(15,minmax(0,1fr))}
+.ludo-cross span{min-height:0}
+.ludo-cross :is(.blue-pawn,.gold-pawn){box-shadow:inset 0 -3px 3px #17112155,inset 0 1px #ffffffa0}
+.stage-chess .matrix{gap:0;border:4px solid #645444;border-radius:9px;overflow:hidden}
+.stage-chess .matrix button{background:#e8d8b6;color:#21162a;border-radius:0;font:normal clamp(20px,7vw,41px)/1 "DejaVu Sans","Segoe UI Symbol",serif;font-variant-emoji:text}
+.stage-chess .matrix button.alt{background:#9880a0}
+.stage-chess .matrix button.ivory{color:#fffdf8;-webkit-text-stroke:1px #413044;text-shadow:0 2px 2px #312840}
+.stage-chess .matrix button.on{background:#f9c453;box-shadow:inset 0 0 0 3px #a26018}
+.stage-chess .matrix button.hint{background:#88c9a4;box-shadow:inset 0 0 0 3px #206e55}
+.stage-chess .matrix button.hint:empty:before{content:'';display:block;margin:auto;border-radius:50%;width:26%;aspect-ratio:1;background:#196046}
+.stage-chess button:focus-visible{outline-offset:-4px;outline-color:#300c46}
+@media(max-width:960px){
+  .in-game .top nav,.in-game .brand small,.in-game .account,#game-tag{display:none}
+  .in-game .top{position:static;padding:6px 14px}
+  .in-game main{padding-top:8px}
+  .game-layout{gap:10px}
+  #guide-button{display:block}
+  .game-top{margin:0 0 8px}
+  .game-aside.expanded{grid-row:1}
+  .game-aside.expanded .side-card+ .side-card{display:none}
+  .game-aside.expanded{grid-template-columns:1fr}
+  .game-aside.expanded #detail-cover{max-width:330px;margin:0 auto 12px}
+  #mini-cover{display:block;flex:none;width:clamp(61px,19vw,88px);height:auto}
+  .game-title>div:first-of-type{flex:auto;min-width:0}
+  .game-title h1{font-size:clamp(18px,5vw,27px);overflow-wrap:anywhere;line-height:1.12}
+  .game-title{margin-bottom:10px;gap:8px}
+  .game-title .eyebrow{font-size:10px}
+  .play-surface{padding:12px}
+  .stats{gap:6px;max-width:100%;flex-wrap:wrap}
+  .stats>div{min-width:0;padding:6px 10px}
+  .controls{gap:6px}
+  .controls button{padding-inline:12px}
+  .game-message{margin:10px 0;font-size:14px;line-height:1.42}
+  .stage.extended{padding:6px}
+  .in-game .footer{padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+}
+@media(max-width:520px){.game-title .stats{width:100%;justify-content:flex-start}.stats>div{display:flex;gap:8px;align-items:center}.stats small{font-size:11px}.stats b{font-size:14px}}

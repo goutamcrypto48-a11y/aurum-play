@@ -224,6 +224,12 @@ export function showPayments(root, d, query, navigate, previous) {
  ${previous ? '<button id="pay-newer">Newer</button>' : ''}${d.rows.length > 25 ? '<button id="pay-older">Older</button>' : ''}
  </div>${staff ? '<button data-return="Settlements" class="secondary">Settlement ledger</button>' : '<button data-return="Wallet" class="secondary">Back to wallet</button>'}`,
     );
+  if(staff && section==='orders' && entries.length){
+    const page=root.firstElementChild;
+    import('./statement.mjs').then(({statementPanel})=>{
+      if(page?.isConnected && page===root.firstElementChild)statementPanel(root,entries);
+    }).catch(()=>{if(page?.isConnected)page.append('Statement comparison unavailable. Refresh to retry.');});
+  }
   const el = (id) => root.querySelector('#' + id);
   if (el('coin-count')) {
     const input = el('coin-count'),

@@ -33,7 +33,7 @@ const field=(p,name,value)=>p.locator(':is(input, textarea)[name="'+name+'"]:vis
 async function viewport(p){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 }
-async function open(name,width,isStaff=false){
+async function open(name,width,isStaff=false,firstFactor=false){
  const p=await browser.newPage({viewport:{width,height:850}});p.setDefaultTimeout(3500);
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,120));});
@@ -55,9 +55,10 @@ async function open(name,width,isStaff=false){
    const body=req.postDataJSON()||{};
    const reply=(json,status=200)=>route.fulfill({status,json,headers:{'Access-Control-Allow-Origin':isStaff?staff:player}});
    try{
+     if(firstFactor && path==='/auth/v1/factors')return reply({id:factor,totp:{secret:'SYNTHETIC-ONLY'}});
      if(path==='/auth/v1/token'||path.endsWith('/verify'))return reply({access_token:'fixture',expires_in:3600});
      if(path.endsWith('/challenge'))return reply({id:crypto.randomUUID()});
-     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&!firstFactor&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
      if(path.startsWith('/auth/v1/'))return reply({});
      if(path==='/rest/v1/practice_profiles'){
        if(req.method()==='GET')return reply(await pg.as(name,'select * from public.practice_profiles'));
@@ -111,6 +112,10 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
  await login(a);await login(b);await login(s,true);
  if(process.env.QA_CAPTURE)for(const [page,label] of [[a,'phone'],[b,'tablet'],[s,'staff']])await page.screenshot({path:'/tmp/aurum-'+label+'.png'});
+ const pictures=await a.locator('.gallery img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{
+   img.loading='eager';await img.decode();return [img.naturalWidth,img.naturalHeight,getComputedStyle(img).objectFit];
+ })));
+ assert.deepEqual(pictures,Array.from({length:7},()=>[416,416,'contain']));
  await click(a,'More');await viewport(a);await a.keyboard.press('Escape');
  assert.equal(await a.locator('#more-sections').isVisible(),false);
  await a.locator('[data-game=k3]').click();
@@ -133,6 +138,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await click(a,'Games');
  for(const id of ['wingo','k3','fived','motorace','trx']){
   await a.locator('[data-game='+id+']').click();if(id==='k3')await a.locator('.pick-grid input[value="12"]').check();
+  assert.equal(await a.locator('.arena-image img').evaluate(async e=>{await e.decode();return e.naturalWidth}),640);
   await click(a,'Play round');await visible(a,'Your pick');
   if(id==='k3'){await visible(a,'Your pick · 12');assert.equal(await a.locator('.die').count(),3);}await viewport(a);
  }
@@ -351,7 +357,7 @@ test('puzzles save to the account, resume in another browser and show audited st
  const a=await openPuzzles(320);
  if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/club-mobile.png'});
  const first='button[data-id=slide][data-level="1"]';
- assert.equal(await a.locator('.club-level').count(),12);
+ assert.equal(await a.locator('.club-level').count(),24);
  await a.locator(first).click();await a.locator('[data-cell="6"]').click();await click(a,'Save progress');
  await visible(a,'Progress loaded.');await viewport(a);
  assert.equal(await a.evaluate(()=>localStorage.length),0);
@@ -359,14 +365,27 @@ test('puzzles save to the account, resume in another browser and show audited st
  await b.locator('[data-cell="7"]').click();await b.locator('[data-cell="8"]').click();
  await click(b,'Verify solution');await visible(b,'Solved · Best 3 moves · Rank #1');
  await click(b,'Next level');await visible(b,'Level 2 / 3');await click(b,'All puzzles');
- await visible(b,'1 of 12 medals earned');
- for(const game of ['sokoban','maze-escape','nonogram']){
+ await visible(b,'1 of 24 medals earned');
+ for(const game of ['sokoban','maze-escape','nonogram','sudoku','jigsaw','crossword','word-search']){
    for(const level of [1,2,3]){
     await a.locator('[data-tool=back]').click();
     await a.locator('button[data-id="'+game+'"][data-level="'+level+'"]').click();
     if(process.env.QA_CAPTURE&&level===3)await a.screenshot({path:'/tmp/club-'+game+'.png',fullPage:true});
     await viewport(a);
    }
+ }
+ await a.locator('[data-tool=back]').click();
+ const sudoku='button[data-id="sudoku"][data-level="1"]';
+ await a.locator(sudoku).click();await a.locator('[data-cell="0"]').click();
+ await a.locator('[data-value="1"]').click();await click(a,'Save progress');await visible(a,'Progress loaded.');
+ await click(b,'Home');await click(b,'Puzzles');await b.locator(sudoku).click();
+ assert.equal(await b.locator('[data-cell="0"]').textContent(),'1');
+ for(const [id,idx] of [['word-search',2],['jigsaw',3],['crossword',3]]){
+   await click(a,'All puzzles');await a.locator('button[data-id="'+id+'"][data-level="1"]').click();
+   await a.locator('[data-cell="0"]').click();
+   await a.locator(id==='crossword'?'[data-value="3"]':'[data-cell="'+idx+'"]').click();
+   await visible(a,'Unsaved moves');await viewport(a);
+   await click(a,'Save progress');await visible(a,'Progress loaded.');
  }
  const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
  await click(s,'Review');await visible(s,'Reports for review');await visible(s,'1 solved');
@@ -451,6 +470,12 @@ test('coin selection never pays, owner order history, staff finance review, usag
  await click(s,'Alerts');await visible(s,'Duplicate blocked');
  if(process.env.QA_CAPTURE)await s.screenshot({path:'/tmp/payment-staff.png',fullPage:true});
  const file=s.waitForEvent('download');await click(s,'Export current page');assert.equal((await file).suggestedFilename(),'aurum-alerts.csv');
+ await click(s,'Orders');await visible(s,'Compare receiver statement');
+ await s.locator('.statement summary').click();
+ const csv='order_id,utr,amount_inr,direction,status,at\n'+paid.id+',000111222333,200.00,CR,POSTED,'+new Date().toISOString();
+ await s.locator('.statement input').setInputFiles({name:'entry.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await visible(s,'Order already processed');await viewport(s);
+ assert.equal(await s.locator('.statement').innerText().then(t=>t.includes('000111222333')),false);
  await click(s,'Settlement ledger');await visible(s,'Linked reversal');await click(s,'Orders and duplicate alerts');await visible(s,'Reconciliation');
 });
 
@@ -466,4 +491,20 @@ test('super-only staff directory validates role changes and persists a reason',a
  await click(s,'Refresh');await viewport(s);
  assert.equal(await s.locator('article').filter({hasText:'super@example.invalid'}).locator('select').count(),0);
  await s.close();
+});
+
+test('first staff enrollment challenges a provisioned identity and clears setup data',async()=>{
+ const p=await open('super',320,true,true);
+ const paths=[];p.on('request',r=>{if(r.url().startsWith(STAGING_ORIGIN))paths.push(new URL(r.url()).pathname)});
+ await field(p,'email','staff@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await click(p,'Show setup key');await visible(p,'SYNTHETIC-ONLY');
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.ok(!paths.includes('/rest/v1/rpc/staff_hub'));
+ assert.equal(paths.filter(x=>x.endsWith('/practice_staff_eligible')).length,1);
+ await viewport(p);await field(p,'code','123456');await click(p,'Verify');await visible(p,'Export metrics');
+ assert.equal(await p.locator('#setup').textContent(),'');
+ assert.ok(paths.some(path=>path.endsWith('/challenge')));
+ assert.ok(paths.findIndex(path=>path.endsWith('/challenge'))<paths.findIndex(path=>path.endsWith('/verify')));
+ assert.ok(paths.findIndex(path=>path.endsWith('/verify'))<paths.indexOf('/rest/v1/rpc/staff_hub'));
+ await p.close();
 });

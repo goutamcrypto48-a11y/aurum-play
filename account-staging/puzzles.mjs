@@ -1,11 +1,15 @@
 import { catalog } from './catalog.mjs';
 import { esc, when } from './shared.mjs';
-const games = ['slide', 'maze-escape', 'sokoban', 'nonogram'];
+const games = ['slide', 'maze-escape', 'sokoban', 'nonogram', 'sudoku', 'jigsaw', 'word-search', 'crossword'];
 const guides = [
   'Slide a tile next to the empty space. Arrange 1–8 in reading order with the gap at the end.',
   'Move the gold pawn to the green exit. Tap an adjacent space or use the arrow keys.',
   'Push each crate onto a green target. Crates move one square at a time and cannot be pulled.',
   'Numbers show consecutive filled squares, separated by gaps. Tap to fill, mark empty with ×, then clear.',
+  'Select a blank and choose a digit. Use each digit once in every row, column and outlined box.',
+  'Choose two picture pieces to swap. Match the preview using as few swaps as you can.',
+  'Select the two ends of a word. Search across, down and diagonally in either direction.',
+  'Use the same clues across and down. Select a square and enter a letter. Verify the filled grid to check your answers.',
 ];
 const title = (id) => catalog.find((g) => g.id === id);
 const clue = (bits) =>
@@ -15,6 +19,19 @@ const clue = (bits) =>
     .map((s) => s.length)
     .join(' ') || '0';
 export function solved(l, b) {
+  if (l.game === 'sudoku') {
+    const n=l.width, w=Math.sqrt(n);
+    if(b.includes('0'))return false;
+    for(let i=0;i<n;i++){
+      for(const series of [j=>n*i+j,j=>n*j+i,j=>(w*Math.floor(i/w)+Math.floor(j/w))*n+(i%w)*w+j%w]){
+        if(new Set(Array.from({length:n},(_,j)=>b[series(j)])).size!==n)return false;
+      }
+    }
+    return true;
+  }
+  if(l.game==='jigsaw')return [...b].every((v,i)=>v.charCodeAt(0)===65+i);
+  if(l.game==='word-search')return [...b].filter(v=>/[a-z]/.test(v)).length===l.clues.words.join('').length;
+  if(l.game==='crossword')return l.complete || !b.includes('.');
   if (l.game === 'slide') return b === '123456780';
   if (l.game === 'maze-escape') return b.endsWith('@');
   if (l.game === 'sokoban') return l.clues.goals.every((i) => b[i] === '$');
@@ -37,7 +54,34 @@ export function move(l, board, j) {
     Math.abs((x % n) - (y % n)) +
       Math.abs(Math.floor(x / n) - Math.floor(y / n)) ===
     1;
-  if (!Number.isInteger(j) || j < 0 || j >= b.length) return null;
+  if(!Number.isSafeInteger(j)||j<0)return null;
+  if(['sudoku','jigsaw','word-search','crossword'].includes(l.game)){
+    const k=Math.floor(j/100);j%=100;
+    if(j>=b.length)return null;
+    if(l.game==='sudoku'||l.game==='crossword'){
+      const digit=l.game==='sudoku';
+      if(digit?(k>n||l.clues.fixed[j]!=='0'):k>26)return null;
+      const v=digit?String(k):k?String.fromCharCode(k+64):'.';
+      if(b[j]===v)return null;
+      b[j]=v;
+    }else{
+      if(k>=b.length||k===j)return null;
+      if(l.game==='jigsaw')[b[k],b[j]]=[b[j],b[k]];
+      else{
+        const dx=Math.abs(k%n-j%n),dy=Math.abs(Math.floor(k/n)-Math.floor(j/n));
+        if(dx&&dy&&dx!==dy)return null;
+        const span=Math.max(dx,dy);
+        let word='';
+        for(let t=0;t<=span;t++){
+          const idx=k+t*(j-k)/span;
+          word+=b[idx].toUpperCase();b[idx]=b[idx].toLowerCase();
+        }
+        if(!l.clues.words.some(x=>x===word||[...x].reverse().join('')===word)||b.join('')===board)return null;
+      }
+    }
+    return b.join('');
+  }
+  if (j >= b.length) return null;
   if (l.game === 'nonogram') {
     b[j] = String((+b[j] + 1) % 3);
     return b.join('');
@@ -61,7 +105,7 @@ export function openClub(root, initial, send, notify) {
     steps = [],
     positions = [],
     retry,
-    conflict = false;
+    conflict = false, chosen = null;
   const button = (id, s, disabled = false) =>
     '<button type="button" data-tool="' +
     id +
@@ -74,6 +118,7 @@ export function openClub(root, initial, send, notify) {
   const guard = () => !dirty() || confirm('Leave without saving these moves?');
   const select = (g, k) => {
     notify('');
+    chosen=null;
     l = state.levels.find((x) => x.game === g && x.level === k);
     steps = [];
     positions = [l.board];
@@ -90,11 +135,11 @@ export function openClub(root, initial, send, notify) {
     positions = [];
     const count = state.levels.filter((x) => x.best).length;
     root.innerHTML =
-      '<section class="panel club-title"><p class="eyebrow">PUZZLE CLUB</p><h2 tabindex="-1">Your puzzle trail</h2><p>Save to your account and continue on another device. No wallet points are used or awarded.</p><progress max="12" value="' +
+      '<section class="panel club-title"><p class="eyebrow">PUZZLE CLUB</p><h2 tabindex="-1">Your puzzle trail</h2><p>Save to your account and continue on another device. No wallet points are used or awarded.</p><progress max="' + state.levels.length + '" value="' +
       count +
       '" aria-label="Levels solved"></progress><b> ' +
       count +
-      ' of 12 medals earned</b></section>' +
+      ' of ' + state.levels.length + ' medals earned</b></section>' +
       (state.paused
         ? '<p role="status">Play is paused. Your progress is safe.</p>'
         : '') +
@@ -152,7 +197,15 @@ export function openClub(root, initial, send, notify) {
       non = l.game === 'nonogram',
       slide = l.game === 'slide',
       done = solved(l, b);
-    const closed = done || conflict || steps.length >= 160;
+    const sudoku=l.game==='sudoku', cross=l.game==='crossword', picture=l.game==='jigsaw', search=l.game==='word-search';
+    const closed = l.complete || (done && !cross) || conflict || steps.length >= 160;
+    const alphabet=sudoku?'123456789'.slice(0,n):'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const keypad=!(cross||sudoku)||closed?'':'<div class="club-pad">'+[...alphabet,'Clear'].map((v,i)=>
+      '<button type="button" data-value="'+((i+1)%(alphabet.length+1))+'" '+(chosen===null?'disabled':'')+'>'+v+'</button>').join('')+'</div>';
+    const description = cross?'<ol>'+l.clues.hints.map(h=>'<li>'+esc(h)+'</li>').join('')+'</ol>':
+      search?'<div class="hunt-list">'+l.clues.words.map(word=>'<b>'+esc(word)+'</b>').join('')+'</div>':
+      picture?'<img class="puzzle-preview" src="/art/jigsaw.webp" width="160" height="100" alt="Finished picture">':'';
+
     let cells = '';
     if (non)
       cells =
@@ -168,6 +221,16 @@ export function openClub(root, initial, send, notify) {
         goal =
           l.clues.goals?.includes(i) ||
           (l.game === 'maze-escape' && i === b.length - 1);
+      if(sudoku||cross||search||picture){
+        const fixed=sudoku&&l.clues.fixed[i]!=='0', marked=search&&/[a-z]/.test(c);
+        const face=picture?'':c==='0'||c==='.'?'':c.toUpperCase();
+        const label=picture?'Fragment '+(c.charCodeAt(0)-64):face||'blank';
+        const group=Math.sqrt(n);
+        const cl=(fixed?' given':'')+(chosen===i?' picked':'')+(marked?' marked':'')+(picture?' fragment':'')+
+          (sudoku && (i+1)%group===0 && (i+1)%n?' edge-right':'')+(sudoku && (Math.floor(i/n)+1)%group===0 && i<n*(n-1)?' edge-bottom':'');
+        cells+='<button type="button" class="tile'+cl+'" data-cell="'+i+'" aria-pressed="'+(chosen===i)+'" aria-label="Row '+(1+Math.floor(i/n))+', column '+(i%n+1)+', '+esc(label)+(fixed?', given':'')+(marked?', found':'')+'" '+(closed||fixed?'disabled':'')+'>'+esc(face)+'</button>';
+        continue;
+      }
       const label = slide
         ? c === '0'
           ? 'gap'
@@ -216,17 +279,19 @@ export function openClub(root, initial, send, notify) {
       title(l.game).name +
       '</h2><p>' +
       guides[games.indexOf(l.game)] +
-      '</p>' +
+      '</p>' + description +
       '<div class="puzzle-grid size-' +
       n +
       (non ? ' picross' : '') +
       '" role="group" aria-label="Puzzle board">' +
       cells +
-      '</div>' +
+      '</div>' + keypad +
       '<p aria-live="polite">' +
       (l.complete
         ? 'Solved · Best ' + l.best + ' moves · Rank #' + l.rank
-        : done
+        : cross && done && !steps.length
+          ? 'Check the clues and correct the grid.'
+          : done
           ? 'Ready to verify'
           : steps.length >= 160
             ? 'Save to keep playing'
@@ -255,24 +320,49 @@ export function openClub(root, initial, send, notify) {
             button('reset', 'Restart')) +
       '</div></section>';
     const grid = root.querySelector('.puzzle-grid');
+    if(picture){
+      for(const [i,tile] of [...grid.children].entries()){
+        const pos=b.charCodeAt(i)-65;
+        tile.style.backgroundSize=(100*n)+'% '+(100*n)+'%';
+        tile.style.backgroundPosition=(100*(pos%n)/(n-1))+'% '+(100*Math.floor(pos/n)/(n-1))+'%';
+      }
+    }
     function apply(j) {
       if (closed) return;
       const next = move(l, b, j);
       if (!next) {
         root.querySelector('[aria-live]').textContent =
-          'Choose an available neighbouring square.';
+          search?'Select the ends of a new word.':sudoku||cross?'Choose a different value.':'Choose an available neighbouring square.';
         return;
       }
       steps.push(j);
       positions.push(next);
       notify('');
-      paint(j);
+      chosen=null;
+      paint(j%100);
     }
     grid.onclick = (e) => {
-      if (e.target.dataset.cell != null) apply(+e.target.dataset.cell);
+      if (e.target.dataset.cell == null||closed)return;
+      const idx=+e.target.dataset.cell;
+      if(sudoku||cross||search||picture){
+        if(chosen===idx)chosen=null;
+        else if(chosen===null||cross||sudoku)chosen=idx;
+        else return apply(chosen*100+idx);
+        paint(idx);
+      }else apply(idx);
+    };
+    for(const btn of root.querySelectorAll('[data-value]'))btn.onclick=()=>{
+      if(chosen!==null)apply(chosen+100*Number(btn.dataset.value));
     };
     grid.onkeydown = (e) => {
-      if (non) return;
+      if(cross||sudoku){
+        if(chosen!==null){
+          const k=alphabet.indexOf(e.key.toUpperCase());
+          if(k>=0||e.key==='Backspace'||e.key==='Delete'){e.preventDefault();apply(chosen+100*(k+1));}
+        }
+        return;
+      }
+      if (non||search||picture) return;
       const delta = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[
         e.key
       ];
@@ -294,7 +384,7 @@ export function openClub(root, initial, send, notify) {
           }
           if (a === 'next') return select(l.game, l.level + 1);
           if (a === 'undo') {
-            steps.pop();
+            chosen=null;steps.pop();
             positions.pop();
             return paint();
           }
@@ -335,7 +425,7 @@ export function openClub(root, initial, send, notify) {
             notify(
               l.complete
                 ? 'Solution verified. Medal earned.'
-                : 'Progress loaded.',
+                : cross && !l.board.includes('.') ? 'Saved. Check your answers against the clues.' : 'Progress loaded.',
             );
           });
         }),

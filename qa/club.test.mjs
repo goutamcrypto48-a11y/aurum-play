@@ -127,7 +127,7 @@ test('moderator MFA review, two independent reports, maintenance, closure and br
   assert.equal((await call('moderator', 'review')).flags.length, 0);
   await report('eve');
   const r = await call('super', 'review');
-  assert.equal(r.summary.length, 4);
+  assert.equal(r.summary.length, 8);
   assert.equal(r.flags[0].reporters, 2);
   assert.equal(r.flags[0].reports, 3);
   const toggle = (enabled) =>
@@ -156,3 +156,39 @@ test('rollback-only hosted puzzle fixture', async () =>
       'utf8',
     ),
   ));
+
+import extra from './trail-paths.json' with { type:'json' };
+test('all 12 new levels save mid-round, resume, verify and keep the 12-level client compatible',async()=>{
+ const ctx=await setup();
+ try {
+   for(const name of ['alice','bob'])await ctx.hub(name,'accept',{version:'practice-v1'});
+   const step=async(name,act,p={},k=crypto.randomUUID())=>(await ctx.as(name,
+     "select public.practice_club($1,$2,$3) r",[act,k,JSON.stringify(p)]))[0].r;
+   const read=async(name='alice')=>step(name,'read',{trail:2});
+   const before=await ctx.hub('alice');
+   assert.equal((await read()).levels.length,24);
+   assert.equal((await step('alice','read')).levels.length,12);
+   for(const [g,n,steps] of extra){
+     const arg={game:g,level:n,revision:0,steps:steps.slice(0,1),trail:2};
+     const pending=level(await step('alice','save',arg),g,n);
+     assert.equal(pending.complete,false);assert.equal(pending.moves,1);
+     assert.deepEqual(level(await read(),g,n),pending);
+     assert.equal(level(await read('bob'),g,n).moves,0);
+     await assert.rejects(step('alice','save',arg),/Reload/);
+     const final={...arg,revision:1,steps:steps.slice(1)},op=crypto.randomUUID();
+     const result=level(await step('alice','save',final,op),g,n);
+     assert.equal(result.complete,true,g+n);assert.equal(result.best,steps.length);
+     assert.deepEqual(level(await step('alice','save',final,op),g,n),result);
+   }
+   const after=await ctx.hub('alice');
+   assert.deepEqual(after.ledger,before.ledger);
+   assert.deepEqual(after.player,before.player);
+ } finally {await ctx.db.close()}
+});
+test('trail rejects invalid letter, fixed digit, wrapped word, repeated tile and forged result',async()=>{
+ for(const [game,j] of [['sudoku',101],['sudoku',500],['crossword',2700],['word-search',406],['word-search',101],['jigsaw',303],['jigsaw',904],['slide',106]]){
+  await assert.rejects(call('bob','save',{game,level:1,revision:0,steps:[j],trail:2}),/Fixed|Invalid|line|Outside|word|Reload/);
+ }
+ await assert.rejects(call('bob','save',{game:'sudoku',level:1,revision:0,steps:[100],won:true,trail:2}));
+ await assert.rejects(call('bob','save',{game:'sudoku',level:1,revision:0,steps:[100]}),/Update client/);
+});

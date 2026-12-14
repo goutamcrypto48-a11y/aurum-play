@@ -11,7 +11,7 @@ export function routes(staff){
  add('/',prefix+'index.html');add('/panel.mjs',prefix+'panel.mjs');add('/puzzles.mjs',prefix+'puzzles.mjs');
  for(const path of ['account.css','payments.mjs','live.mjs','account.mjs','profile-api.mjs','shared.mjs','auth-input.mjs'])add('/'+path);
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
- if(staff)add('/staff.css','../staff/staff.css');
+ if(staff){add('/staff.css','../staff/staff.css');add('/statement.mjs','../staff/statement.mjs');}
  if(!staff){
    add('/guide/','guide.html');add('/practice.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
    for(const name of ['emblem','hero-small','hero-wide',...catalog.map(g=>g.cover)])add('/art/'+name+'.webp');

@@ -40,3 +40,7 @@ body[data-staff=true] #workspace>section{grid-column:2}body[data-staff=true] :fo
 @media(max-width:950px){body[data-staff=true] #workspace:not([hidden]){grid-template-columns:175px minmax(0,1fr);gap:14px}.staff-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-columns{grid-template-columns:1fr}}
 @media(max-width:660px){body[data-staff=true] main{padding:15px 12px 24px}body[data-staff=true] #workspace:not([hidden]){display:block}body[data-staff=true] #tabs{position:static;flex-direction:row;overflow:auto;margin-bottom:16px;padding:8px;gap:5px}body[data-staff=true] #tabs button{flex:none;white-space:nowrap;font-size:.8rem;min-height:44px}.staff-heading{flex-wrap:wrap}.staff-kpis{gap:8px}.staff-summary{grid-template-columns:1fr;gap:10px}.staff-role{font-size:.7rem}.staff-record{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){body[data-staff=true] *,body[data-staff=true] *::before,body[data-staff=true] *::after{animation:none!important;transition:none!important}}
+.statement{overflow-wrap:anywhere}
+.statement summary{font-weight:700;cursor:pointer;padding-block:10px}
+.statement input{max-width:100%;min-width:0}
+#setup{overflow-wrap:anywhere;user-select:text}
