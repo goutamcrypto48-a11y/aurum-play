@@ -1,3 +1,13 @@
+# 14 December 2026 · Staff access paused and disputed purchases
+
+[Current report, exact commits, tests, owner setup and recovery](docs/PLAYER-AND-ORDER-REVIEW-2026-12-14.md). This entry takes precedence over earlier activation instructions.
+
+- [Protected player](https://aurum-play-8hii5c2u8-goutamcrypto48-7992.vercel.app/arcade/) · integration/review-upi · 2dbf8e044dd2ba6df45217b1dae46dda7171fe87
+- [Closed staff page](https://aurum-play-g8m751kr7-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · 123061f9c0f5e1d3d6a049d0d4b1bea6cc4a8263
+- Both READY. Added audited player activity, original-purchase holds and release, and server-only reference binding. No outcome control, live intake, OTP, real payment, staff creation or production release. Added spend ₹0.
+- 18 matching staging migrations. Passed 155 app, 53 database, 11 browser, 59 arcade and 11 anonymous denial checks, both builds and concurrency. Review rollback fixture passed before and after installation.
+- Independent payment evidence, staff provisioning and MFA, auth redirect acceptance, owner multiplayer checks, Android device testing and release review remain open. Earlier production includes legacy demo controls.
+
 # 14 December 2026 · Game artwork, cloud progress and staff review
 
 [Current test results, setup, limits and recovery](docs/TRAIL-AND-REVIEW-2026-12-14.md) supersede the older checkpoints below. Payment collection and production release remain blocked. No OTP, live payment, staff creation or billing change. Added cost ₹0.
