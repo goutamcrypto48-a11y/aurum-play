@@ -12,7 +12,7 @@ export function matchingPassword(password,again){
 
  
 // Only internal, catalog-backed destinations may resume after sign-in.
-const guestSections=new Set(['Home','Games','Friends','Wallet','Settings','Activity']);
+const guestSections=new Set(['Home','Games','Friends','Wallet','Compound','Settings','Activity']);
 const accountGames=new Set(['wingo','fived','k3','trx','motorace','sum','tictactoe']);
 export function guestDestination(target,catalog=[]){
   if(guestSections.has(target))return {section:target};
