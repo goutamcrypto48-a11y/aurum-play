@@ -22,3 +22,11 @@ test('only the player shell accepts a single constrained email callback',async()
    for(const path of ['/?code=a','/?code='+code+'&next=evil','/config.json?code='+code])assert.equal((await get(port,path)).status,404);
  });
 });
+test('arcade landing document and code cannot open network connections',()=>withServer({},async port=>{
+ for(const path of ['/arcade/','/arcade/engine.mjs']){
+  const r=await get(port,path);
+  assert.equal(r.status,200);assert.match(r.headers['content-security-policy'],/connect-src 'none'/);
+  assert.match(r.headers['content-security-policy'],/frame-ancestors 'none'/);
+  if(path==='/arcade/')assert.match(r.body,/http-equiv="Content-Security-Policy"[^>]+connect-src 'none'/);
+ }
+}));
