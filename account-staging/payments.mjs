@@ -1,0 +1,278 @@
+// Read-only account history. There is intentionally no gateway, UTR input or payment action here.
+import { esc, card, metric, when } from './shared.mjs';
+const states = new Map([
+  ['pending', 'Pending verification'],
+  ['approved', 'Approved'],
+  ['rejected', 'Rejected'],
+  ['failed', 'Failed'],
+  ['refunded', 'Refunded'],
+  ['reversed', 'Reversed'],
+]);
+const labels = new Map([
+  ...states,
+  ['complete', 'Session completed'],
+  ['open', 'Session open'],
+  ['duplicate', 'Duplicate blocked'],
+  ['unavailable', 'Verification delayed'],
+  ['review', 'Review required'],
+]);
+const messages = {
+  pending: 'No coins issued. Do not pay again while verification is pending.',
+  approved: 'Purchased coins were issued to this account.',
+  rejected: 'Verification was rejected. No coins were issued.',
+  failed: 'The payment failed. No coins were issued.',
+  refunded: 'A full refund was recorded against the original purchase.',
+  reversed: 'The original purchase was reversed.',
+  duplicate: 'The duplicate entry did not issue coins.',
+  unavailable:
+    'Receipt confirmation could not be completed. The order is still pending.',
+  review:
+    'The retry limit was reached. Check the original order before further processing.',
+};
+export const paymentState = (s) => labels.get(s) || 'Status unavailable';
+export function quantity(text) {
+  if (!/^[1-9][0-9]{2,5}$/.test(text)) return null;
+  const n = Number(text);
+  return n >= 200 && n <= 100000 ? n : null;
+}
+function price(n) {
+  return '₹' + n.toLocaleString('en-IN');
+}
+const orderPicker = () =>
+  card(
+    'Plan a coin pack',
+    `
+ <p class="pay-note">Payments are off. Preview the amount only. Do not send money or share a UTR.</p>
+ <div class="row pack-picker">${[200, 500, 1000].map((n) => '<button type="button" class="secondary" data-pack="' + n + '">' + n + ' coins</button>').join('')}</div>
+ <label>Whole coins<input id="coin-count" inputmode="numeric" maxlength="6" value="200" aria-describedby="coin-estimate"></label>
+ <output id="coin-estimate" aria-live="polite"></output>
+ <small>Minimum 200 · Maximum 1,00,000 · ₹1 per coin. No payment will be created.</small>
+ <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. A reference number alone cannot issue them. Only an independently confirmed receipt and a matching approval count. No transfer, wagering, withdrawal or Compound use.</p></details>`,
+  );
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+export function validateHistory(d, staff, query) {
+  const section = query.section || 'orders';
+  if (
+    d?.staff !== staff ||
+    d.enabled !== false ||
+    d.section !== section ||
+    d.filter !== (query.filter || 'all') ||
+    !Array.isArray(d.rows) ||
+    d.rows.length > 26 ||
+    (!staff && (section === 'alerts' || d.summary !== null)) ||
+    !['orders', 'usage', 'alerts'].includes(section)
+  )
+    return false;
+  if (
+    staff &&
+    [
+      'pending',
+      'approved',
+      'returns',
+      'unresolved',
+      'duplicates',
+      'ledger_net',
+      'difference',
+    ].some((k) => !Number.isSafeInteger(d.summary?.[k]))
+  )
+    return false;
+  return d.rows.every((r) => {
+    if (
+      !uuid.test(r?.id) ||
+      !Number.isFinite(Date.parse(r.at)) ||
+      (staff ? !uuid.test(r.player) : r.player !== null)
+    )
+      return false;
+    if (section === 'usage')
+      return ['complete', 'open'].includes(r.state) && r.coins === -1;
+    if (section === 'alerts')
+      return (
+        ['duplicate', 'unavailable', 'review'].includes(r.state) &&
+        uuid.test(r.order_id)
+      );
+    const paid = ['approved', 'refunded', 'reversed'].includes(r.state),
+      returned = ['refunded', 'reversed'].includes(r.state);
+    return (
+      states.has(r.state) &&
+      (d.filter === 'all' || r.state === d.filter) &&
+      Number.isSafeInteger(r.coins) &&
+      r.coins >= 200 &&
+      r.coins <= 100000 &&
+      r.paise === 100 * r.coins &&
+      (paid ? uuid.test(r.purchase_id) : r.purchase_id === null) &&
+      (returned ? uuid.test(r.return_id) : r.return_id === null)
+    );
+  });
+}
+export function downloadRows(d) {
+  const fields = [
+    'id',
+    'state',
+    'at',
+    'player',
+    'coins',
+    'paise',
+    'order_id',
+    'purchase_id',
+    'return_id',
+    'checks',
+  ];
+  const cell = (v) => {
+    const s = String(v ?? '');
+    return (
+      '"' +
+      (/^[\s=+@-]/.test(s) && typeof v !== 'number' ? "'" : '') +
+      s.replaceAll('"', '""') +
+      '"'
+    );
+  };
+  return [
+    fields.join(','),
+    ...d.rows.slice(0, 25).map((r) => fields.map((k) => cell(r[k])).join(',')),
+  ].join('\r\n');
+}
+export function showPayments(root, d, query, navigate, previous) {
+  const { section, filter, staff, summary: s } = d;
+  const entries = d.rows.slice(0, 25);
+  const buttons = [
+    ['orders', 'Orders'],
+    ['usage', 'Coin usage'],
+    ...(staff ? [['alerts', 'Alerts']] : []),
+  ];
+  const tabs = buttons
+    .map(
+      ([v, label]) =>
+        '<button data-kind="' +
+        v +
+        '" class="' +
+        (section === v ? '' : 'secondary') +
+        '" aria-pressed="' +
+        (section === v) +
+        '">' +
+        label +
+        '</button>',
+    )
+    .join('');
+  const filters =
+    section !== 'orders'
+      ? ''
+      : '<label>Payment status<select id="order-state">' +
+        [['all', 'All statuses'], ...states]
+          .map(
+            ([v, label]) =>
+              '<option value="' +
+              v +
+              '" ' +
+              (v === filter ? 'selected' : '') +
+              '>' +
+              label +
+              '</option>',
+          )
+          .join('') +
+        '</select></label>';
+  const totals = staff
+    ? card(
+        'Reconciliation',
+        `<p>Recorded orders and ledger entries. Live provider reconciliation is off.</p>
+ <div class="metrics">${[
+   ['Pending', s.pending],
+   ['Delayed', s.unresolved],
+   ['Approved', s.approved],
+   ['Refunds & reversals', s.returns],
+   ['Duplicate alerts', s.duplicates],
+   ['Net issued coins', s.ledger_net],
+   ['Order / ledger difference', s.difference],
+ ]
+   .map(([label, n]) => metric(label, n.toLocaleString('en-IN')))
+   .join('')}</div>
+ ${s.difference !== 0 ? '<p role="alert">Order totals differ from the purchased ledger. Investigate before enabling any processing.</p>' : ''}`,
+      )
+    : '';
+  const rows = entries
+    .map(
+      (
+        r,
+      ) => `<article class="payment-line"><div class="row"><b>${paymentState(r.state)}</b>
+ ${section === 'alerts' ? '' : '<strong>' + r.coins.toLocaleString('en-IN') + ' coins' + (section === 'orders' ? ' · ' + price(r.paise / 100) : '') + '</strong>'}</div>
+ <small>${when(r.at)}</small><p>${section === 'usage' ? 'Extended Sum Sprint · fixed access fee' : messages[r.state]}</p>
+ ${r.delayed ? '<p>Confirmation is delayed. Contact support with the order ID if needed.</p>' : ''}
+ <details><summary>Record details</summary>
+ <p>${section === 'usage' ? 'Session' : 'Order'} · ${esc(r.order_id || r.id)}</p>
+ ${staff ? '<p>Player · ' + esc(r.player) + '</p>' : ''}
+ ${r.purchase_id ? '<p>Original purchase · ' + esc(r.purchase_id) + '</p>' : ''}
+ ${r.return_id ? '<p>Return · ' + esc(r.return_id) + '</p>' : ''}
+ ${r.updated_at ? '<small>Updated ' + when(r.updated_at) + '</small>' : ''}</details></article>`,
+    )
+    .join('');
+  const empty =
+    section === 'alerts'
+      ? 'No payment alerts.'
+      : section === 'usage'
+        ? 'No purchased coins spent.'
+        : filter === 'all'
+          ? 'No payment orders recorded.'
+          : 'No orders with this status.';
+  root.innerHTML =
+    totals +
+    (!staff && section === 'orders' && !query.before ? orderPicker() : '') +
+    card(
+      staff ? 'Payment activity' : 'Your payment activity',
+      `<div class="row">${tabs}</div>${filters}
+ <div class="row"><button class="secondary" id="pay-refresh">Refresh history</button>
+ ${staff && entries.length ? '<button id="pay-export">Export current page</button>' : ''}</div>
+ ${rows || '<p class="note">' + empty + '</p>'}<div class="row">
+ ${previous ? '<button id="pay-newer">Newer</button>' : ''}${d.rows.length > 25 ? '<button id="pay-older">Older</button>' : ''}
+ </div>${staff ? '<button data-return="Settlements" class="secondary">Settlement ledger</button>' : '<button data-return="Wallet" class="secondary">Back to wallet</button>'}`,
+    );
+  const el = (id) => root.querySelector('#' + id);
+  if (el('coin-count')) {
+    const input = el('coin-count'),
+      update = () => {
+        const n = quantity(input.value);
+        input.setAttribute('aria-invalid', String(!n));
+        el('coin-estimate').textContent = n
+          ? 'Estimated amount · ' + price(n)
+          : 'Enter 200 to 1,00,000 whole coins.';
+        root
+          .querySelectorAll('[data-pack]')
+          .forEach((b) =>
+            b.setAttribute(
+              'aria-pressed',
+              String(n === Number(b.dataset.pack)),
+            ),
+          );
+      };
+    input.oninput = update;
+    root.querySelectorAll('[data-pack]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          input.value = b.dataset.pack;
+          update();
+        }),
+    );
+    update();
+  }
+  root
+    .querySelectorAll('[data-kind]')
+    .forEach(
+      (b) => (b.onclick = () => navigate({ section: b.dataset.kind }, 'first')),
+    );
+  if (el('order-state'))
+    el('order-state').onchange = (e) =>
+      navigate({ section, filter: e.target.value }, 'first');
+  el('pay-refresh').onclick = () => navigate(query, 'refresh');
+  if (previous) el('pay-newer').onclick = () => navigate(previous, 'back');
+  if (el('pay-older'))
+    el('pay-older').onclick = () =>
+      navigate({ section, filter, before: entries.at(-1).id }, 'next');
+  if (el('pay-export'))
+    el('pay-export').onclick = () => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(
+        new Blob([downloadRows(d)], { type: 'text/csv' }),
+      );
+      link.download = 'aurum-' + section + '.csv';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+}

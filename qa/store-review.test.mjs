@@ -24,12 +24,14 @@ test('finance read requires verified staff and MFA, rejects arbitrary payloads',
   assert.deepEqual(await report('finance'), { enabled: false, rows: [] });
 });
 test('synthetic receipts page without overlaps and report retries use one audit record', async () => {
-  const uid = identities.alice.id,
-    key = crypto.randomUUID();
-  await pg.db.query(
-    "insert into aurum.store_entries(id,owner_id,settlement_id,coins,kind,approved_at,at) select gen_random_uuid(),$1,gen_random_uuid(),200,'purchase',now(),now() from generate_series(1,28)",
-    [uid],
-  );
+  const key=crypto.randomUUID();
+  const {orderFor,openOrder,post,proof}=await import('./payment-fixture.mjs');
+  const {player}=await pg.hub('alice');
+  for(let i=0;i<28;i++){
+    const order=orderFor(player.code);
+    await openOrder(pg.db,order);
+    assert.equal(await post(pg.db,proof(order)),'approved');
+  }
   const first = await report('super', {}, {}, key),
     next = await report('super', { before: first.rows[24].id });
   assert.deepEqual(first, await report('super', {}, {}, key));
@@ -50,13 +52,13 @@ test('synthetic receipts page without overlaps and report retries use one audit 
   );
 });
 test('database owner cannot rewrite transaction or operation history through normal DML', async () => {
-  for (const table of ['operations', 'ledger', 'store_entries']) {
+  for (const table of ['operations', 'ledger', 'store_entries','payment_log','payment_receipts']) {
     await assert.rejects(
       pg.db.exec('delete from aurum.' + table + ' where false'),
       /append-only/,
     );
     await assert.rejects(
-      pg.db.exec('update aurum.' + table + ' set at=now() where false'),
+      pg.db.exec('update aurum.' + table + (table==='payment_receipts'?' set id=id':' set at=at')+' where false'),
       /append-only/,
     );
   }

@@ -21,12 +21,29 @@ function reviewPage(before){
     data={...data,report};tab='Settlements';draw();
   })
 }
+function paymentPage(query={},stack=[]){
+ if(staff&&!['super','finance'].includes(data?.role))return;
+ run(async()=>{
+   const {showPayments,validateHistory}=await import('./payments.mjs');
+   const snapshot=await api.hub('read',query,undefined,'payments');
+   if(!validateHistory(snapshot,staff,query))throw new Error('Payment history unavailable. Please retry.');
+   puzzleView=null;tab='Payments';navigation();$('settings').hidden=roomPanel.hidden=true;updateNetwork(live);
+   const root=$('content');
+   showPayments(root,snapshot,query,(next,direction)=>{
+     const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
+     paymentPage(next,pages);
+   },stack.at(-1));
+   const back=root.querySelector('[data-return]');
+   back.onclick=()=>go(back.dataset.return);
+ });
+}
 let puzzleView;
 window.addEventListener('beforeunload',e=>{
   if(puzzleView?.dirty()){e.preventDefault();e.returnValue=true}
 });
 function go(name){
   if(puzzleView&&!puzzleView.guard())return;
+  if(name==='Payments'){paymentPage();return}
   if(name===(staff?'Review':'Puzzles')){
     if(staff&&!['super','moderator'].includes(data?.role))return;
     run(async()=>{
@@ -188,7 +205,7 @@ $('exit').onclick=$('signout').onclick=()=>run(async()=>{if(puzzleView&&!puzzleV
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(['Requests','Settlements'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(['Requests','Settlements','Payments'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';

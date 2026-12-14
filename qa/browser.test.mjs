@@ -69,6 +69,7 @@ async function open(name,width,isStaff=false){
      if(path.endsWith('/practice_club'))return reply((await pg.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
      if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
@@ -399,4 +400,55 @@ test('guide topics, route isolation and account break reminder controls',async t
  await click(p,'Home');await click(p,'Settings');await click(p,'Turn off break reminders');
  assert.equal(await p.locator('#remind').getAttribute('aria-pressed'),'false');
  await viewport(p);
+});
+
+test('coin selection never pays, owner order history, staff finance review, usage and safe exports',async t=>{
+ const {orderFor,proof,openOrder,post,uid}=await import('./payment-fixture.mjs');
+ const p=await open('alice',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const reads=[];
+ p.on('request',r=>{if(r.url().endsWith('/practice_payments'))reads.push(r.postDataJSON().act)});
+ await click(p,'Wallet');await click(p,'Coin packs and payment history');
+ await visible(p,'No payment orders recorded.');await viewport(p);
+ await click(p,'500 coins');assert.equal(await p.locator('#coin-count').inputValue(),'500');await visible(p,'Estimated amount · ₹500');
+ for(const n of ['0','199','1.5','100001','1e3']){await p.fill('#coin-count',n);await visible(p,'Enter 200 to 1,00,000 whole coins.')}
+ assert.deepEqual(reads,['read']);
+ const code=(await pg.hub('alice')).player.code;
+ const pending=async()=>{let o=orderFor(code);await openOrder(pg.db,o);return o};
+ const paid=await pending(),e=proof(paid);
+ await post(pg.db,e);
+ const dup=await pending();await post(pg.db,{...proof(dup),utr_digest:e.utr_digest});
+ const other=await pending(),purchase=proof(other);
+ await post(pg.db,purchase);await post(pg.db,proof({...other,purchaseId:purchase.id},{kind:'refund',original_id:purchase.id}));
+ for(const state of ['failed','rejected']){
+  const order=await pending(),token=uid();
+  await pg.db.query("update aurum.payment_orders set lease=$1,next_check=now()+interval '30 seconds' where id=$2",[token,order.id]);
+  await pg.db.query('select aurum.payment_wait($1,$2,$3)',[order.id,token,state]);
+ }
+ await click(p,'Refresh history');await p.locator('.payment-line').first().waitFor();
+ assert.equal(await p.locator('.payment-line').count(),5);
+ assert.equal(await p.locator('[data-kind="alerts"]').count(),0);
+ assert.equal(await p.locator('#pay-export').count(),0);
+ await viewport(p);
+ if(process.env.QA_CAPTURE)await p.screenshot({path:'/tmp/payment-mobile.png',fullPage:true});
+ await p.selectOption('#order-state','refunded');
+ await p.waitForFunction(()=>document.querySelectorAll('.payment-line').length===1);
+ await p.locator('.payment-line summary').first().click();await visible(p,purchase.id);
+ await click(p,'Back to wallet');await click(p,'Refresh purchased balance');await visible(p,'Purchased balance refreshed.');
+ await click(p,'Games');await p.locator('form[data-store=start_skill] input').check();await click(p,'Start extended skill session');
+ await p.locator('form[data-store=finish_skill]').waitFor();
+ await click(p,'Payments');await click(p,'Coin usage');await visible(p,'Extended Sum Sprint · fixed access fee');await viewport(p);
+ assert.equal((await pg.hub('alice')).player.coins,199);
+ assert.ok(reads.every(r=>r==='read'));
+ const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Payments');await visible(s,'Order / ledger difference');await viewport(s);
+ await click(s,'Alerts');await visible(s,'Duplicate blocked');
+ if(process.env.QA_CAPTURE)await s.screenshot({path:'/tmp/payment-staff.png',fullPage:true});
+ const file=s.waitForEvent('download');await click(s,'Export current page');assert.equal((await file).suggestedFilename(),'aurum-alerts.csv');
+ await click(s,'Settlement ledger');await visible(s,'Linked reversal');await click(s,'Orders and duplicate alerts');await visible(s,'Reconciliation');
 });
