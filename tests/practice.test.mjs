@@ -24,11 +24,20 @@ test('round result only reflects supplied game record and escapes unexpected tex
  assert.doesNotMatch(play({games:[result]},'wingo'),/<img src=x/);
  assert.match(play({games:[result]},'wingo'),/Try again/);
 });
-test('open review hides duplicate submission and paid days show upcoming rate',()=>{
- const d={settings:{bps:200},player:{practice:100000,compound:10000},requests:[{id:'a',amount:500,status:'under_review',events:[]}],today:{task:'round',required:1,rounds:1,bps:300,reward:300,paid_at:'today'}};
- assert.doesNotMatch(render(d,'Wallet'),/data-act="convert"/);
- const screen=render(d,'Compound');
- assert.match(screen,/Next eligible reward estimate · 2/);assert.match(screen,/Credited \+3/);
+test('fresh accounts render zero statistics and never offer legacy review or allocation controls',()=>{
+ const d={settings:{},player:{coins:0,practice:100000,compound:10000},requests:[{id:'a',amount:500,status:'under_review',events:[]}],store_enabled:false,store:[]};
+ const home=render(d,'Home');
+ assert.match(home,/0 wins · 0 losses/);
+ assert.match(home,/0 rounds/);
+ assert.match(home,/Purchased coins/);
+ assert.doesNotMatch(home,/data-tab="Compound"|data-act="(?:convert|allocate|claim)"|Available practice points/i);
+ const activity=render(d,'Activity',undefined,undefined,null);
+ assert.match(activity,/<small>Wins<\/small><strong>0<\/strong>/);
+ assert.match(activity,/0 days/);
+ const oldRoute=render(d,'Compound');
+ assert.doesNotMatch(oldRoute,/Next eligible reward estimate|data-act="(?:convert|allocate|claim)"|data-tab="Compound"/);
+ const partial=render({...d,stats:{played:3}},'Home');
+ assert.match(partial,/0 wins · 3 losses/);
 });
 test('all 17 timed solo options match the archived game durations',async()=>{
  const {GAME_CONFIG}=await import('../source-import/dist/game-rules.js');
@@ -42,18 +51,36 @@ test('all 17 timed solo options match the archived game durations',async()=>{
  assert.equal(Object.values(durations).flat().length,17);
 });
 
-test('player experience has no demo or simulated purchase or new conversion controls',async()=>{
+test('player wallet shows purchased coins and real transaction history without virtual controls',async()=>{
  const {sections}=await import('../account-staging/panel.mjs');
  const {routes}=await import('../account-staging/routes.mjs');
  assert.ok(!sections.includes('Demo'));
+ assert.ok(!sections.includes('Compound'));
  assert.equal(routes(false).has('/classic/'),false);
  assert.ok(routes(false).has('/arcade/'));
- const d={settings:{bps:200},player:{practice:100000,promo:100,compound:10000,sandbox:5000},requests:[{id:'a',amount:500,status:'pending',events:[]}],today:{task:'round',required:1,rounds:1,bps:300,reward:300,paid_at:'today'},ledger:[]};
- const h=render(d,'Wallet');assert.doesNotMatch(h,/data-act="(?:topup|convert)"|Simulate top-up|₹1/);
- assert.match(h,/Historical sandbox credits/);assert.match(h,/data-act="cancel"/);
- assert.match(h,/Transaction history/);assert.match(h,/no monetary value/);
+ const d={settings:{},player:{coins:400,practice:100000,promo:100,compound:10000,sandbox:5000},requests:[{id:'a',amount:500,status:'pending',events:[]}],ledger:[],store_enabled:true,store:[
+  {id:'purchase-1',kind:'purchase',coins:600,at:'2026-12-14T00:00:00Z'},
+  {id:'reversal-1',kind:'reversal',coins:-200,at:'2026-12-14T00:00:01Z',original_purchase_id:'purchase-1'},
+  {id:'mock-hidden',kind:'sandbox',coins:5000,at:'2026-12-14T00:00:02Z'}
+ ]};
+ const h=render(d,'Wallet');
+ assert.match(h,/<small>Purchased coins<\/small><strong>400<\/strong>/);
+ assert.match(h,/<button data-tab="Payments"\s*>Buy Coins \(UPI QR\)<\/button>/);
+ assert.match(h,/Payment transaction history/);
+ assert.match(h,/Credited · 600 coins/);
+ assert.match(h,/Reversal · -200 coins/);
+ assert.match(h,/Original purchase purchase-1/);
+ assert.doesNotMatch(h,/Demo|Sandbox|Simulate Top-up|Compound|Available practice points|Virtual wallet|mock-hidden|data-act="(?:topup|convert|allocate|claim|cancel)"/i);
+ for(const store_enabled of [false,undefined,null,1,'true']){
+  const blocked=render({...d,store_enabled},'Wallet');
+  assert.match(blocked,/<button data-tab="Payments" disabled>Buy Coins \(UPI QR\)<\/button>/);
+ }
+ const empty=render({...d,player:{coins:0},store:[]},'Wallet');
+ assert.match(empty,/<small>Purchased coins<\/small><strong>0<\/strong>/);
+ assert.match(empty,/No approved purchased credits/);
+ const pending=render({...d,provisional:200},'Wallet');
+ assert.match(pending,/<small>Purchased coins<\/small><strong>Pending verification<\/strong>/);
 });
-
 test('offline wallet offers pack review without a payment destination or reward',()=>{
  const d={settings:{bps:200},player:{practice:100000,promo:100,compound:10000,sandbox:5000,coins:200},store_enabled:false,store:[],requests:[],ledger:[]};
  const h=render(d,'Wallet');assert.match(h,/Purchased coins/);assert.match(h,/>200</);assert.match(h,/Payment store disconnected/);assert.match(h,/Refresh purchased balance/);
