@@ -1,6 +1,6 @@
 # Remaining work
 
-> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
+> [Latest protected staging and recovery](PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 1. Verify the player redirect allowlist and actual email delivery (PKCE links or the two prepared code templates) on xjhikjtwxucpzewlferh. Establish two consenting player test accounts, separate trusted staff enrollment and authenticator verification. Run real login, recovery, MFA, invitation and ordered review tests. Chrome extension context unavailable. Staging had no users on inspection.
 2. Complete hosted concurrency, performance, recovery rehearsal, responsive visual review and expanded gameplay per FEATURE-CHECKLIST.md. Verify free Actions minutes and run manual verification.

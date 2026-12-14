@@ -353,3 +353,74 @@ test('disconnected worker verifies both lookups, times out safely and discards s
     await db.close();
   }
 });
+
+test('signed returns resolve original from database, recover after a lost response and exclude duplicate deductions', async () => {
+  const { createReturnImporter } = await import(
+    '../server/payment-reconciliation.mjs'
+  );
+  const fresh = await setup();
+  const { db, hub } = fresh;
+  try {
+    const alice = (await hub('alice', 'accept', { version: 'practice-v1' }))
+      .player;
+    const bob = (await hub('bob', 'accept', { version: 'practice-v1' })).player;
+    const a = orderFor(alice.code),
+      b = orderFor(bob.code);
+    const apply = createReturnImporter({ db, settings });
+    await openOrder(db, a);
+    await openOrder(db, b);
+    await assert.rejects(
+      apply(a.id, ...packets(a)),
+      /Missing original purchase/,
+    );
+    const pa = proof(a),
+      pb = proof(b);
+    await post(db, pa);
+    await post(db, pb);
+    const ref = { kind: 'refund', original_id: pa.id },
+      pair = packets(a, ref);
+    await assert.rejects(apply(b.id, ...pair), /Unverified/);
+    await assert.rejects(
+      apply(a.id, ...packets(a, { ...ref, original_id: pb.id })),
+      /Unverified/,
+    );
+    await assert.rejects(
+      apply(a.id, ...packets(a, { ...ref, paise: 19900 })),
+      /Unverified/,
+    );
+    await assert.rejects(apply(a.id, ...packets(a)), /Unverified/);
+    await assert.rejects(apply(a.id, pair[0], null), /Unverified/);
+    const interrupted = createReturnImporter({
+      settings,
+      db: {
+        query: async (sql, args) => {
+          const r = await db.query(sql, args);
+          if (sql.includes('payment_post'))
+            throw Error('Connection closed after commit');
+          return r;
+        },
+      },
+    });
+    await assert.rejects(interrupted(a.id, ...pair), /Connection closed/);
+    assert.equal(await apply(a.id, ...pair), 'replayed');
+    assert.equal(await apply(a.id, ...packets(a, ref)), 'duplicate');
+    assert.equal((await hub('alice')).player.coins, 0);
+    assert.equal((await hub('bob')).player.coins, 200);
+    assert.equal(
+      await apply(
+        b.id,
+        ...packets(b, { kind: 'reversal', original_id: pb.id }),
+      ),
+      'reversed',
+    );
+    assert.equal((await hub('bob')).player.coins, 0);
+    const {
+      rows: [net],
+    } = await db.query(
+      'select count(*)::int n,sum(coins)::int total from aurum.store_entries',
+    );
+    assert.deepEqual(net, { n: 4, total: 0 });
+  } finally {
+    await db.close();
+  }
+});

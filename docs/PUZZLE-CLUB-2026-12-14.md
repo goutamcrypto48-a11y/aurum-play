@@ -1,5 +1,7 @@
 # Aurum Play · second staging audit on 14 December 2026
 
+> [Current payment and staging review](PAYMENT-AUDIT-2026-12-14.md) supersedes the earlier deployment and verification details below. Collection remains off.
+
 **Production remains on hold.** This is the current operational checkpoint. It supersedes the earlier release report for the version, game modes, test counts and outstanding gates below. The two immutable protected deployments were verified before the follow-up QA and documentation commit.
 
 | Scope | Branch and tested runtime | Protected deployment |
