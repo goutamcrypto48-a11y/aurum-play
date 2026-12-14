@@ -1,7 +1,7 @@
 {
   "framework": null,
   "installCommand": "npm --prefix qa ci --ignore-scripts --no-audit --no-fund",
-  "buildCommand": "npm --prefix qa exec -- playwright install chromium && CHROMIUM_PATH=\"$(node -e \"process.stdout.write(require('./qa/node_modules/playwright').chromium.executablePath())\")\" node --test --test-concurrency=1 qa/arcade.test.mjs qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs && mkdir -p output/qa && printf 'Isolated browser checks passed.' > output/qa/index.html",
+  "buildCommand": "npm --prefix qa exec -- playwright install chromium && CHROMIUM_PATH=$(cd qa && node -p \"require('playwright').chromium.executablePath()\") node --test --test-concurrency=1 qa/arcade*.test.mjs && mkdir -p output/qa && echo OK >output/qa/index.html",
   "outputDirectory": "output/qa",
   "headers": [
     {
