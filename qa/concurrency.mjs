@@ -125,6 +125,19 @@ try{
  if(race[0].status==='rejected')assert.match(race[0].reason.message,/Original approved receipt required/);
  assert.equal(await balance(),200);
  console.log('PASS: one hold across eight attempts, no second deduction after simultaneous release and reversal');
+ const utrInquiry=async(who,act,p)=>(await as(who,'select public.practice_utr_inquiry($1,$2,$3) r',[act,crypto.randomUUID(),JSON.stringify(p)]))[0].r;
+ const report={utr:'001122332211'};
+ const submissions=await Promise.all(many(10,()=>utrInquiry('bob','submit',report)));
+ assert.equal(new Set(submissions.map(x=>x.id)).size,1);
+ const competing=await Promise.allSettled(['bob','eve'].map(who=>utrInquiry(who,'submit',{utr:'003344556677'})));
+ assert.equal(competing.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(competing.find(r=>r.status==='rejected').reason.code,'PT409');
+ const caseId=submissions[0].id;
+ const checks=await Promise.allSettled([utrInquiry('finance','matched',{id:caseId,...report}),utrInquiry('super','not_found',{id:caseId})]);
+ assert.equal(checks.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(checks.find(r=>r.status==='rejected').reason.code,'PT409');
+ assert.equal(await balance(),200);
+ console.log('PASS: ten UTR submits share a case, one claimant across two accounts, one review across two staff');
  const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
  const started=performance.now();
  const times=await Promise.all(many(100,async()=>{

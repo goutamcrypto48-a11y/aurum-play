@@ -36,6 +36,32 @@ function monitorPlayer(code,cursors=[null]){
    root.scrollIntoView({block:'start'});
  });
 }
+function inquiryPage(page=null,prior=[],change=null){
+ if(staff&&!['super','finance'].includes(data?.role))return;
+ run(async()=>{
+  const {showInquiries}=await import('./utr.mjs');
+  let notice='';
+  if(change){
+   try{
+    const r=await api.hub(change.act,change.p,undefined,'utr');
+    notice=change.act==='submit'?'Report on file · UTR ending '+r.ending+'. Check the status below.':'Review recorded. No coins issued.';
+   }catch(e){
+    if(e.status===401||e.status===403)throw e;
+    const msg=e.status===409?'Reference unavailable or already reviewed. Refresh reports or contact support.':
+      e.status===422?'The number does not match this report.':
+      e.status===429?'Report limit reached. Try again later.':'Submission not confirmed. Refresh reports before retrying.';
+    const note=$('utr-note');if(note){note.textContent=msg;note.scrollIntoView({block:'nearest'})}
+    message(msg,true);return;
+   }
+  }
+  const snapshot=await api.hub('read',page?{before:page}:{},undefined,'utr').catch(e=>{
+   if(notice&&e.status!==401&&e.status!==403)throw Error(notice+' Refresh reports to reload.');
+   throw e;
+  });
+  showInquiries($('content'),snapshot,staff,inquiryPage,()=>paymentPage(),page,prior,notice);
+  (notice?$('utr-note'):$('utr-back')).scrollIntoView({block:'nearest'});
+ });
+}
 function paymentPage(query={},stack=[],change=null){
  if(staff&&!['super','finance'].includes(data?.role))return;
  run(async()=>{
@@ -52,6 +78,7 @@ function paymentPage(query={},stack=[],change=null){
      const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
      paymentPage(next,pages);
    },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null);
+   root.querySelector('#report-utr').onclick=()=>inquiryPage();
    const back=root.querySelector('[data-return]');
    back.onclick=()=>go(back.dataset.return);
  });

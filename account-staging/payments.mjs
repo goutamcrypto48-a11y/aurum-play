@@ -1,4 +1,4 @@
-// Read-only account history. There is intentionally no gateway, UTR input or payment action here.
+// Payment inquiries open separately. The pack picker does not initiate payment.
 import { esc, card, metric, when } from './shared.mjs';
 const states = new Map([
   ['pending', 'Pending verification'],
@@ -42,7 +42,7 @@ const orderPicker = () =>
   card(
     'Plan a coin pack',
     `
- <p class="pay-note">Payments are off. Preview the amount only. Do not send money or share a UTR.</p>
+ <p class="pay-note">Payments are off. Preview the amount only. Do not send money.</p>
  <div class="row pack-picker">${[200, 500, 1000].map((n) => '<button type="button" class="secondary" data-pack="' + n + '">' + n + ' coins</button>').join('')}</div>
  <label>Whole coins<input id="coin-count" inputmode="numeric" maxlength="6" value="200" aria-describedby="coin-estimate"></label>
  <output id="coin-estimate" aria-live="polite"></output>
@@ -218,6 +218,8 @@ export function showPayments(root, d, query, navigate, previous, review) {
           ? 'No payment orders recorded.'
           : 'No orders with this status.';
   root.innerHTML =
+    card(staff?'UPI inquiries':'Already paid?',
+     '<button id="report-utr">'+(staff?'Review UTR reports':'Report UTR')+'</button><p>For past transactions only. No new payments.</p>') +
     totals +
     (!staff && section === 'orders' && !query.before ? orderPicker() : '') +
     card(

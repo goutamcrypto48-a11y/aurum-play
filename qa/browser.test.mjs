@@ -72,6 +72,7 @@ async function open(name,width,isStaff=false,firstFactor=false){
      if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_review'))return reply((await pg.as(name,'select public.staff_review($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_access'))return reply((await pg.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_utr_inquiry'))return reply((await pg.as(name,'select public.practice_utr_inquiry($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
@@ -518,4 +519,33 @@ test('first staff enrollment challenges a provisioned identity and clears setup 
  assert.ok(paths.findIndex(path=>path.endsWith('/challenge'))<paths.findIndex(path=>path.endsWith('/verify')));
  assert.ok(paths.findIndex(path=>path.endsWith('/verify'))<paths.indexOf('/rest/v1/rpc/staff_hub'));
  await p.close();
+});
+
+test('mobile UTR submission, retry, masked history and staff comparison have no balance effect',async t=>{
+ const p=await open('alice',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const balance=(await pg.hub('alice')).player.coins;
+ await click(p,'Payments');await click(p,'Report UTR');await visible(p,'My UTR reports');await viewport(p);
+ const input=p.locator('input[name=utr]'),utr='000032167890';
+ await input.fill('123');await click(p,'Submit UTR');assert.equal(await input.evaluate(e=>e.validity.valid),false);
+ for(let i=0;i<2;i++){
+   await input.fill(utr);await click(p,'Submit UTR');await visible(p,'Awaiting review');
+   await p.waitForFunction(()=>!document.querySelector('main').inert);
+   assert.equal(await input.inputValue(),'');
+ }
+ assert.equal(await p.locator('.payment-line').count(),1);
+ assert(!(await p.locator('body').innerText()).includes(utr));
+ await viewport(p);
+ const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Payments');await click(s,'Review UTR reports');await visible(s,'UTR •••• 7890');
+ await s.locator('summary').filter({hasText:'Check receiver statement'}).first().click();
+ await s.locator('input[name=utr]').fill(utr);await click(s,'Compare reference');
+ await visible(s,'Reference matched');await click(p,'Refresh reports');await visible(p,'Reference matched');
+ assert.equal((await pg.hub('alice')).player.coins,balance);
+ await click(p,'Back to payments');await visible(p,'Report UTR');
 });

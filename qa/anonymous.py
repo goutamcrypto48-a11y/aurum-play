@@ -20,7 +20,7 @@ def main():
         raise SystemExit("Missing isolated staging publishable configuration")
     client = urllib.request.build_opener(NoRedirect)
     read = {"act": "read", "k": None, "p": {}}
-    paths = ["practice_hub", "practice_cup", "practice_center", "practice_staff_eligible", "staff_hub", "practice_store", "staff_store_report", "practice_club", "practice_payments", "staff_access", "staff_review"]
+    paths = ["practice_hub", "practice_cup", "practice_center", "practice_staff_eligible", "staff_hub", "practice_store", "staff_store_report", "practice_club", "practice_payments", "staff_access", "staff_review", "practice_utr_inquiry"]
 
     def check(path):
         client = urllib.request.build_opener(NoRedirect())
