@@ -1,4 +1,4 @@
-import {createProfileApi} from './profile-api.mjs';
+import {createProfileApi,PUBLIC_ORIGIN,emailRedirectOrigin} from './profile-api.mjs';
 import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,catalogQuery,lobbyTarget} from './auth-input.mjs';
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
@@ -304,7 +304,7 @@ function signedOut(){
 }
 function mode(name){
   for(const id of ['login','signup','reset','confirm','change'])if($(id))$(id).hidden=name!==id;
-  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Check your email',change:'Reset your password'})[name];
+  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Enter verification code',change:'Reset your password'})[name];
   document.querySelectorAll('#access [data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
   if(!staff)guestAuthMode=name;
 }
@@ -371,7 +371,12 @@ async function load(checkedStaff=false){
   }
   catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   if(!staff&&!data.needsAcceptance){
-    fill(await api.readProfile());
+    let row=await api.readProfile();
+    if(!row&&api.initialPreferences()){
+      try{row=await api.saveProfile(api.initialPreferences());}
+      catch{row=api.initialPreferences();}
+    }
+    fill(row);
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
     api.live(signal,updateNetwork);
     if(requestedSection){
@@ -404,24 +409,28 @@ bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
   message('Preferences saved.');
 });
-for(const id of ['signup','reset'])bind(id,async({email,password,again,accepted})=>{
+for(const id of ['signup','reset'])bind(id,async({email,password,display_name,accepted})=>{
   const isRecovery=id==='reset';
-  if(isRecovery)await api.sendReset(email);else await api.register(email,matchingPassword(password,again),hasSignupConsent(accepted));
+  if(isRecovery)await api.sendReset(email);else await api.register(email,password,hasSignupConsent(accepted),display_name);
   recovery=isRecovery;confirmEmail=email;
   $('new-password').hidden=!recovery;
   for(const name of ['password','again']){
     const input=$('confirm').elements[name];input.disabled=!recovery;input.required=recovery;
   }
-  mode('confirm');message('If eligible, you’ll receive an email. Open its link in this browser, or enter the code below.');
+  mode('confirm');message('Enter the code sent to your email. No Vercel sign-in or confirmation link is needed when using a code.');
 });
 bind('change',async({password,again})=>{
   await api.finishRecovery(matchingPassword(password,again));mode('login');message('Password updated. Sign in again.');
 });
 bind('confirm',async({code,password,again})=>{
   if(!confirmEmail)throw new Error('Request a new email before entering a code.');
-  await api.confirmCode(confirmEmail,code,recovery?matchingPassword(password,again):undefined);
+  const isRecovery=recovery;
+  const user=await api.confirmCode(confirmEmail,code,isRecovery?matchingPassword(password,again):undefined);
   confirmEmail=undefined;recovery=false;
-  mode('login');message('Email verified. Sign in with your password.');
+  if(isRecovery){mode('login');message('Password updated. Sign in with your new password.');return;}
+  if(user.factor){showFactor(user.factor);return;}
+  await load();
+  message('Account verified. Welcome to Aurum Play.');
 });
 document.querySelectorAll('#access [data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
 $('others').onclick=()=>run(async()=>{await api.signOutOthers();message('Signed out other devices.');});
@@ -749,6 +758,7 @@ try{
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
+  if(!staff){try{emailRedirectOrigin(location.origin);}catch{$('public-auth-note').hidden=false;}}
   if(callback.invalid){if(!staff)openGuestAuth('login');message('Invalid or expired email link. Request a new email from this browser.',true);}
   if(callback.code){if(!staff)openGuestAuth('login');await run(async()=>{
     const kind=await api.exchangeEmailLink(callback.code);
