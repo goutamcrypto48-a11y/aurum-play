@@ -127,3 +127,22 @@ test('public lobby resumes only known games and account destinations',async()=>{
  for(const input of ['https://dmplay20.com','game:../wallet','game:unknown','Admin','Payments'])assert.equal(guestDestination(input,catalog),null);
  assert.throws(()=>matchingPassword('first','second'));
 });
+
+test('catalog search covers every local game without mixing the account-only titles',async()=>{
+ const {catalog}=await import('../account-staging/catalog.mjs');
+ const {catalogQuery,lobbyTarget,guestDestination}=await import('../account-staging/auth-input.mjs');
+ assert.equal(catalogQuery(catalog).length,72);
+ assert.equal(catalogQuery(catalog,'All','',true).length,65);
+ assert.deepEqual(catalogQuery(catalog,'All','  CHESS ').map(g=>g.id),['chess']);
+ assert.equal(catalogQuery(catalog,'All','no-such-title').length,0);
+ assert.ok(catalogQuery(catalog,'Board','',true).every(g=>g.cat==='Board'&&g.number>7));
+ for(const g of catalog){
+   assert.equal(lobbyTarget('#play='+g.id),'game:'+g.id);
+   assert.ok(guestDestination('game:'+g.id,catalog));
+ }
+ assert.equal(lobbyTarget('#wallet'),'Wallet');
+ assert.equal(lobbyTarget('#play=chess','?code=example'),null);
+ assert.equal(lobbyTarget('#play=chess','',true),null);
+ assert.equal(lobbyTarget('#play=../../admin'),null);
+ assert.equal(guestDestination(lobbyTarget('#play=not-a-game'),catalog),null);
+});
