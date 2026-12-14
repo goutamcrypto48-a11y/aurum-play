@@ -1,3 +1,14 @@
+# 14 December 2026 · 72 games and new play screens
+
+- [Protected player](https://aurum-play-7x7hyfqtn-goutamcrypto48-7992.vercel.app/) · [Arcade](https://aurum-play-7x7hyfqtn-goutamcrypto48-7992.vercel.app/arcade/) · integration/review-upi · 850724334e2d333884bc499fdbab63eb62f3135b
+- [Staff notice](https://aurum-play-kr5mhuf31-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · 1ab7c26948d46565d0ce6e776bd39c002aded6a0
+- The reference lobby showed five game families and 17 timed choices, plus Original, Slots, Sports, Popular, Casino, Rummy and Fishing. Opening the inner game did not reliably leave the lobby, one navigation showed an installation page and later browser inspection timed out. No software was installed or wager placed. The complete provider catalogue and exact internal designs remain unverified. Use original art and rules. Never count alternate durations as distinct games.
+- Seven account games include the five timed titles, Sum Sprint and friend Tic-tac-toe. Direct pace buttons, colour-coded choices, 5D positions, history and a correct/miss chart use the authenticated solo data from the latest 15 rounds. The online board has distinct X and O colours. Existing free and fixed-price access remain separate.
+- The 65 local games have in-session round history, quick switching and compact mobile controls. New titles are Sky Climb, Gem Trail, Peg Drop, High or Low, Tower Steps, Star Grid, Prism Wheel, Dice Duel, Reef Catch, Reel Match, Meld Sprint and Twenty One. These are free standalone games. Meld Sprint uses three-card sets and sequences. Local outcomes never touch accounts, leaderboards or coins.
+- npm run verify passed 155/155 and both player and staff builds passed. npm run test:browser passed 12/12. The initial mobile test targeted a removed duration dropdown. It now taps the visible 30s chip, switches styles and checks that time selection survives before the server lock and reveal.
+- QA_FULL=1 npm run test:arcade passed the original 59 tests including 260 launches, 65 titles at 320, 360, 768 and 1366 pixels. Separately node --test qa/club-games.test.mjs passed 14/14 including all 12 new finishes, single result, restart and game change on mobile. The new suite is included in future test:arcade runs. Offline Chromium opened all 65 local titles and decoded their art from a separately compiled standalone file. No real-device Android or complete third-party comparison claim.
+- No payment, database, billing, production or account changes. No OTP or added spend. Keep staff paused. For rollback use the preceding protected UTR build below and leave all 19 migrations intact. The preceding release gates still apply.
+
 # 14 December 2026 · Authenticated UTR reports
 
 This entry supersedes older notes about UTR intake. The separate store and new payment collection remain disabled.
