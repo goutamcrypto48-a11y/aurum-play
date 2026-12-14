@@ -30,7 +30,7 @@ test('fresh accounts render zero statistics and never offer legacy review or all
  assert.match(home,/0 wins · 0 losses/);
  assert.match(home,/0 rounds/);
  assert.match(home,/Purchased coins/);
- assert.doesNotMatch(home,/data-tab="Compound"|data-act="(?:convert|allocate|claim)"|Available practice points/i);
+ assert.match(home,/data-tab="Compound"/);assert.doesNotMatch(home,/data-act="(?:convert|allocate|claim)"|Available practice points/i);
  const activity=render(d,'Activity',undefined,undefined,null);
  assert.match(activity,/<small>Wins<\/small><strong>0<\/strong>/);
  assert.match(activity,/0 days/);
@@ -55,7 +55,7 @@ test('player wallet shows purchased coins and real transaction history without v
  const {sections}=await import('../account-staging/panel.mjs');
  const {routes}=await import('../account-staging/routes.mjs');
  assert.ok(!sections.includes('Demo'));
- assert.ok(!sections.includes('Compound'));
+ assert.ok(sections.includes('Compound'));
  assert.equal(routes(false).has('/classic/'),false);
  assert.ok(routes(false).has('/arcade/'));
  const d={settings:{},player:{coins:400,practice:100000,promo:100,compound:10000,sandbox:5000},requests:[{id:'a',amount:500,status:'pending',events:[]}],ledger:[],store_enabled:true,store:[
@@ -94,4 +94,36 @@ test('payment statuses are explicit without allowing provider markup or inferrin
  const {paymentState}=await import('../account-staging/panel.mjs');
  assert.deepEqual(['pending','approved','rejected','failed','refunded','reversed','<script>'].map(paymentState),
  ['Pending verification','Approved','Rejected','Failed','Refunded','Reversed','Status unavailable']);
+});
+
+test('Compound is separate from purchased credits and uses only game progression',()=>{
+ const d={settings:{bps:300,task:'round',required:1},today:{bps:300,task:'round',required:1,rounds:1},player:{coins:200,practice:10000,compound:1000,earned:0},days:[],store:[]};
+ const h=render(d,'Compound');
+ assert.match(h,/COMPOUND · GAME POINTS ONLY/);
+ assert.match(h,/Purchased coins and promotional points are not eligible/);
+ assert.match(h,/No cash value, withdrawal or investment return/);
+ assert.match(h,/data-act="allocate"/);
+ assert.match(h,/Claim game points/);
+ assert.doesNotMatch(h,/data-store=|data-act="(?:topup|convert)"/);
+ assert.doesNotMatch(render(d,'Wallet'),/COMPOUND · GAME POINTS ONLY|data-act="allocate"|Claim game points/);
+});
+test('public lobby resumes only known games and account destinations',async()=>{
+ const {catalog}=await import('../account-staging/catalog.mjs');
+ const {guestDestination,matchingPassword}=await import('../account-staging/auth-input.mjs');
+ const {readFile}=await import('node:fs/promises');
+ const html=await readFile(new URL('../account-staging/index.html',import.meta.url),'utf8');
+ assert.equal(catalog.length,72);
+ assert.match(html,/<section id="guest-lobby"/);
+ assert.match(html,/<section class="panel" id="access" hidden>/);
+ assert.match(html,/data-guest-auth="login"/);
+ assert.match(html,/data-guest-auth="signup"/);
+ assert.match(html,/data-guest-target="Compound"/);
+ assert.match(html,/name="again"/);
+ assert.deepEqual(guestDestination('Wallet',catalog),{section:'Wallet'});
+ assert.deepEqual(guestDestination('Compound',catalog),{section:'Compound'});
+ assert.deepEqual(guestDestination('game:sum',catalog),{section:'Games',game:'sum'});
+ assert.deepEqual(guestDestination('game:memory',catalog),{section:'Games',arcade:'memory'});
+ assert.deepEqual(guestDestination('game:tictactoe',catalog),{section:'Friends'});
+ for(const input of ['https://dmplay20.com','game:../wallet','game:unknown','Admin','Payments'])assert.equal(guestDestination(input,catalog),null);
+ assert.throws(()=>matchingPassword('first','second'));
 });
