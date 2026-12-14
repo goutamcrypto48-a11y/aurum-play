@@ -1,5 +1,5 @@
 import {esc,when,points,card,list,metric,form,hidden,refresh,ledger} from './shared.mjs';
-export const sections=['Overview','Customers','Rooms','Review','Requests','Settlements','Payments','Support','Control','Rules','Audit'];
+export const sections=['Overview','Customers','Rooms','Review','Requests','Settlements','Payments','Support','Control','Rules','Staff','Audit'];
 const roles={super:'Administrator',finance:'Virtual points reviewer',moderator:'Moderator',support:'Support agent'};
 const gameNames={sum:'Sum Sprint',tic:'Tic-Tac-Toe',motorace:'MotoRace',fived:'5D',k3:'K3 Dice',wingo:'Win Go',trx:'TRX Win Go'};
 const reason='<label>Reason or reply<input name="reason" required minlength="3" maxlength="240"></label>';
@@ -10,6 +10,17 @@ const chart=(entries,label)=>{const max=Math.max(1,...entries.map(([,n])=>Number
 export function render(d,tab){
  const root=d.role==='super',finance=root||d.role==='finance',mod=root||d.role==='moderator',support=root||mod||d.role==='support',s=d.settings||{},m=d.metrics||{};
  const heading=(name,desc)=>title(name,desc,d.role);
+ if(tab==='Staff'){
+  if(!root)return restricted;
+  return heading('Staff access','Administrator and MFA required. Only existing staff identities are listed.')+
+    card('Team permissions','<p>Support handles tickets. Moderators also review player safety and rooms. Finance reviews points and payment records. Administrator access is protected.</p>'+refresh+
+    list(d.directory?.members,x=>{
+      const edit=x.role!=='super'&&x.active;
+      const choose=['support','moderator','finance'].filter(v=>v!==x.role).map(v=>'<option value="'+v+'">'+esc(roles[v])+'</option>').join('');
+      return '<div class="staff-record"><div><b>'+esc(x.email||x.id)+'</b><small>'+esc(roles[x.role])+' · '+(x.mfa?'MFA enrolled':'MFA enrollment pending')+'</small></div><span>'+(x.active?'Verified':'Unavailable')+'</span></div>'+
+        (edit?'<details><summary>Change role</summary>'+form('assign',hidden('target',x.id)+hidden('revision',x.revision)+hidden('previous',x.role)+'<label>New role<select required name="role"><option value="">Select a role</option>'+choose+'</select></label>'+reason,'Confirm role change')+'</details>':'')
+    },'No staff identities found.'));
+ }
  if(tab==='Overview')return heading('Overview','Verified database activity · virtual practice only',d.role)+
  '<div class="staff-kpis">'+[['Registered players',plain(m.players)],['Recently active',plain(m.online)],['Active today',plain(m.active)],['New today',plain(m.new)],['Active rooms',plain(d.rooms)],['Rewards credited today',plain(d.rewards)],['Practice points',points(m.practice)],['Compound practice points',points(m.compound)]].map(([k,v])=>metric(k,v)).join('')+'</div>'+
  '<div class="staff-summary"><div><small>REWARD STATUS</small><b>'+ (s.paused?'Paused':'Enabled')+'</b></div><div><small>PLATFORM MODE</small><b>'+(s.maintenance?'Maintenance':'Available')+'</b></div><div><small>ACCESS</small><b>Staff · MFA required</b></div></div>'+

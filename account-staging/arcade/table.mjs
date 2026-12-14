@@ -177,16 +177,8 @@ export async function play(n, c) {
     }
     return draw();
   }
-  if (n === 18 || n === 20) {
-    const ludo = n === 18,
-      goal = ludo ? 57 : 100,
-      track = ludo ? 52 : 100;
-    let pos = [
-        [],
-        Array(ludo ? 4 : 1).fill(ludo ? -1 : 0),
-        Array(ludo ? 4 : 1).fill(ludo ? -1 : 0),
-      ],
-      die = 0;
+  if (n === 18) return race(c);
+  if (n === 20) {
     const jumps = {
       3: 22,
       8: 31,
@@ -205,94 +197,55 @@ export async function play(n, c) {
       95: 75,
       98: 79,
     };
-    const at = (v, k) =>
-      ludo ? (v < 0 || v >= 52 ? -1 : (v + (k - 1) * 26) % 52) : v - 1;
+
+    const positions = [0, 0, 0];
     intro(
       'LOCAL RACE',
-      ludo
-        ? 'Two-player sprint. Roll six to launch a pawn or roll again. Blue starts at 27. Eight marked squares are safe. Reach 57 exactly with all four.'
-        : 'Roll to climb to 100 exactly. Arrows indicate ladders and snakes. Overshoots stay in place.',
+      'Roll to climb to 100 exactly. Arrows indicate ladders and snakes. Overshoots stay in place.',
     );
-    function move(i) {
-      let v = pos[p][i];
-      v = v < 0 ? 0 : v + die;
-      if (!ludo) v = jumps[v] || v;
-      const t = at(v, p);
-      pos[p][i] = v;
-      if (ludo && t >= 0 && ![0, 8, 13, 21, 26, 34, 39, 47].includes(t))
-        pos[3 - p] = pos[3 - p].map((a) => (at(a, 3 - p) === t ? -1 : a));
-      const win = pos[p].every((x) => x === goal),
-        last = side(p) + ' rolled ' + die + ' → ' + v;
-      if (!win && (!ludo || die !== 6)) next();
-      die = 0;
-      draw();
-      msg(last);
-      if (win) end(side(p) + ' wins the race');
-    }
     function draw() {
       controls.replaceChildren();
       stat();
-      const w = ludo ? 8 : 10;
-      let cells = range(ludo ? 56 : 100).map((j) => {
-        let i = ludo
-          ? j
-          : Math.floor(j / 10) * 10 +
-            (Math.floor(j / 10) % 2 ? 9 - (j % 10) : j % 10);
-        if (i >= track) return '';
-        let tokens = [1, 2]
-          .map((k) => (pos[k].some((v) => at(v, k) === i) ? chip(k) : ''))
-          .join('');
-        return (
-          tokens ||
-          (!ludo && jumps[i + 1]
-            ? (jumps[i + 1] > i + 1 ? '↑' : '↓') + jumps[i + 1]
-            : i +
-              1 +
-              (ludo && [0, 8, 13, 21, 26, 34, 39, 47].includes(i) ? '☆' : ''))
-        );
-      });
       grid(
-        w,
-        cells,
+        10,
+        range(100).map((j) => {
+          const i =
+            Math.floor(j / 10) * 10 +
+            (Math.floor(j / 10) % 2 ? 9 - (j % 10) : j % 10);
+          const square = 100 - i;
+          return (
+            [1, 2]
+              .filter((k) => positions[k] === square)
+              .map(chip)
+              .join('') ||
+            (jumps[square]
+              ? (jumps[square] > square ? '↑' : '↓') + jumps[square]
+              : square)
+          );
+        }),
         () => {},
         () => 'fixed',
       ).classList.add('race');
       el(
         'div',
         stage,
-        [1, 2]
-          .map(
-            (k) =>
-              side(k) +
-              ' ' +
-              pos[k].map((x) => (x < 0 ? '–' : ludo ? x : x)).join(' · '),
-          )
-          .join('\n'),
+        'Gold ' + positions[1] + ' · Blue ' + positions[2],
         'readout',
       );
-      if (!die)
-        button(
-          'Roll die',
-          () => {
-            die = 1 + rand(6);
-            const allowed = pos[p]
-              .map((x, i) => ((x < 0 ? die === 6 : x + die <= goal) ? i : -1))
-              .filter((i) => i >= 0);
-            if (!allowed.length) {
-              let v = die;
-              die = 0;
-              next();
-              draw();
-              msg('Rolled ' + v + ' · no move');
-            } else if (!ludo) move(0);
-            else {
-              draw();
-              msg('Rolled ' + die + ' · choose a pawn');
-              allowed.forEach((i) => button('Pawn ' + (i + 1), () => move(i)));
-            }
-          },
-          'primary',
-        );
+      button(
+        'Roll die',
+        () => {
+          const roll = rand(6) + 1,
+            who = p,
+            dest = positions[p] + roll;
+          if (dest <= 100) positions[p] = jumps[dest] || dest;
+          if (positions[p] !== 100) next();
+          draw();
+          msg(side(who) + ' rolled ' + roll + ' → ' + positions[who]);
+          if (positions[who] === 100) end(side(who) + ' wins the race');
+        },
+        'primary',
+      );
     }
     return draw();
   }
@@ -371,47 +324,7 @@ export async function play(n, c) {
     }
     return draw();
   }
-  if (n === 23) {
-    intro(
-      'FLEET HUNT',
-      'Find the hidden ships of lengths 4, 3, 3, 2 and 2 in 36 shots. Red squares are hits, dots are misses.',
-    );
-    for (let len of [4, 3, 3, 2, 2]) {
-      for (;;) {
-        let i = rand(64),
-          dx = rand(2),
-          a = range(len).map((j) => line(i, dx * j, (1 - dx) * j));
-        if (a.every((t) => t >= 0 && !b[t])) {
-          a.forEach((t) => (b[t] = 1));
-          break;
-        }
-      }
-    }
-    let shots = new Set(),
-      hits = 0;
-    function draw() {
-      stats(['Hits', hits + '/14'], ['Shots', 36 - shots.size]);
-      grid(
-        8,
-        b.map((x, i) => (shots.has(i) ? (x ? '✹' : '·') : '')),
-        (i) => {
-          if (!shots.has(i)) {
-            shots.add(i);
-            hits += b[i];
-            draw();
-          }
-        },
-        (i) => (!shots.has(i) ? '' : b[i] ? 'bad' : 'fixed'),
-      );
-      if (hits === 14 || shots.size === 36)
-        end(
-          hits === 14
-            ? 'Fleet cleared in ' + shots.size + ' shots'
-            : hits + ' of 14 targets found',
-        );
-    }
-    return draw();
-  }
+  if (n === 23) return fleetHunt(c);
   if (n === 24) {
     intro(
       'LOCAL KALAH',
@@ -549,5 +462,375 @@ export async function play(n, c) {
     )
       end(side(3 - p) + ' wins');
   }
+  draw();
+}
+
+// Two opposite seats on a 52-square ring. Each turns into its own lane after
+// the 51st occupied track cell. A six launches a pawn without advancing it.
+const safeSquares = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const ring = (step, player) =>
+  step < 0 || step >= 51 ? -1 : (step + 26 * (player - 1)) % 52;
+const cross = [];
+for (let [index, [x, y]] of [
+  [1, 6],
+  [2, 6],
+  [3, 6],
+  [4, 6],
+  [5, 6],
+  [6, 5],
+  [6, 4],
+  [6, 3],
+  [6, 2],
+  [6, 1],
+  [6, 0],
+  [7, 0],
+  [8, 0],
+].entries()) {
+  for (let q = 0; q < 4; q++) {
+    cross[q * 13 + index] = 15 * y + x;
+    [x, y] = [14 - y, x];
+  }
+}
+export function raceStep(positions, player, index, roll) {
+  const start = positions[player][index],
+    dest = start < 0 ? 0 : start + roll;
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(roll) ||
+    roll < 1 ||
+    roll > 6 ||
+    dest > 56 ||
+    (start < 0 && roll !== 6)
+  )
+    return;
+  const enemy = 3 - player;
+  for (let step = start + 1; step <= dest; step++) {
+    const square = ring(step, player);
+    if (square < 0 || safeSquares.has(square)) continue;
+    for (const team of [1, 2]) {
+      const count = positions[team].filter(
+        (v) => ring(v, team) === square,
+      ).length;
+      if (count >= 2) return;
+    }
+  }
+  const next = positions.map((team) => team.slice());
+  next[player][index] = dest;
+  const cell = ring(dest, player);
+  const captured =
+    cell < 0 || safeSquares.has(cell)
+      ? -1
+      : next[enemy].findIndex((v) => ring(v, enemy) === cell);
+  if (captured >= 0) next[enemy][captured] = -1;
+  return {
+    next,
+    captured: captured >= 0,
+    home: dest === 56,
+    won: next[player].every((x) => x === 56),
+  };
+}
+function race(c) {
+  const { intro, stage, controls, button, msg, stats, el, end } = c;
+  let pos = [[], Array(4).fill(-1), Array(4).fill(-1)],
+    turn = 1,
+    sixes = 0,
+    roll = 0,
+    steps = 0;
+  intro(
+    'LOCAL LUDO',
+    'Roll six to launch. Two pawns block a plain square. Stars protect everyone. A six, capture or finish earns another roll. A third straight six passes the turn. Get all four home exactly.',
+  );
+  const pass = () => {
+    turn = 3 - turn;
+    sixes = 0;
+  };
+  function draw(note) {
+    controls.replaceChildren();
+    stage.replaceChildren();
+    stats(['Turn', side(turn)], ['Moves', steps], ['Die', roll || '–']);
+    const board = el('div', stage, '', 'ludo-cross');
+    board.setAttribute('aria-hidden', 'true');
+    const cells = range(225).map((i) => {
+      const x = i % 15,
+        y = Math.floor(i / 15);
+      return el(
+        'span',
+        board,
+        '',
+        x < 6 && y < 6 ? 'gold-yard' : x > 8 && y > 8 ? 'blue-yard' : '',
+      );
+    });
+    cross.forEach((j, i) => {
+      cells[j].className = 'lane';
+      if (safeSquares.has(i)) cells[j].textContent = '★';
+    });
+    for (let i = 0; i < 5; i++) {
+      cells[106 + i].className = 'gold-yard';
+      cells[118 - i].className = 'blue-yard';
+    }
+    cells[112].textContent = '◆';
+    const pieces = new Map();
+    for (const team of [1, 2]) {
+      pos[team].forEach((v, i) => {
+        const square =
+          v < 0
+            ? [32, 34, 62, 64][i]
+            : v >= 51
+              ? 106 + v - 51
+              : cross[ring(v, team)];
+        const j = team === 2 && (v < 0 || v >= 51) ? 224 - square : square;
+        if (!pieces.has(j)) pieces.set(j, [0, 0]);
+        pieces.get(j)[team - 1]++;
+      });
+    }
+    for (const [j, [a, b]] of pieces) {
+      const cell = cells[j];
+      cell.textContent = a && b ? a + '/' + b : String(a + b);
+      cell.className = a && b ? 'mixed' : a ? 'gold-pawn' : 'blue-pawn';
+    }
+    for (const team of [1, 2])
+      el(
+        'div',
+        stage,
+        side(team) +
+          ' · ' +
+          pos[team]
+            .map(
+              (x, i) =>
+                'P' +
+                (i + 1) +
+                ' ' +
+                (x < 0
+                  ? 'yard'
+                  : x === 56
+                    ? 'home'
+                    : x >= 51
+                      ? 'lane ' + (x - 50)
+                      : ring(x, team) + 1),
+            )
+            .join(' · '),
+        'pawn-row',
+      );
+    if (note) msg(note);
+    if (!roll) {
+      button(
+        'Roll die',
+        () => {
+          roll = 1 + rand(6);
+          sixes = roll === 6 ? sixes + 1 : 0;
+          if (sixes === 3) {
+            roll = 0;
+            pass();
+            draw('Three sixes · turn passed');
+            return;
+          }
+          if (!range(4).some((i) => raceStep(pos, turn, i, roll))) {
+            const d = roll;
+            roll = 0;
+            if (d !== 6) pass();
+            draw('Rolled ' + d + ' · no legal move');
+            return;
+          }
+          draw(side(turn) + ' rolled ' + roll + ' · choose a pawn');
+        },
+        'primary',
+      );
+    } else
+      for (let i = 0; i < 4; i++) {
+        const move = raceStep(pos, turn, i, roll);
+        if (!move) continue;
+        button(
+          'Pawn ' + (i + 1),
+          () => {
+            pos = move.next;
+            steps++;
+            const who = side(turn),
+              again = roll === 6 || move.captured || move.home;
+            const result =
+              who +
+              ' · pawn ' +
+              (i + 1) +
+              (move.captured
+                ? ' captured'
+                : move.home
+                  ? ' reached home'
+                  : ' advanced');
+            roll = 0;
+            if (!again) pass();
+            draw(result + (again ? ' · roll again' : ''));
+            if (move.won)
+              end(who + ' wins · all four home in ' + steps + ' moves');
+          },
+          'primary',
+        );
+      }
+  }
+  draw();
+}
+export function fleet(size, lengths) {
+  const occupied = new Set();
+  return lengths.map((length) => {
+    const candidates = [];
+    for (const i of range(size * size))
+      for (const step of [1, size]) {
+        if (step === 1 && (i % size) + length > size) continue;
+        const ship = range(length).map((j) => i + j * step);
+        if (ship.every((j) => j < size * size && !occupied.has(j)))
+          candidates.push(ship);
+      }
+    if (!candidates.length) throw Error('Fleet does not fit');
+    const ship = candidates[rand(candidates.length)];
+    ship.forEach((i) => occupied.add(i));
+    return ship;
+  });
+}
+function fleetHunt(c) {
+  const { intro, controls, stage, grid, button, stats, msg, end, el } = c;
+  let duel = false,
+    turn = 0,
+    boards = [fleet(8, [4, 3, 3, 2, 2])],
+    shots = [new Set(), new Set()];
+  const sunk = (ship, marks) => ship.every((i) => marks.has(i));
+  function handover(last) {
+    stage.replaceChildren();
+    controls.replaceChildren();
+    stats(['Next', side(turn + 1)]);
+    msg(last);
+    el(
+      'div',
+      stage,
+      'Pass the device to ' + side(turn + 1) + '. Keep both fleets private.',
+      'readout',
+    );
+    button('Ready · ' + side(turn + 1), () => draw(), 'primary');
+  }
+  function draw() {
+    const size = duel ? 10 : 8,
+      marks = shots[turn],
+      target = boards[duel ? 1 - turn : 0];
+    const hits = target.flat().filter((i) => marks.has(i)).length,
+      cleared = target.filter((ship) => sunk(ship, marks));
+    const win = cleared.length === target.length,
+      done = win || (!duel && marks.size === 36);
+    controls.replaceChildren();
+    stats(
+      [duel ? 'Turn' : 'Shots left', duel ? side(turn + 1) : 36 - marks.size],
+      ['Hits', hits + '/' + target.flat().length],
+      ['Sunk', cleared.length + '/5'],
+    );
+    const map = target.flat(),
+      wrecks = cleared.flat();
+    const board = grid(
+      size,
+      range(size * size).map((i) =>
+        marks.has(i)
+          ? wrecks.includes(i)
+            ? '×'
+            : map.includes(i)
+              ? '✹'
+              : '·'
+          : done && map.includes(i)
+            ? '○'
+            : '',
+      ),
+      (i) => {
+        if (marks.has(i)) return;
+        marks.add(i);
+        const ship = target.find((s) => s.includes(i));
+        const note =
+          side(turn + 1) +
+          ' · ' +
+          (ship
+            ? sunk(ship, marks)
+              ? 'sank a ship of length ' + ship.length
+              : 'hit'
+            : 'miss');
+        if (duel && !target.every((s) => sunk(s, marks))) {
+          turn = 1 - turn;
+          handover(note);
+        } else {
+          msg(duel ? note : note.split(' · ')[1]);
+          draw();
+        }
+      },
+      (i) =>
+        wrecks.includes(i)
+          ? 'on'
+          : marks.has(i)
+            ? map.includes(i)
+              ? 'bad'
+              : 'fixed'
+            : '',
+    );
+    [...board.children].forEach((b, i) => {
+      b.disabled = marks.has(i);
+    });
+    el(
+      'div',
+      stage,
+      'Remaining lengths · ' +
+        (target
+          .filter((s) => !sunk(s, marks))
+          .map((s) => s.length)
+          .join(' · ') || 'none'),
+      'readout',
+    );
+    if (done) {
+      end(
+        win
+          ? (duel ? side(turn + 1) + ' wins' : 'Fleet cleared') +
+              ' · ' +
+              marks.size +
+              ' shots'
+          : hits + ' of 14 targets found',
+      );
+      return;
+    }
+    if (!duel && marks.size === 0)
+      button('Two players', () => {
+        duel = true;
+        boards = [0, 1].map(() => fleet(10, [5, 4, 3, 3, 2]));
+        intro(
+          'LOCAL FLEETS',
+          'Two random fleets. Take one turn per shot. Pass the device after each choice. View your fleet only in private. Sink all five ships to win.',
+        );
+        handover('Two fleets ready');
+      });
+    if (duel)
+      button('My fleet', () => {
+        controls.replaceChildren();
+        const own = boards[turn].flat(),
+          incoming = shots[1 - turn];
+        const visible = grid(
+          10,
+          range(100).map((i) =>
+            own.includes(i)
+              ? incoming.has(i)
+                ? '×'
+                : '◆'
+              : incoming.has(i)
+                ? '·'
+                : '',
+          ),
+          () => {},
+          (i) =>
+            own.includes(i) ? (incoming.has(i) ? 'bad' : 'hint') : 'fixed',
+        );
+        for (const e of visible.children) e.disabled = true;
+        msg(side(turn + 1) + ' · your fleet');
+        button(
+          'Return to search',
+          () => {
+            msg('Choose one square');
+            draw();
+          },
+          'primary',
+        );
+      });
+  }
+  intro(
+    'FLEET HUNT',
+    'Find five ships in 36 shots or select Two players before the first shot. Red means hit, gold means sunk, a dot means miss.',
+  );
   draw();
 }

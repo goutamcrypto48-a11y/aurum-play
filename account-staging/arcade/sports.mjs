@@ -3,7 +3,7 @@ import { range, rand } from './engine.mjs';
 const descriptions = {
   19: [
     'CARROM',
-    'Tap the board to launch the striker toward that point. Pocket the nine coins in 15 shots. A pocketed striker costs one point.',
+    'Solo board · 24 shots. Tap the baseline to position, then tap above to aim. Farther taps add power. Each disc scores one. Cover the red queen with another disc on this shot or the next for three extra. A pocketed striker costs one and cancels an uncovered queen.',
   ],
   53: [
     'AIR HOCKEY',
@@ -412,18 +412,71 @@ export function play(n, c) {
               dx: 0,
               dy: 0,
             });
-      } else
-        for (let j = -1; j <= 1; j++)
-          for (let i = -1; i <= 1; i++)
-            objects.push({ x: 180 + i * 24, y: 170 + j * 24, dx: 0, dy: 0 });
+      } else {
+        objects.push({ x: 180, y: 180, dx: 0, dy: 0, queen: true });
+        for (const [count, radius] of [
+          [6, 23],
+          [12, 46],
+        ]) {
+          for (let i = 0; i < count; i++) {
+            const angle = (i * 2 * Math.PI) / count;
+            objects.push({
+              x: 180 + radius * Math.cos(angle),
+              y: 180 + radius * Math.sin(angle),
+              dx: 0,
+              dy: 0,
+              light: i % 2 === 0,
+            });
+          }
+        }
+      }
     }
     rack();
     let striker = { x: 180, y: 304, dx: 0, dy: 0 };
+    let queenState = 'on board';
+    function place(x) {
+      const free = range(225)
+        .map((i) => 68 + i)
+        .filter((t) =>
+          objects.every((o) => o.out || Math.hypot(t - o.x, 304 - o.y) >= 25),
+        );
+      if (free.length)
+        striker.x = free.reduce((a, b) =>
+          Math.abs(a - x) <= Math.abs(b - x) ? a : b,
+        );
+      else
+        c.msg('Baseline occupied · the nearest disc will move on the break.');
+    }
+    function replaceQueen() {
+      for (let r = 0; r <= 150; r += 15)
+        for (let i = 0; i < 24; i++) {
+          const x = 180 + r * Math.cos((i * Math.PI) / 12),
+            y = 180 + r * Math.sin((i * Math.PI) / 12);
+          if (objects.every((o) => Math.hypot(o.x - x, o.y - y) >= 22)) {
+            objects.push({ x, y, dx: 0, dy: 0, queen: true });
+            return;
+          }
+        }
+    }
+    if (!bowling) {
+      control('←', () => {
+        if (!live) place(striker.x - 30);
+      });
+      control('→', () => {
+        if (!live) place(striker.x + 30);
+      });
+    }
     aim((u, v) => {
-      if (live || v >= 296) return;
-      const d = Math.hypot(u - 180, v - 304);
-      striker.dx = ((u - 180) / d) * 10;
-      striker.dy = ((v - 304) / d) * 10;
+      if (live) return;
+      if (v >= 284 && !bowling) {
+        place(u);
+        return;
+      }
+      if (v >= 296) return;
+      const d = Math.hypot(u - striker.x, v - 304);
+      const power = bowling ? 10 : clamp(d / 20, 4, 15);
+      striker.dx = ((u - striker.x) / d) * power;
+      striker.dy = ((v - 304) / d) * power;
       live = true;
       shots++;
 
@@ -448,7 +501,7 @@ export function play(n, c) {
             Math.min(o.y, 360 - o.y) < 37
           ) {
             o.out = true;
-            s += o === striker ? -1 : 1;
+            // Score together at rest so pocket order cannot change the cover rule.
             beep();
           } else {
             if (o.x < 25 || o.x > 335) {
@@ -468,7 +521,15 @@ export function play(n, c) {
             let x = q.x - o.x,
               y = q.y - o.y,
               d = Math.hypot(x, y) || 0.001;
-            if (d >= (o === striker ? 25 : 22)) continue;
+            const contact = o === striker ? 25 : 22;
+            if (d >= contact) continue;
+            if (!bowling) {
+              const nudge = (contact - d) / (2 * d);
+              o.x -= x * nudge;
+              o.y -= y * nudge;
+              q.x += x * nudge;
+              q.y += y * nudge;
+            }
             let f = ((o.dx - q.dx) * x + (o.dy - q.dy) * y) / (d * d);
             if (f > 0) {
               o.dx -= f * x;
@@ -484,6 +545,7 @@ export function play(n, c) {
           all.every((o) => o.out || Math.hypot(o.dx, o.dy) < 0.15)
         ) {
           live = false;
+          const foul = !!striker.out;
           striker = { x: 180, y: 304, dx: 0, dy: 0 };
           if (bowling) {
             deliveries.push(objects.filter((o) => o.hit || o.out).length);
@@ -497,16 +559,44 @@ export function play(n, c) {
             if (game.pins === 10) rack();
             else objects = objects.filter((o) => !o.out && !o.hit);
           } else {
+            const removed = objects.filter((o) => o.out);
+            const state = scoreCarrom(
+              queenState,
+              removed.filter((o) => !o.queen).length,
+              removed.some((o) => o.queen),
+              foul,
+            );
+            queenState = state.queen;
+            s += state.points;
             objects = objects.filter((o) => !o.out);
-            if (!objects.length || shots === 15)
-              return finish(s, 'Pocket score');
+            for (const o of objects) o.dx = o.dy = 0;
+            if (state.replace) replaceQueen();
+            place(180);
+            c.msg(
+              (foul ? 'Striker foul · ' : '') +
+                (state.replace
+                  ? 'Queen returned'
+                  : queenState === 'cover'
+                    ? 'Cover the queen now'
+                    : queenState === 'covered'
+                      ? 'Queen covered'
+                      : 'Queen on board'),
+            );
+            if (!objects.some((o) => !o.queen) || shots === 24)
+              return finish(
+                s,
+                (!objects.length ? 'Board cleared' : 'Pocket score') +
+                  (queenState === 'covered'
+                    ? ' · queen covered'
+                    : ' · no queen bonus'),
+              );
           }
         }
         hud(
           s,
           bowling
             ? 'Frame ' + frame + ' · Roll ' + ball
-            : 'Shot ' + shots + '/15',
+            : 'Shot ' + shots + '/24',
         );
       },
       draw() {
@@ -515,14 +605,64 @@ export function play(n, c) {
           for (let i = 1; i < 8; i++) rect(68 + 28 * i, 0, 1, 360, '#dba369');
         } else {
           rect(12, 12, 336, 336, '#bc8953');
-          circle(180, 170, 65, '#966746');
+          circle(180, 180, 70, '#6f402d');
+          circle(180, 180, 67, '#dca870');
+          circle(180, 180, 17, '#934a31');
+          circle(180, 180, 13, '#e2ae73');
+          for (const [x, y] of [
+            [27, 27],
+            [333, 27],
+            [27, 333],
+            [333, 333],
+          ])
+            line(
+              x,
+              y,
+              x + (x < 180 ? 52 : -52),
+              y + (y < 180 ? 52 : -52),
+              2,
+              '#733e2e',
+            );
+          for (const v of [56, 304]) {
+            line(68, v, 292, v, 3, '#733e2e');
+            line(v, 68, v, 292, 3, '#733e2e');
+            for (const u of [68, 292]) {
+              circle(u, v, 7, '#923f2c');
+              circle(v, u, 7, '#923f2c');
+            }
+          }
           for (let u of [27, 333])
             for (let v of [27, 333]) circle(u, v, 17, '#211a23');
         }
         rect(68, 304, 224, 2, gold);
         objects.forEach((o, i) => {
           if (!o.out) {
-            circle(o.x, o.y, 11, bowling ? white : i % 2 ? white : '#231e29');
+            circle(
+              o.x,
+              o.y,
+              11,
+              bowling
+                ? white
+                : o.queen
+                  ? '#ad193e'
+                  : o.light
+                    ? '#fff6df'
+                    : '#231e29',
+            );
+            if (!bowling) {
+              circle(
+                o.x,
+                o.y,
+                8,
+                o.queen ? red : o.light ? '#ebdcbe' : '#464155',
+              );
+              circle(
+                o.x,
+                o.y,
+                6,
+                o.queen ? '#cc2144' : o.light ? '#fff6df' : '#231e29',
+              );
+            }
             if (bowling) rect(o.x - 8, o.y, 16, 4, red);
           }
         });
@@ -580,4 +720,21 @@ export function scoreBowling(rolls) {
   }
   if (pos !== rolls.length) throw Error('Too many rolls');
   return { frame, ball, pins, score, frames, done: frame > 10 };
+}
+
+export function scoreCarrom(previous, discs, queenPocketed, foul) {
+  const atRisk = previous === 'cover' || queenPocketed;
+  const earns = atRisk && !foul && discs > 0;
+  const replace = atRisk && !earns && (foul || previous === 'cover');
+  return {
+    points: discs + (earns ? 3 : 0) - (foul ? 1 : 0),
+    replace,
+    queen: earns
+      ? 'covered'
+      : replace
+        ? 'on board'
+        : queenPocketed
+          ? 'cover'
+          : previous,
+  };
 }
