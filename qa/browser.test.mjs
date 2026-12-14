@@ -74,6 +74,7 @@ async function open(name,width,isStaff=false,firstFactor=false){
      if(path.endsWith('/staff_access'))return reply((await pg.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_upi'))return reply((await pg.as(name,'select public.practice_upi($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_utr_inquiry'))return reply((await pg.as(name,'select public.practice_utr_inquiry($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/review_coin_purchase'))return reply((await pg.as(name,'select public.review_coin_purchase($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
@@ -561,7 +562,7 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
  }
  await visible(p,'Solo record');
  const before=(await pg.hub('alice')).player;
- await click(p,'Wallet');await click(p,'UPI · Choose coins');
+ await click(p,'Wallet');await click(p,'Buy Coins (UPI QR)');
  await click(p,'2000 coins');await click(p,'Review UPI order');
  await visible(p,'UPI checkout is unavailable');await viewport(p);
  assert.equal(await p.locator('a[href^="upi:"],canvas:visible,#upi-open').count(),0);
@@ -589,4 +590,37 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
  await click(p,'Refresh status');await visible(p,'Approved');
  assert.equal((await pg.hub('alice')).player.coins,before.coins+500);
  await click(p,'Wallet');await visible(p,'Purchased balance');await click(p,'Refresh purchased balance');await visible(p,'Purchased balance refreshed.');
+});
+test('Direct merchant credit, review and revocation on mobile Wallet and staff Payments',async t=>{
+ // Isolate this reviewer and merchant from other suites' session, rate and gate state.
+ const previous=pg;
+ pg=await setup();
+ t.after(async()=>{await pg.db.close();pg=previous});
+ const {fixtureMerchant}=await import('./upi-fixture.mjs');
+ await fixtureMerchant(pg.db);
+ await pg.db.query('update aurum.upi_merchant set direct_enabled=true');
+ await pg.hub('bob','accept',{version:'practice-v1'});
+ const p=await open('bob',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await visible(p,'Solo record');
+ const initial=(await pg.hub('bob')).player.coins;
+ await click(p,'Wallet');await click(p,'Buy Coins (UPI QR)');await click(p,'1000 coins');await click(p,'Review UPI order');
+ await visible(p,'Coins are provisional');await click(p,'Continue to UPI');
+ await p.locator('.upi-pay canvas:visible').waitFor();await viewport(p);
+ const utr='790012345677';
+ await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'1,000 provisional coins added.');
+ await click(p,'Wallet');await visible(p,'Provisional credit');await viewport(p);
+ assert.equal((await pg.hub('bob')).player.coins,initial+1000);
+ const s=await open('super',1024,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Payments');await visible(s,'UTR ending 5677');
+ for(const act of ['confirm','revoke']){
+  const form=s.locator('form[data-direct='+act+']').first();
+  await form.locator('..').locator('summary').click();
+  if(act==='confirm')await form.locator('[name=utr]').fill(utr);
+  await form.locator('[name=reason]').fill(act==='confirm'?'Confirmed on statement':'Disputed reference');
+  await form.locator('[type=checkbox]').check();
+  await form.locator('button').click();await visible(s,act==='confirm'?'Merchant confirmed receipt':'Payment reversed.');
+  assert.equal((await pg.hub('bob')).player.coins,initial+(act==='confirm'?1000:0));
+ }
+ await click(p,'Refresh purchased balance');await visible(p,'Instant credit is disabled');await viewport(p);
 });

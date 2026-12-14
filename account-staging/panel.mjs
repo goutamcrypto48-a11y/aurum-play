@@ -47,11 +47,17 @@ function purchasedAccess(d,showSkill=false){
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
  '<p>Separate from free practice, promotional and compound points. Non-transferable access credits only. No wagers, cash conversion, prizes or compound returns.</p>'+
  (d.store_enabled===true?'':'<p>Payment store disconnected. No new purchases can be made.</p>')+
- (!showSkill?'<button data-tab="Payments">UPI · Choose coins</button> <button id="payment-history" class="secondary">Coin packs and payment history</button>':'')+
+ (!showSkill?'<button data-tab="Payments">Buy Coins (UPI QR)</button> <button id="payment-history" class="secondary">Coin packs and payment history</button>':'')+
+ (d.provisional>0?'<p role="status">'+esc(d.provisional)+' provisional coins included. Invalid transfers are reversed.</p>':'')+
+ (d.instant_blocked?'<p>Instant credit is disabled after a rejected payment. New transfers require manual review.</p>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
  (Number.isSafeInteger(d.store_held)&&d.store_held>0?'<p role="status">'+d.store_held+' purchased coins under review. The available balance excludes this amount. Check Payments for the original order.</p>':'')+
  (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');
- if(!showSkill)return card('Purchased balance',html+history);
+ if(!showSkill){
+  const names={advance:'Provisional credit',deferred:'Awaiting review',confirm:'Payment confirmed',reject:'Payment rejected',revoke:'Credit revoked'};
+  const direct=d.direct_history?.length?'<h3>UPI activity</h3>'+list(d.direct_history,e=>'<b>'+esc(names[e.kind])+' · '+esc(e.coins>0?'+'+e.coins:e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Order '+esc(e.order_id)+'</p>',''):'';
+  return card('Purchased balance',html+direct+(direct&&!d.store?.length?'':history));
+ }
  html+='<h3>Extended Sum Sprint</h3><p>Ten addition questions · fixed cost of 1 purchased coin per session. The score does not grant coins or affect free practice rewards.</p>';
  if(started){
   html+='<form data-store="finish_skill">'+hidden('id',skill.id)+skill.questions.map((q,i)=>

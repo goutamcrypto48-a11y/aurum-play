@@ -32,12 +32,13 @@ export function showUpi(root,snapshot,selected,send,back){
   throw Error('Order details unavailable. Please refresh your wallet.');
  const coins=o?.coins??selected,waiting=o?.state==='pending'&&!o.received;
  const link=waiting&&enabled?buildUpiLink(o):null;
+ const policy=snapshot.direct?(snapshot.blocked?'Your transfers require manual review before coins are added.':'Coins are provisional until the merchant checks your payment. A rejected transfer reverses the credit and disables future instant credit.'):'Coins appear after payment verification and approval.';
  const note='<p role="status" class="pay-note">UPI checkout is unavailable. Do not send money.</p>';
  let body='<div class="metrics"><div><small>Purchased coins</small><strong>'+coins.toLocaleString('en-IN')+'</strong></div>'+
   '<div><small>Order total</small><strong>'+amount(coins)+'</strong></div></div>';
  if(o)body+='<p class="upi-id">Order '+esc(o.id)+'</p>';
  if(!o){
-  body+='<p>₹1 per coin · Fixed-price skill content only. No transfers, wagers or cash value.</p>'+
+  body+='<p>₹1 per coin · Fixed-price skill content only. No transfers, wagers or cash value.</p><p>'+policy+'</p>'+
    (enabled?'<button id="upi-open">Continue to UPI</button>':note);
  }else if(waiting){
   body+=link?'<div class="upi-pay"><p>Check the recipient and amount before paying once.</p>'+
@@ -45,12 +46,12 @@ export function showUpi(root,snapshot,selected,send,back){
    '<canvas hidden role="img" aria-label="Scan to pay '+amount(coins)+' by UPI"></canvas>'+
    '<a href="'+esc(link)+'">Open UPI app · '+amount(coins)+'</a></div>':note;
   body+='<form id="upi-proof"><label>UTR from this payment<input required name="utr" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" placeholder="12 digits"></label>'+
-   '<p>After paying, enter the UTR once. Coins appear after payment verification and approval.</p>'+
+   '<p>After paying, enter the UTR once. '+policy+'</p>'+
    '<button>Submit UTR</button></form><details><summary>Cancel unpaid order</summary>'+
    '<p>Only cancel if you have not sent money.</p><button class="secondary" id="upi-cancel">I have not paid · Cancel order</button></details>';
  }else{
   body+='<h3 role="status">'+esc(paymentState(o.state))+'</h3>';
-  if(o.state==='pending')body+='<p>UTR received. Do not pay again. Check payment history for the decision.</p>';
+  if(o.state==='pending')body+='<p>UTR received. Do not pay again.</p><p>'+(o.audit==='advance'?coins.toLocaleString('en-IN')+' provisional coins added. Check Wallet for your updated balance.':policy)+'</p>';
  }
  body+='<div class="row"><button class="secondary" id="upi-back">Payment history</button>'+
    (o?.state==='pending'?'<button id="upi-status">Refresh status</button>':'')+'</div>';
