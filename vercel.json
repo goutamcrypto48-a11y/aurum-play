@@ -1,8 +1,8 @@
 {
   "framework": null,
-  "installCommand": "true",
-  "buildCommand": "npm run verify && npm run build:player",
-  "outputDirectory": "output/player",
+  "installCommand": "npm --prefix qa ci --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "node --test --test-concurrency=1 qa/hub.test.mjs qa/direct.test.mjs qa/challenges.test.mjs qa/timers.test.mjs && mkdir -p output/qa && printf 'Isolated regression suite passed. No production services used.' > output/qa/index.html",
+  "outputDirectory": "output/qa",
   "headers": [
     {
       "source": "/(.*)",
