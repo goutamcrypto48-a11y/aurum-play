@@ -1,6 +1,6 @@
 # Feature status
 
-> [14 December 2026 staging status and recovery](RELEASE-2026-12-14.md) · Use the protected player and staff builds. The current branch has 13 staging migrations. Live payments and production remain disabled. Treat earlier counts, hosting statements and references to retired features below as historical.
+> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 - Offline V3 and its artwork preserved. Authenticated app has six no-stake quick games, friend tic-tac-toe, history, invitations, reporting and blocking. Offline progress remains separate.
 - Practice only. Four balance buckets, idempotent ledger, retired simulation and conversion endpoints, historical holds and status events, server-computed tasks, UTC resets, 3% default Compound, reward history and pause controls. Promotional and test balances cannot fund requests.

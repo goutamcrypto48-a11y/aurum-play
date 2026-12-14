@@ -1,6 +1,6 @@
 # Aurum Play staff console
 
-> [14 December 2026 staging status and recovery](RELEASE-2026-12-14.md) · Use the protected player and staff builds. The current branch has 13 staging migrations. Live payments and production remain disabled. Treat earlier counts, hosting statements and references to retired features below as historical. The Settlements tab requires a super or finance identity with AAL2. It lists recorded purchases and reversals, with a cursor and current-page CSV export.
+> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 Dedicated staff preview; runs `npm run verify && npm run build:staff` and serves only `output/staff`. The staff console is not the player site. Existing Supabase RPCs enforce verified identity, staff membership, role-based permission and MFA (aal2). A separate verified staff identity is required; do not assign an existing player account or embed credentials. Admin provisioning must be deliberate and authorized by the owner. No public signup. No money movement, real payment integration or outcome manipulation UI. 
 

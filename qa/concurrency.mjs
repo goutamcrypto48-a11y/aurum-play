@@ -24,7 +24,7 @@ const txApi=c=>({exec:s=>c.query(s),query:(s,args)=>c.query(s,args)});
 try{
  run('initdb','-U','postgres','--no-locale','-E','UTF8','-A','scram-sha-256','--pwfile='+join(root,'pass'),'-D',join(root,'primary'));
  start('primary');
- const {hub,as}=await setup({...txApi(pool),async transaction(work){
+ const {hub,as,room}=await setup({...txApi(pool),async transaction(work){
    const c=await pool.connect();
    try{
      await c.query('begin');const value=await work(txApi(c));await c.query('commit');return value;
@@ -49,6 +49,31 @@ try{
  const initial=await hub('alice');
  assert.equal(initial.player.compound,515000);assert.equal(initial.player.practice,500000);
  assert.equal(initial.today.rounds,10);assert.equal(initial.ledger.length,3);
+ // Disposable sessions. Each request runs in an independent transaction on the local pool.
+ await Promise.all(['bob','eve'].map(who=>hub(who,'accept',{version:'practice-v1'})));
+ const match=await room('alice','create');
+ const claimants=['bob','eve'];
+ const joins=await Promise.allSettled(claimants.map(who=>room(who,'join',null,match.invite)));
+ assert.equal(joins.filter(j=>j.status==='fulfilled').length,1);
+ const who=claimants[joins.findIndex(j=>j.status==='fulfilled')];
+ const other=claimants.find(name=>name!==who);
+ await assert.rejects(room(other,'get',match.id),/unavailable/i);
+ const round=await room(who,'get',match.id);
+ assert.equal(round.revision,1);
+ for(const [index,cell] of [1,4,2,5,3].entries()){
+   const actor=index%2?who:'alice';
+   const attempts=await Promise.allSettled(many(10,()=>room(actor,'move',match.id,null,cell,index+1)));
+   assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1);
+   assert.equal(attempts.filter(a=>a.reason?.code==='40001').length,9);
+   const state=await room(actor==='alice'?who:'alice','get',match.id);
+   assert.equal(state.revision,index+2);
+   assert.equal(state.board.replaceAll('.','').length,index+1);
+ }
+ const result=await room(who,'get',match.id);
+ assert.equal(result.status,'finished');assert.equal(result.winner,'X');
+ assert.equal(result.board,'XXXOO....');
+ assert.deepEqual((await hub('alice')).ledger,initial.ledger);
+ console.log('PASS: one guest slot, 2 competing joins, 5 turns, 45 duplicate moves rejected, no wallet impact');
  const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
  const started=performance.now();
  const times=await Promise.all(many(100,async()=>{
@@ -59,6 +84,9 @@ try{
  await stop();
  cpSync(join(root,'primary'),join(root,'restore'),{recursive:true});
  start('restore');
+ assert.equal((await room(who,'get',match.id)).board,result.board);
+ const cloud=await as('alice',"select public.practice_club('read',null,'{}') r");
+ assert.equal(cloud[0].r.levels.find(l=>l.game==='slide'&&l.level===1).best,3);
  const restored=await hub('alice');
  assert.deepEqual(restored.player,initial.player);
  assert.deepEqual(restored.ledger,initial.ledger);
