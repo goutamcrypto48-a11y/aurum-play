@@ -33,7 +33,7 @@ const field=(p,name,value)=>p.locator(':is(input, textarea)[name="'+name+'"]:vis
 async function viewport(p){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 }
-async function open(name,width,isStaff=false,firstFactor=false){
+async function open(name,width,isStaff=false,firstFactor=false,fixture=pg){
  const p=await browser.newPage({viewport:{width,height:850}});p.setDefaultTimeout(3500);
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,120));});
@@ -61,28 +61,28 @@ async function open(name,width,isStaff=false,firstFactor=false){
      if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&!firstFactor&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
      if(path.startsWith('/auth/v1/'))return reply({});
      if(path==='/rest/v1/practice_profiles'){
-       if(req.method()==='GET')return reply(await pg.as(name,'select * from public.practice_profiles'));
+       if(req.method()==='GET')return reply(await fixture.as(name,'select * from public.practice_profiles'));
        const values=[body.user_id||id,body.display_name,body.locale,body.reduced_motion,body.sound_enabled];
-       return reply(await pg.as(name,req.method()==='POST'?
+       return reply(await fixture.as(name,req.method()==='POST'?
         'insert into public.practice_profiles(user_id,display_name,locale,reduced_motion,sound_enabled) values($1,$2,$3,$4,$5) returning *':
         'update public.practice_profiles set display_name=$2,locale=$3,reduced_motion=$4,sound_enabled=$5 where user_id=$1 returning *',values));
      }
-     if(path.endsWith('/practice_club'))return reply((await pg.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/staff_review'))return reply((await pg.as(name,'select public.staff_review($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/staff_access'))return reply((await pg.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_upi'))return reply((await pg.as(name,'select public.practice_upi($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_utr_inquiry'))return reply((await pg.as(name,'select public.practice_utr_inquiry($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/review_coin_purchase'))return reply((await pg.as(name,'select public.review_coin_purchase($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
-     if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
-     if(path.endsWith('/practice_center'))return reply((await pg.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_challenge'))return reply((await pg.as(name,'select public.practice_challenge($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_activity'))return reply((await pg.as(name,'select public.practice_activity() a'))[0].a);
-     if(path.endsWith('_hub'))return reply(await pg.hub(name,body.act,body.p,body.k,isStaff));
+     if(path.endsWith('/practice_club'))return reply((await fixture.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_cup'))return reply((await fixture.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_store_report'))return reply((await fixture.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_review'))return reply((await fixture.as(name,'select public.staff_review($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_access'))return reply((await fixture.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_upi'))return reply((await fixture.as(name,'select public.practice_upi($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_utr_inquiry'))return reply((await fixture.as(name,'select public.practice_utr_inquiry($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/review_coin_purchase'))return reply((await fixture.as(name,'select public.review_coin_purchase($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_payments'))return reply((await fixture.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_store'))return reply((await fixture.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_room_action'))return reply(await fixture.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
+     if(path.endsWith('/practice_staff_eligible'))return reply((await fixture.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
+     if(path.endsWith('/practice_center'))return reply((await fixture.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_challenge'))return reply((await fixture.as(name,'select public.practice_challenge($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_activity'))return reply((await fixture.as(name,'select public.practice_activity() a'))[0].a);
+     if(path.endsWith('_hub'))return reply(await fixture.hub(name,body.act,body.p,body.k,isStaff));
      throw new Error('Unrecognized fixture endpoint');
    }catch(e){console.error(e.message);errors.push(e.message);return reply({},400);}
  });
@@ -593,14 +593,14 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
 });
 test('Direct merchant credit, review and revocation on mobile Wallet and staff Payments',async t=>{
  // Isolate this reviewer and merchant from other suites' session, rate and gate state.
- const previous=pg;
- pg=await setup();
- t.after(async()=>{await pg.db.close();pg=previous});
+ const pg=await setup();
  const {fixtureMerchant}=await import('./upi-fixture.mjs');
  await fixtureMerchant(pg.db);
+ await pg.db.exec("insert into auth.mfa_factors(user_id,status) select id,'verified' from aurum.staff where role in ('super','finance')");
  await pg.db.query('update aurum.upi_merchant set direct_enabled=true');
  await pg.hub('bob','accept',{version:'practice-v1'});
- const p=await open('bob',360);t.after(()=>p.close());
+ const p=await open('bob',360,false,false,pg);
+ let s;t.after(async()=>{await p.close();await s?.close();await pg.db.close()});
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
  await p.locator('#login button').click();await visible(p,'Solo record');
  const initial=(await pg.hub('bob')).player.coins;
@@ -611,7 +611,7 @@ test('Direct merchant credit, review and revocation on mobile Wallet and staff P
  await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'1,000 provisional coins added.');
  await click(p,'Wallet');await visible(p,'Provisional credit');await viewport(p);
  assert.equal((await pg.hub('bob')).player.coins,initial+1000);
- const s=await open('super',1024,true);t.after(()=>s.close());await login(s,true);
+ s=await open('super',1024,true,false,pg);await login(s,true);
  await click(s,'Payments');await visible(s,'UTR ending 5677');
  for(const act of ['confirm','revoke']){
   const form=s.locator('form[data-direct='+act+']').first();
