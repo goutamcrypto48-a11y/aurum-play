@@ -1,6 +1,6 @@
 # Aurum Play staff console
 
-> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
+> [Latest protected staging and recovery](PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 Dedicated staff preview; runs `npm run verify && npm run build:staff` and serves only `output/staff`. The staff console is not the player site. Existing Supabase RPCs enforce verified identity, staff membership, role-based permission and MFA (aal2). A separate verified staff identity is required; do not assign an existing player account or embed credentials. Admin provisioning must be deliberate and authorized by the owner. No public signup. No money movement, real payment integration or outcome manipulation UI. 
 

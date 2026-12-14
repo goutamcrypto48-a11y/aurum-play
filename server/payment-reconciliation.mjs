@@ -82,3 +82,34 @@ export function createReconciler({
     return Promise.all(claims.map(check));
   };
 }
+
+// A trusted offline importer can redeliver the exact signed pair after an unknown
+// commit outcome. Never use this as an HTTP handler or trust a caller's player ID.
+export function createReturnImporter({ db, settings }) {
+  const verify = createProofVerifier(settings);
+  return async function importReturn(orderId, receipt, approval) {
+    const {
+      rows: [order],
+    } = await db.query(
+      `select o.id,o.merchant,o.coins,o.created_at,p.code as player,
+   r.id as "purchaseId" from aurum.payment_orders o join aurum.players p on o.owner_id=p.id
+   join aurum.payment_receipts r on r.order_id=o.id and r.kind='purchase'
+   where o.id=$1 and o.state in ('approved','refunded','reversed')`,
+      [orderId],
+    );
+    if (!order) throw Error('Missing original purchase');
+    const event = verify(
+      { ...order, created_at: new Date(order.created_at).toISOString() },
+      receipt,
+      approval,
+    );
+    if (!['refund', 'reversal'].includes(event.kind))
+      throw Error('Expected a return');
+    const {
+      rows: [result],
+    } = await db.query('select aurum.payment_post($1::jsonb) outcome', [
+      JSON.stringify(event),
+    ]);
+    return result.outcome;
+  };
+}

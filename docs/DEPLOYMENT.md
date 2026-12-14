@@ -1,6 +1,6 @@
 # Deployment gate
 
-> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
+> [Latest protected staging and recovery](PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 Use existing isolated Supabase Auth and RPCs with static frontend hosting only if free quotas and plan terms permit. No Railway server required. Use only AURUM_STAGING_PUBLISHABLE_KEY for project xjhikjtwxucpzewlferh. Never supply a service credential to the client.
 

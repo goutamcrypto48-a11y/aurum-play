@@ -1,3 +1,15 @@
+# 14 December 2026 · Payment verification and protected previews
+
+[Latest evidence, outstanding work and recovery](docs/PAYMENT-AUDIT-2026-12-14.md) updates earlier checkpoints. Live payments and production remain disabled. No OTP, new paid infrastructure or billing change. Added cost ₹0.
+
+- [Player](https://aurum-play-l6uezjot2-goutamcrypto48-7992.vercel.app/) · integration/verified-arcade · e379c468d99748fb5ba541649cd8b3e579ea166f
+- [Staff](https://aurum-play-a4f710z83-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · a08073d108076cc3de34b7f6beafedd2ca0368df
+- Both protected builds READY. 10 authorized preview checks passed. Supabase xjhikjtwxucpzewlferh matches all 15 migrations. New payment history, original-linked reversals, duplicate alerts, restricted reporting and isolated reconciliation tests. The follow-up includes offline return retry handling.
+- Passed 138 application, 41 database, 9 browser, 58 Arcade, 8 hosted rollback and 9 anonymous denial checks. Verify, both builds, concurrency and local restore passed. No durable payment fixtures.
+- Next work requires independent gateway receipt and approval verification, refund and provider acceptance, live auth and staff MFA checks, owner-run multiplayer and remaining game, device and operational gates. No live provider or real payment testing in this pass.
+
+## Previous reports
+
 # 14 December 2026 · latest protected staging checkpoint
 
 [Current QA, incomplete scope and rollback](docs/PUZZLE-CLUB-2026-12-14.md) supersede the earlier checkpoints below. The head containing this entry adds a concurrency regression and handover after the following verified runtime commits.
