@@ -38,7 +38,7 @@ export function quantity(text) {
 function price(n) {
   return '₹' + n.toLocaleString('en-IN');
 }
-const orderPicker = (direct) =>
+const orderPicker = () =>
   card(
     'UPI · Choose a coin pack',
     `
@@ -48,9 +48,34 @@ const orderPicker = (direct) =>
  <output id="coin-estimate" aria-live="polite"></output>
  <small>Minimum 200 · Maximum 1,00,000 · ₹1 per coin. </small>
  <button type="button" id="upi-review">Review UPI order</button>
- <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. ${direct?'Eligible accounts receive provisional coins after UTR submission. Invalid claims are reversed and lose future instant credit.':'Payment must be verified and approved.'} No transfer, wagering, withdrawal or Compound use.</p></details>`,
+ <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. Purchased coins are issued only after actual payment verification and approval. No transfer, wagering, withdrawal or Compound use.</p></details>`,
   );
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const refundLabels=new Map([['requested','Refund request received'],['reviewing','Under review'],['declined','Request declined'],['refund_recorded','Refund recorded against original purchase']]);
+export function validRefundRecord(r){
+ if(r.refund_eligible!==undefined&&typeof r.refund_eligible!=='boolean')return false;
+ if(r.refund_eligible===true&&(r.state!=='approved'||!uuid.test(r.purchase_id)||r.refund_case!=null))return false;
+ const f=r.refund_case;
+ if(f==null)return true;
+ return typeof f==='object'&&refundLabels.has(f.status)&&
+   typeof f.reason==='string'&&f.reason.length>=5&&f.reason.length<=220&&
+   (f.note===null||(typeof f.note==='string'&&f.note.length>=5&&f.note.length<=220))&&
+   Number.isFinite(Date.parse(f.requested_at))&&Number.isFinite(Date.parse(f.updated_at))&&
+   (f.status!=='refund_recorded'||(r.state==='refunded'&&uuid.test(r.return_id)));
+}
+export function refundCasePanel(r,staff=false,canAct=true){
+ if(!uuid.test(r.id)||!validRefundRecord(r))return '';
+ const f=r.refund_case;
+ const reason='<label>Reason (no UTR, PIN, OTP or bank details)<textarea name="reason" required minlength="5" maxlength="220" rows="3"></textarea></label>';
+ if(!f){
+   if(staff||!canAct||r.refund_eligible!==true)return '';
+   return '<details class="refund-case"><summary>Request refund of original purchase</summary><p>Request a review of this verified purchase only. This is not a withdrawal and does not send money. Refund eligibility depends on the original purchase and verified payment record.</p><form data-refund="request" data-id="'+esc(r.id)+'">'+reason+'<button>Submit refund request</button></form></details>';
+ }
+ const label=refundLabels.get(f.status);
+ const actions=staff&&canAct&&['requested','reviewing'].includes(f.status)&&r.state!=='refunded'
+   ?'<form data-refund="review" data-id="'+esc(r.id)+'"><label>Review decision<select name="status" required>'+ (f.status==='requested'?'<option value="reviewing">Start review</option>':'')+'<option value="declined">Decline request</option></select></label>'+reason+'<small>This records a review only. It does not refund money or change balances.</small><button>Save review</button></form>':'';
+ return '<section class="refund-case"><b>'+esc(label)+'</b><p>'+esc(f.reason)+'</p><small>Requested '+when(f.requested_at)+'</small>'+(f.note?'<p>Review response: '+esc(f.note)+'</p>':'')+(f.status!=='refund_recorded'?'<p>No refund is confirmed by this request status.</p>':'<p>A verified refund record exists for the original order.</p>')+actions+'</section>';
+}
 export function validateHistory(d, staff, query) {
   const section = query.section || 'orders';
   if (
@@ -94,7 +119,7 @@ export function validateHistory(d, staff, query) {
     const paid = ['approved', 'refunded', 'reversed'].includes(r.state),
       returned = ['refunded', 'reversed'].includes(r.state);
     return (
-      states.has(r.state) &&
+      states.has(r.state) && validRefundRecord(r) &&
       (d.filter === 'all' || r.state === d.filter) &&
       Number.isSafeInteger(r.coins) &&
       r.coins >= 200 &&
@@ -143,7 +168,7 @@ function reviewForm(r){
   '<label>Review reason (omit UTR)<input name="reason" required minlength="5" maxlength="220"></label><label class="check"><input type="checkbox" required> I checked this order, amount and receiving statement.</label><button>Record '+act+'</button></form></details>';
  return r.state==='approved'?form('revoke','Revoke credited coins'):form('confirm','Confirm received payment')+form('reject','Reject UTR');
 }
-export function showPayments(root, d, query, navigate, previous, review, audit) {
+export function showPayments(root, d, query, navigate, previous, review, audit, refund) {
   const { section, filter, staff, summary: s } = d;
   const entries = d.rows.slice(0, 25);
   const buttons = [
@@ -215,6 +240,7 @@ export function showPayments(root, d, query, navigate, previous, review, audit) 
    '<details><summary>'+(r.held?'Release order hold':'Hold purchased coins')+'</summary><p>This affects only the original purchase. It cannot post a refund or change free points.</p>'+
    '<form data-order="'+esc(r.id)+'"><label>Audit reason<input name="reason" required minlength="5" maxlength="220"></label><button>Confirm '+(r.held?'release':'hold')+'</button></form></details>':''}
  ${r.delayed ? '<p>Confirmation is delayed. Contact support with the order ID if needed.</p>' : ''}
+ ${section==='orders'?refundCasePanel(r,staff,typeof refund==='function'):''}
  <details><summary>Record details</summary>
  <p>${section === 'usage' ? 'Session' : 'Order'} · ${esc(r.order_id || r.id)}</p>
  ${staff ? '<p>Player · ' + esc(r.player) + '</p>' : ''}
@@ -232,7 +258,7 @@ export function showPayments(root, d, query, navigate, previous, review, audit) 
           ? 'No payment orders recorded.'
           : 'No orders with this status.';
   root.innerHTML =
-    (!staff && section === 'orders' && !query.before ? orderPicker(d.direct) : '') +
+    (!staff && section === 'orders' && !query.before ? orderPicker() : '') +
     card(staff?'UPI inquiries':'Already paid?',
      '<button id="report-utr">'+(staff?'Review UTR reports':'Report UTR')+'</button><p>For older transfers without an order. Submit a new UTR on its own UPI order.</p>') +
     totals +
@@ -245,6 +271,20 @@ export function showPayments(root, d, query, navigate, previous, review, audit) 
  ${previous ? '<button id="pay-newer">Newer</button>' : ''}${d.rows.length > 25 ? '<button id="pay-older">Older</button>' : ''}
  </div>${staff ? '<button data-return="Settlements" class="secondary">Settlement ledger</button>' : '<button data-return="Wallet" class="secondary">Back to wallet</button>'}`,
     );
+  if(refund)for(const form of root.querySelectorAll('form[data-refund]')){
+    let last,key;
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const input=form.elements.reason,reason=input.value.trim();
+      input.setCustomValidity(reason.length<5||reason.length>220||/[0-9]{12}/.test(reason)?'Enter a reason, without full payment references.':'');
+      input.oninput=()=>input.setCustomValidity('');
+      if(!input.reportValidity())return;
+      const act=form.dataset.refund,payload={id:form.dataset.id,reason,...(act==='review'?{status:form.elements.status.value}:{})};
+      const fingerprint=JSON.stringify([act,payload]);
+      if(fingerprint!==last){key=crypto.randomUUID();last=fingerprint;}
+      refund(act,payload,key);
+    };
+  }
   if(staff&&audit)for(const f of root.querySelectorAll('form[data-direct]')){
    const key=crypto.randomUUID();
    f.onsubmit=e=>{
