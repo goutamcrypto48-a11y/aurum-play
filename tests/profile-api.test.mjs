@@ -89,3 +89,11 @@ test('no player or staff client command can submit a receipt, approve, synchroni
  }
  assert.equal(calls.length,2);
 });
+
+test('native store refresh accepts the empty in-app destination and rejects a redirected wallet',async()=>{
+ const value={player:{code:uid,coins:500},store_enabled:true,store_url:''};
+ const {api}=mock([[200,auth],[200,verified],[200,value],[200,{...value,store_url:'https://example.invalid'}]]);
+ await api.signIn('user@example.invalid','fixture');
+ assert.deepEqual(await api.hub('read',{},uid,'store'),value);
+ await assert.rejects(api.hub('read',{},uid,'store'),/Invalid service response/);
+});

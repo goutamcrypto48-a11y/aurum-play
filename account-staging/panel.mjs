@@ -46,8 +46,8 @@ function purchasedAccess(d,showSkill=false){
  const history=list(d.store,e=>'<b>'+paymentState(e.kind==='purchase'?'approved':e.kind==='reversal'?'reversed':null)+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Entry '+esc(e.id)+'</p>'+(e.original_purchase_id?'<p>Original purchase '+esc(e.original_purchase_id)+'</p>':''),'No approved purchased credits.');
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
  '<p>Separate from free practice, promotional and compound points. Non-transferable access credits only. No wagers, cash conversion, prizes or compound returns.</p>'+
- '<p>Payment store disconnected. No new purchases can be made.</p>'+
- (!showSkill?'<button data-tab="Payments" class="secondary">Coin packs and payment history</button>':'')+
+ (d.store_enabled===true?'':'<p>Payment store disconnected. No new purchases can be made.</p>')+
+ (!showSkill?'<button data-tab="Payments">UPI · Choose coins</button> <button id="payment-history" class="secondary">Coin packs and payment history</button>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
  (Number.isSafeInteger(d.store_held)&&d.store_held>0?'<p role="status">'+d.store_held+' purchased coins under review. The available balance excludes this amount. Check Payments for the original order.</p>':'')+
  (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');

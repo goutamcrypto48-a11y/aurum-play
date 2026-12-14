@@ -13,6 +13,7 @@ export function routes(staff){
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
  if(staff){add('/staff.css','../staff/staff.css');add('/statement.mjs','../staff/statement.mjs');}
  if(!staff){
+   add('/upi.mjs');add('/upi-qr.mjs');
    add('/guide/','guide.html');add('/practice.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
    for(const name of ['emblem','hero-small','hero-wide',...catalog.filter(g=>!g.vector).map(g=>g.cover)])add('/art/'+name+'.webp');
    for(const g of catalog.filter(g=>g.vector))add('/art/'+g.cover+'.svg');
