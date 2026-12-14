@@ -400,18 +400,23 @@ $('recent').onclick=()=>dock('recent');
 $('related').onclick=()=>dock('related');
 const artPath=g=>'/art/'+g.cover+(g.vector?'.svg':'.webp');
 function start(id) {
+  const next=games.find(g=>g.id===id);
+  if(!next){lobby();return;}
+  if(next.number<=7){location.assign('/#play='+next.id);return;}
   dock(null);
   cancel();
-  active = games.find((g) => g.id === id);
-  if (!active || active.number <= 7) {
-    lobby();
-    return;
-  }
+  touch=null;
+  active=next;
+  stage.replaceChildren();
+  controls.replaceChildren();
+  msg('');
+  stats();
   s = init(id);
   $('lobby').hidden = true;
   $('game').hidden = false;
   stage.className = 'stage stage-' + id;
   $('game-title').textContent = active.name;
+  document.title=active.name+' · Aurum Play';
   $('game-kicker').textContent = active.cat.toUpperCase();
   $('game-tag').textContent =
     id === 'connect' ? 'LOCAL TWO PLAYER' : 'FREE SKILL GAME';
@@ -444,6 +449,8 @@ function start(id) {
   $('game-title').focus({ preventScroll: true });
 }
 function lobby() {
+  document.title='Aurum Play · Arcade';
+  touch=null;
   document.body.classList.remove('in-game');
   cancel();
   const old = active;
@@ -1094,5 +1101,13 @@ stage.addEventListener('pointercancel', () => {
 });
 $('search').addEventListener('input', cards);
 window.addEventListener('hashchange', route);
+// A cached page may restore its DOM after its timers and input listeners were
+// disposed. Recreate the round instead of presenting a frozen game.
 window.addEventListener('pagehide', cancel);
+window.addEventListener('pageshow',event=>{
+  if(!event.persisted)return;
+  const id=location.hash.match(/^#game=([a-z0-9-]+)$/)?.[1];
+  if(games.some(g=>g.id===id))start(id);
+  else lobby();
+});
 route();
