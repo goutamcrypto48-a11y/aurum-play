@@ -4,7 +4,8 @@
 
 - Added server verification of the store review after two independent signed proofs. Reproduced the old store's early credit in isolation and confirmed the game withholds it.
 - Passed 138 application, 43 database and 2 cross-project checks plus local concurrency. All funds and identities used for these tests were synthetic. No live UPI or OTP. Added spend ₹0.
-- The supplied URL returned HTTP 403. Actual merchant receipt and refund verification, safe order formation, changes to the managed store, live configuration and independent acceptance remain open.
+- The first new player preview failed with “Configure the isolated staging project with its publishable key.” The existing public Supabase setting was added only to this preview branch. No payment secrets are configured. The server integration remains outside the static output.
+- The supplied store URL returned HTTP 403. Actual merchant receipt and refund verification, safe order formation, changes to the managed store, live configuration and independent acceptance remain open.
 
 # 14 December 2026 · Payment verification and protected previews
 
