@@ -19,24 +19,24 @@ async function init(t){
  };
  return {db,hub,as,upi,review,history,wallet,start};
 }
-test('direct UPI posts one provisional entry, isolated sync, MFA audit, decline and offender deferral',async t=>{
+test('direct UPI defers every submitted reference until verified and prevents cross-account access',async t=>{
  const {db,hub,as,upi,review,history,wallet,start}=await init(t);
  const a=await hub('alice'),utr='001234567891',id=await start('alice',utr);
  const v=await upi('alice','submit',{id,utr});
- assert.equal(v.order.audit,'advance');assert.equal(v.enabled,true);
- assert.equal((await hub('alice')).player.coins,500);
- assert.equal((await wallet('alice','sync',{player:a.player.code})).provisional,500);
+ assert.equal(v.order.audit,'deferred');assert.equal(v.enabled,true);assert.equal(v.verification_only,true);
+ assert.equal((await hub('alice')).player.coins,0);
+ assert.equal((await wallet('alice','sync',{player:a.player.code})).provisional,0);
  await assert.rejects(wallet('bob','sync',{player:a.player.code}),/mismatch/);
  await assert.rejects(upi('bob','submit',{id,utr}));
  const row=(await history('finance','read')).rows[0];
- assert.equal(row.ending,'7891');assert.equal(row.audit,'advance');assert.equal(row.player,a.player.code);
+ assert.equal(row.ending,'7891');assert.equal(row.audit,'deferred');assert.equal(row.player,a.player.code);
  assert.ok(!JSON.stringify(row).includes(utr));
  const p={id,reason:'Missing from statement'};
  for(const who of ['bob','support','alice'])await assert.rejects(review(who,'reject',p),/MFA/);
  await assert.rejects(review('finance','reject',p,uid(),{aal:'aal1'}),/Verified session required/);
  await assert.rejects(review('super','confirm',{...p,utr:'987654321098'}),/match/);
  const k=uid();
- assert.equal((await review('super','reject',p,k)).change,-500);
+ assert.equal((await review('super','reject',p,k)).change,0);
  await review('super','reject',p,k);
  await assert.rejects(review('super','reject',p),/reviewed/);
  assert.equal((await hub('alice')).player.coins,0);
@@ -57,7 +57,7 @@ test('confirmation never doubles coins and reversal after skill use preserves sh
  const utr='100099992345',id=await start('bob',utr),a=await hub('bob');
  const event=proof({id,merchant:settings.merchant,player:a.player.code,coins:500,created_at:new Date().toISOString()},{utr});
  await assert.rejects(post(db,event),/manual review/);
- assert.equal((await review('finance','confirm',{id,utr,reason:'Statement matched'})).change,0);
+ assert.equal((await review('finance','confirm',{id,utr,reason:'Statement matched'})).change,500);
  assert.equal((await hub('bob')).player.coins,500);
  await wallet('bob','start_skill',{consent:'fixed-skill-access-v1'});
  assert.equal((await hub('bob')).player.coins,499);
@@ -78,4 +78,32 @@ test('collection closes automatically if no eligible separate TOTP reviewer rema
  assert.equal((await upi('alice','read')).enabled,true);
  await db.query("update auth.users set banned_until=now()+interval '1 day' where id in (select id from aurum.staff)");
  assert.equal((await upi('alice','read')).enabled,false);
+});
+
+test('refund cases are original-order only, isolated, idempotent and cannot post payouts',async t=>{
+ const {db,hub,as,review,history,start}=await init(t);
+ const refund=async(who,act,p,key=uid(),claims={})=>(await as(who,'select public.practice_refunds($1,$2,$3) r',[act,key,JSON.stringify(p)],claims))[0].r;
+ const utr='003455667788',id=await start('alice',utr),req={id,reason:'Content purchase review'};
+ await assert.rejects(refund('alice','request',req),/verified original purchase/i);
+ await review('finance','confirm',{id,utr,reason:'Statement matched'});
+ await assert.rejects(refund('bob','request',req),/Order unavailable/);
+ assert.equal((await history('alice','read')).rows[0].refund_eligible,true);
+ const key=uid();
+ assert.equal((await refund('alice','request',req,key)).status,'requested');
+ assert.equal((await refund('alice','request',req,key)).status,'requested');
+ assert.equal((await refund('alice','request',req)).status,'requested');
+ assert.equal((await db.query('select count(*)::int n from aurum.refund_cases')).rows[0].n,1);
+ const row=(await history('alice','read')).rows[0];
+ assert.equal(row.refund_eligible,false);assert.equal(row.refund_case.status,'requested');
+ assert.equal((await history('bob','read')).rows.length,0);
+ await assert.rejects(refund('alice','review',{id,status:'reviewing',reason:'Start review'}));
+ await assert.rejects(refund('support','review',{id,status:'reviewing',reason:'Start review'}));
+ await assert.rejects(refund('finance','review',{id,status:'reviewing',reason:'Start review'},uid(),{aal:'aal1'}));
+ assert.equal((await refund('finance','review',{id,status:'reviewing',reason:'Review in progress'})).status,'reviewing');
+ await assert.rejects(refund('super','review',{id,status:'refund_recorded',reason:'Invented refund'}));
+ assert.equal((await hub('alice')).player.coins,500);
+ assert.equal((await refund('finance','review',{id,status:'declined',reason:'Review completed'})).status,'declined');
+ assert.equal((await history('alice','read')).rows[0].state,'approved');
+ assert.equal((await history('alice','read')).rows[0].refund_case.status,'declined');
+ await assert.rejects(as('alice','select * from aurum.refund_cases'));
 });
