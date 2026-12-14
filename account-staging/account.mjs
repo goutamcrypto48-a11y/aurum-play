@@ -95,7 +95,13 @@ function paymentPage(query={},stack=[],change=null,history=false){
  if(staff&&!['super','finance'].includes(data?.role))return;
  run(async()=>{
    const {showPayments,validateHistory}=await import('./payments.mjs');
-   if(change){
+   if(change&&['refund_request','refund_review'].includes(change[0])){
+     const [type,payload,key]=change,action=type==='refund_request'?'request':'review';
+     if((action==='review')!==staff)throw Error('Incorrect refund account scope.');
+     try{await api.hub(action,payload,key,'refund');}
+     catch(e){if(e.status===409)throw Error('This purchase or request has changed. Refresh payment history.');throw e;}
+     message(action==='request'?'Refund request recorded. No money has been sent.':'Review recorded. No money has been sent.');
+   }else if(change){
      if(!staff)throw Error('Staff access required.');
      if(['confirm','reject','revoke'].includes(change[0])){
       try{await api.hub(...change,'audit')}
@@ -116,7 +122,7 @@ function paymentPage(query={},stack=[],change=null,history=false){
    showPayments(root,snapshot,query,(next,direction)=>{
      const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
      paymentPage(next,pages);
-   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null,staff?(...args)=>paymentPage(query,stack,args):null);
+   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null,staff?(...args)=>paymentPage(query,stack,args):null,(action,payload,key)=>paymentPage(query,stack,[action==='request'?'refund_request':'refund_review',payload,key],true));
    const checkout=root.querySelector('#upi-review');
    if(!staff)(history?root.querySelector('[data-kind]'):checkout)?.closest('.panel')?.scrollIntoView({block:'start'});
    if(checkout&&!staff)checkout.onclick=()=>checkoutPage(Number($('coin-count').value));
