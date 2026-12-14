@@ -13,13 +13,14 @@
 <section id="guest-lobby" aria-labelledby="guest-title">
 <nav class="guest-nav" aria-label="Game lobby">
 <button type="button" id="guest-home" aria-current="page">Home</button>
-<button type="button" data-guest-target="Games">Games</button>
+<button type="button" id="guest-browse">Games</button>
 <button type="button" data-guest-target="Friends">Friends</button>
 <button type="button" data-guest-target="Compound">Compound</button>
 <button type="button" data-guest-target="Wallet">Wallet</button>
 <button type="button" data-guest-target="Settings">Account</button>
 </nav>
 <div class="guest-heading"><div><p class="eyebrow">FIND YOUR NEXT GAME</p><h2 id="guest-title" tabindex="-1">Explore games</h2></div><span id="guest-count" aria-live="polite">Loading titles…</span></div>
+<label class="library-search" for="guest-search">Search games<input id="guest-search" type="search" maxlength="80" placeholder="Find a game…"></label>
 <div id="guest-filters" class="guest-filters" role="group" aria-label="Game categories"></div>
 <div id="guest-grid" class="guest-grid" aria-label="Available games"></div>
 <noscript><p>Enable JavaScript to browse the game collection and sign in.</p></noscript>
