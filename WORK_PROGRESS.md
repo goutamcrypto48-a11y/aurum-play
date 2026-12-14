@@ -1,3 +1,13 @@
+# 14 December 2026 · Game artwork, cloud progress and staff review
+
+[Current test results, setup, limits and recovery](docs/TRAIL-AND-REVIEW-2026-12-14.md) supersede the older checkpoints below. Payment collection and production release remain blocked. No OTP, live payment, staff creation or billing change. Added cost ₹0.
+
+- [Player preview](https://aurum-play-ca8zuzn7b-goutamcrypto48-7992.vercel.app/arcade/) · integration/review-upi · 28f6e8665863bd38a4379ece84cfa673b24b7710
+- [Staff preview](https://aurum-play-493bt1s5x-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · a0c756e1a81a989e59510842e94c8396b5930c04
+- 60 covers checked. Seven account titles and 53 free local titles. Fixed repeating jigsaw images, chess contrast, Ludo spacing and mobile controls. Puzzle Club now has 24 account levels in eight games. Staging matches 17 migrations.
+- Passed 155 application, 49 database, 11 browser, 59 arcade, 10 anonymous denial and six hosted static checks. Full arcade run covered 212 launches. Both builds, concurrency and rollback-only puzzle checks passed.
+- MFA was tested in isolation. The owner will create the separate identity and handle live multiplayer testing. The statement comparison is advisory only. Independent bank evidence, approval, provider and refund checks, real MFA, device QA and final release review remain open.
+
 # 14 December 2026 · Protected staging update
 
 [Latest evidence, commands, outstanding work and recovery](docs/STAFF-AND-GAMES-2026-12-14.md) supersedes previous checkpoints. Production and live UPI remain off. No OTP or billing changes. Added spend ₹0.
