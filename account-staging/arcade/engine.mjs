@@ -31,6 +31,7 @@ export function mount(g, ctx) {
   function end(text) {
     if (done || signal.aborted) return;
     done = true;
+    ctx.logRound?.(text);
     msg(text);
     el('div', stage, text, 'result').setAttribute('role', 'status');
     controls.replaceChildren();
@@ -78,7 +79,7 @@ export function mount(g, ctx) {
   }
   const n = g.number;
   const pack =
-    n === 19 || n >= 53
+    n > 60 ? import('./club.mjs') : n === 19 || n >= 53
       ? import('./sports.mjs')
       : n <= 25
         ? import('./table.mjs')

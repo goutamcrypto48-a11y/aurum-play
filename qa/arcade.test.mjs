@@ -42,7 +42,7 @@ test('catalog, all local launchers, input, restart, return and responsive widths
       await p.screenshot({ path: '/tmp/auth' + width + '.png' });
     await p.goto(base + '/arcade/');
     await p.locator('#cards .game-card').first().waitFor();
-    assert.equal(await p.locator('#cards .game-card').count(), 60);
+    assert.equal(await p.locator('#cards .game-card').count(), 72);
     assert.equal(await p.locator('#cards a').count(), 7);
     await check('catalog');
     if (process.env.QA_CAPTURE)

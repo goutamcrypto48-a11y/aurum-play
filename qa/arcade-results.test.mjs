@@ -24,16 +24,16 @@ test('free arcade finishes, navigation, real image decoding and offline recovery
   await page.goto(root + '/arcade/');
   const card = (i) => page.locator('#cards .cover img').nth(i);
   await t.test(
-    'all 60 local covers decode and no heavy games preload',
+    'all 72 local covers decode and no heavy games preload',
     async () => {
       const before = await page.evaluate(() =>
         performance.getEntriesByType('resource').map((x) => x.name),
       );
       assert.equal(
-        before.some((s) => /\/(motion|chess|sports|table|logic)\.mjs$/.test(s)),
+        before.some((s) => /\/(motion|chess|sports|table|logic|club)\.mjs$/.test(s)),
         false,
       );
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 72; i++) {
         await card(i).scrollIntoViewIfNeeded();
         await page.waitForFunction(
           (i) =>
