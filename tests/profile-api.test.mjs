@@ -79,3 +79,13 @@ test('an unrelated role restriction does not invalidate a player session',async(
  await assert.rejects(api.hub('review',{},uid,'club'),e=>e.status===403);
  assert.equal(api.isSignedIn(),true);
 });
+test('no player or staff client command can submit a receipt, approve, synchronize or refund',async()=>{
+ const {api,calls}=mock([[200,auth],[200,verified]]);
+ await api.signIn('test@example.invalid','mock-password');
+ for(const scope of ['payments','store','review']){
+  for(const action of ['approve','sync','post','submit','order','refund','credit','purchase','settle','reconcile','reverse']){
+   await assert.rejects(api.hub(action,{},uid,scope),/Invalid command/);
+  }
+ }
+ assert.equal(calls.length,2);
+});

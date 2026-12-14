@@ -1,5 +1,5 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
-export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Compound','Friends','Puzzles','Activity','Inbox','Settings'];
+export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Payments','Compound','Friends','Puzzles','Activity','Inbox','Settings'];
 import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
@@ -47,7 +47,7 @@ function purchasedAccess(d,showSkill=false){
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
  '<p>Separate from free practice, promotional and compound points. Non-transferable access credits only. No wagers, cash conversion, prizes or compound returns.</p>'+
  '<p>Payment store disconnected. No new purchases can be made.</p>'+
- (!showSkill?'<details><summary>Purchase options and verification</summary><p>Minimum 200 whole coins. A reference number alone cannot add coins. Do not send payment while the store is disconnected.</p><fieldset disabled><legend>Coin amount · unavailable</legend><select aria-label="Coin amount"><option>200</option><option>500</option><option>1000</option></select></fieldset><p>Pending verification, failed and rejected transactions add no coins. Approved transactions issue access credits. Refunds must link back to the original purchase.</p></details>':'')+
+ (!showSkill?'<button data-tab="Payments" class="secondary">Coin packs and payment history</button>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
  (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');
  if(!showSkill)return card('Purchased balance',html+history);

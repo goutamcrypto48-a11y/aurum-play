@@ -74,6 +74,27 @@ try{
  assert.equal(result.board,'XXXOO....');
  assert.deepEqual((await hub('alice')).ledger,initial.ledger);
  console.log('PASS: one guest slot, 2 competing joins, 5 turns, 45 duplicate moves rejected, no wallet impact');
+ // Concurrent payment delivery uses disposable signatures and the loopback-only cluster.
+ const {orderFor,proof,openOrder,post}=await import('./payment-fixture.mjs');
+ const o=orderFor((await hub('bob')).player.code);await openOrder(pool,o);
+ const event=proof(o);
+ const copies=await Promise.all(many(16,()=>post(pool,event)));
+ assert.equal(copies.filter(x=>x==='approved').length,1);
+ assert.equal(copies.filter(x=>x==='replayed').length,15);
+ const shared='999111777222';
+ const pairs=await Promise.all(['bob','eve'].map(async name=>{
+   const order=orderFor((await hub(name)).player.code);
+   await openOrder(pool,order);return proof(order,{utr:shared});
+ }));
+ const outcomes=await Promise.all(pairs.map(e=>post(pool,e)));
+ assert.deepEqual(outcomes.sort(),['approved','duplicate']);
+ const refund=proof({...o,purchaseId:event.id},{kind:'refund',original_id:event.id});
+ const returns=await Promise.all(many(12,()=>post(pool,refund)));
+ assert.equal(returns.filter(x=>x==='refunded').length,1);
+ assert.equal(returns.filter(x=>x==='replayed').length,11);
+ const balance=async()=> (await hub('bob')).player.coins+(await hub('eve')).player.coins;
+ assert.equal(await balance(),200);
+ console.log('PASS: single credit across 16 deliveries, one UTR across two players, one refund across 12 retries');
  const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
  const started=performance.now();
  const times=await Promise.all(many(100,async()=>{
@@ -87,6 +108,7 @@ try{
  assert.equal((await room(who,'get',match.id)).board,result.board);
  const cloud=await as('alice',"select public.practice_club('read',null,'{}') r");
  assert.equal(cloud[0].r.levels.find(l=>l.game==='slide'&&l.level===1).best,3);
+ assert.equal(await balance(),200);
  const restored=await hub('alice');
  assert.deepEqual(restored.player,initial.player);
  assert.deepEqual(restored.ledger,initial.ledger);

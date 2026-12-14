@@ -180,8 +180,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
-    if(!path||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    const path=new Map([['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
+    if(!path||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       let r;
       try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:payload}});}
