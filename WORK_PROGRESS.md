@@ -1,3 +1,15 @@
+# 14 December 2026 · Authenticated UTR reports
+
+This entry supersedes older notes about UTR intake. The separate store and new payment collection remain disabled.
+
+- [Protected player](https://aurum-play-8i6a9h9m7-goutamcrypto48-7992.vercel.app/) · integration/review-upi · 5ee0dee4ed5972e6cd9bb3178ceeee6789c576f2
+- [Paused staff build](https://aurum-play-q3z2tkcg4-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · e8f5cc7996681e3a9b7251a9f85020e1deb10bd5
+- In Payments → Report UTR, a verified player can submit a 12-digit reference for a past transfer and check My UTR reports. The inquiry does not require an order or create one. Five new reports per account per rolling day. Same-owner retries return the original report. Only the last four digits and a private fingerprint are kept for comparison. Never send a PIN, OTP or credentials.
+- After separate staff provisioning and MFA, finance staff can open Payments → Review UTR reports and compare a reference from a receiver statement or record a missing reference. The review is append-only. It does not prove amount, owner, settlement or approval. No credit, payment request, transfer, automatic approval or checkout switch was added. The report namespace is separate from settlement so a mistaken claim cannot reserve an actual payment.
+- Supabase staging migration 20261214151405_utr_inquiry installed after rollback rehearsal. Its trimmed SQL hash matches. All six auth preflight checks passed and the migration count is 19. Hosted rollback retest passed and left zero reports, zero orders and checkout off.
+- npm run verify passed 155/155 and both player and staff builds passed. npm run test:db passed 56/56. npm run test:browser passed 12/12 including the 360 px report, retry and finance comparison using isolated identities. npm run test:concurrency passed ten replays, two simultaneous claimants and two competing staff reviews. python qa/anonymous.py returned 12/12 expected HTTP 401 denials.
+- No real account, OTP or funds used. No production release or billing change. Added cost ₹0. Real review awaits staff setup. Live payments remain gated by independent receiving-side verification. Keep the store disconnected. For UI rollback, use the prior protected player below and keep staff paused. Preserve submitted reports, the private fingerprint key and review history. Use a tested forward migration for data fixes.
+
 # 14 December 2026 · Staff access paused and disputed purchases
 
 [Current report, exact commits, tests, owner setup and recovery](docs/PLAYER-AND-ORDER-REVIEW-2026-12-14.md). This entry takes precedence over earlier activation instructions.

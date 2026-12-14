@@ -1,6 +1,6 @@
 # Aurum Play • White & Champagne
 
-> [Latest deployment, owner setup and recovery](docs/PLAYER-AND-ORDER-REVIEW-2026-12-14.md) · 18 migrations. The hosted staff build is paused. The console instructions below apply only after provisioning. Checkout remains disabled.
+> [UTR reporting and current deployment](WORK_PROGRESS.md) · 19 migrations. Payments → Report UTR records a past payment inquiry only. The staff build is paused. Checkout is disabled.
 
 Free practice only. The original V3 arcade remains byte-identical. The verified player hub and staff console use the isolated staging project's Auth and PostgreSQL functions. No payments, stakes on verified games, bank transfers or cash value.
 
