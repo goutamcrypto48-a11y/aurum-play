@@ -62,7 +62,29 @@ function inquiryPage(page=null,prior=[],change=null){
   (notice?$('utr-note'):$('utr-back')).scrollIntoView({block:'nearest'});
  });
 }
-function paymentPage(query={},stack=[],change=null){
+function checkoutPage(selected,act='read',payload={},key,previous=null){
+ if(staff)return;
+ run(async()=>{
+  const {showUpi}=await import('./upi.mjs');
+  let result;
+  try{result=await api.hub(act,payload,key,'upi')}
+  catch(e){
+   if(e.status===409)throw Error('Check your existing order and reference. Do not pay again.');
+   throw e;
+  }
+  if(previous&&act==='read'&&previous!==result.order?.id){
+   const history=await api.hub('read',{},undefined,'payments');
+   const settled=history.rows.find(r=>r.id===previous);
+   if(settled)result={enabled:false,order:{...settled,received:true}};
+   else throw Error('Check payment history for the latest order status.');
+  }
+  if(result.order&&['approved','refunded','reversed'].includes(result.order.state)){
+   data=await api.hub('read',{},undefined,'store');lastStoreRead=Date.now();page=0;
+  }
+  showUpi($('content'),result,selected,(a,p,k)=>checkoutPage(selected,a,p,k,result.order?.id),()=>paymentPage());
+ });
+}
+function paymentPage(query={},stack=[],change=null,history=false){
  if(staff&&!['super','finance'].includes(data?.role))return;
  run(async()=>{
    const {showPayments,validateHistory}=await import('./payments.mjs');
@@ -78,6 +100,9 @@ function paymentPage(query={},stack=[],change=null){
      const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
      paymentPage(next,pages);
    },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null);
+   const checkout=root.querySelector('#upi-review');
+   if(!staff)(history?root.querySelector('[data-kind]'):checkout)?.closest('.panel')?.scrollIntoView({block:'start'});
+   if(checkout&&!staff)checkout.onclick=()=>checkoutPage(Number($('coin-count').value));
    root.querySelector('#report-utr').onclick=()=>inquiryPage();
    const back=root.querySelector('[data-return]');
    back.onclick=()=>go(back.dataset.return);
@@ -322,6 +347,7 @@ function draw(){
   });
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+  if(!staff&&$('payment-history'))$('payment-history').onclick=()=>paymentPage({},[],null,true);
   if(staff)el.querySelectorAll('[data-monitor]').forEach(b=>b.onclick=()=>monitorPlayer(b.dataset.monitor));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
     style=0;selected=b.dataset.game;pick=undefined;tab='Games';draw();

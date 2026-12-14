@@ -157,4 +157,21 @@ try{
  assert.deepEqual(restored.ledger,initial.ledger);
  assert.deepEqual(restored.requests,initial.requests);
  console.log('PASS: concurrent enrollment, allocation replay, reward, retired conversion denial and cold restore');
+ // Synthetic merchant in this throwaway PostgreSQL cluster only.
+ const {settings}=await import('./payment-fixture.mjs');
+ await pool.query("insert into aurum.upi_merchant(merchant,vpa,payee,utr_key) values($1,'checkout@invalid','Example Store',$2)",[settings.merchant,settings.utrKey]);
+ await pool.query("create or replace function aurum.store_ready() returns boolean language sql stable set search_path='' as $$ select true $$");
+ const upi=async(who,act,p)=>(await as(who,'select public.practice_upi($1,$2,$3) r',[act,crypto.randomUUID(),JSON.stringify(p)]))[0].r.order;
+ const opened=await Promise.all(many(10,()=>upi('bob','open',{coins:500})));
+ assert.equal(new Set(opened.map(r=>r.id)).size,1);
+ const competitor=await upi('eve','open',{coins:500});
+ const claims=await Promise.allSettled([['bob',opened[0]],['eve',competitor]].map(([name,row])=>upi(name,'submit',{id:row.id,utr:'990000111222'})));
+ assert.equal(claims.filter(r=>r.status==='fulfilled'&&r.value.received).length,1);
+ assert.equal(claims.find(r=>r.status==='rejected').reason.code,'PT409');
+ const w=claims[0].status==='fulfilled'?'bob':'eve',win=claims.find(r=>r.status==='fulfilled').value;
+ const signed=proof({id:win.id,player:(await hub(w)).player.code,merchant:settings.merchant,coins:500,created_at:new Date().toISOString()},{utr:'990000111222'});
+ await Promise.all([...many(8,()=>upi(w,'read',{})),...many(8,()=>post(pool,signed))]);
+ assert.equal((await pool.query('select count(*)::int as n from aurum.payment_receipts where order_id=$1',[win.id])).rows[0].n,1);
+ await pool.query("create or replace function aurum.store_ready() returns boolean language sql stable set search_path='' as $$ select false $$");
+ console.log('PASS: 10 concurrent UPI opens share one order, two claimants share no reference, 8 reads and 8 deliveries settle once');
 }catch(err){console.error(readFileSync(join(root,'server.log'),'utf8').slice(-1200));throw err;}finally{await stop();rmSync(root,{recursive:true,force:true});}

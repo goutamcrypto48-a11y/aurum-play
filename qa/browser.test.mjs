@@ -72,6 +72,7 @@ async function open(name,width,isStaff=false,firstFactor=false){
      if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_review'))return reply((await pg.as(name,'select public.staff_review($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_access'))return reply((await pg.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_upi'))return reply((await pg.as(name,'select public.practice_upi($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_utr_inquiry'))return reply((await pg.as(name,'select public.practice_utr_inquiry($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
@@ -548,4 +549,44 @@ test('mobile UTR submission, retry, masked history and staff comparison have no 
  await visible(s,'Reference matched');await click(p,'Refresh reports');await visible(p,'Reference matched');
  assert.equal((await pg.hub('alice')).player.coins,balance);
  await click(p,'Back to payments');await visible(p,'Report UTR');
+});
+test('Aurum UPI pack review, local QR, pending UTR and verified receipt across viewports',async t=>{
+ const {fixtureMerchant}=await import('./upi-fixture.mjs');
+ const {settings,proof,post}=await import('./payment-fixture.mjs');
+ const p=await open('alice',320);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const before=(await pg.hub('alice')).player;
+ await click(p,'Wallet');await click(p,'UPI · Choose coins');
+ await click(p,'2000 coins');await click(p,'Review UPI order');
+ await visible(p,'UPI checkout is unavailable');await viewport(p);
+ assert.equal(await p.locator('a[href^="upi:"],canvas:visible,#upi-open').count(),0);
+ await click(p,'Payment history');await visible(p,'Choose a coin pack');
+ await (await fixtureMerchant(pg.db))();
+ await click(p,'500 coins');await click(p,'Review UPI order');await click(p,'Continue to UPI');
+ await p.locator('.upi-pay canvas:visible').waitFor();
+ const href=await p.locator('.upi-pay a').getAttribute('href');
+ const url=new URL(href),id=(await p.locator('.upi-id').textContent()).slice(6);
+ assert.equal(url.searchParams.get('tr'),id.replaceAll('-',''));
+ assert.equal(url.searchParams.get('am'),'500.00');assert.equal(url.searchParams.get('cu'),'INR');
+ assert.equal(url.searchParams.get('pa'),'checkout@invalid');
+ assert.ok(!href.includes(before.code));
+ for(const width of [320,360,390,768,1280]){
+  await p.setViewportSize({width,height:830});await viewport(p);
+ }
+ await click(p,'Payment history');await click(p,'Review UPI order');
+ assert.equal(await p.locator('.upi-pay a').getAttribute('href'),href);
+ const utr='000901234568';
+ await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'UTR received');
+ assert.equal(await p.locator('.upi-pay, input[name=utr]').count(),0);
+ assert.equal((await pg.hub('alice')).player.coins,before.coins);
+ const o={id,coins:500,merchant:settings.merchant,player:before.code,created_at:new Date().toISOString()};
+ await post(pg.db,proof(o,{utr}));
+ await click(p,'Refresh status');await visible(p,'Approved');
+ assert.equal((await pg.hub('alice')).player.coins,before.coins+500);
+ await click(p,'Wallet');await visible(p,'Purchased balance');await click(p,'Refresh purchased balance');await visible(p,'Purchased balance refreshed.');
 });

@@ -40,13 +40,14 @@ function price(n) {
 }
 const orderPicker = () =>
   card(
-    'Plan a coin pack',
+    'UPI · Choose a coin pack',
     `
- <p class="pay-note">Payments are off. Preview the amount only. Do not send money.</p>
- <div class="row pack-picker">${[200, 500, 1000].map((n) => '<button type="button" class="secondary" data-pack="' + n + '">' + n + ' coins</button>').join('')}</div>
+ <p class="pay-note">Review the total and check payment availability before paying.</p>
+ <div class="row pack-picker">${[200, 500, 1000, 2000].map((n) => '<button type="button" class="secondary" data-pack="' + n + '">' + n + ' coins</button>').join('')}</div>
  <label>Whole coins<input id="coin-count" inputmode="numeric" maxlength="6" value="200" aria-describedby="coin-estimate"></label>
  <output id="coin-estimate" aria-live="polite"></output>
- <small>Minimum 200 · Maximum 1,00,000 · ₹1 per coin. No payment will be created.</small>
+ <small>Minimum 200 · Maximum 1,00,000 · ₹1 per coin. </small>
+ <button type="button" id="upi-review">Review UPI order</button>
  <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. A reference number alone cannot issue them. Only an independently confirmed receipt and a matching approval count. No transfer, wagering, withdrawal or Compound use.</p></details>`,
   );
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -254,6 +255,7 @@ export function showPayments(root, d, query, navigate, previous, review) {
       update = () => {
         const n = quantity(input.value);
         input.setAttribute('aria-invalid', String(!n));
+        el('upi-review').disabled = !n;
         el('coin-estimate').textContent = n
           ? 'Estimated amount · ' + price(n)
           : 'Enter 200 to 1,00,000 whole coins.';

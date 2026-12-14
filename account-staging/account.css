@@ -187,3 +187,10 @@ textarea{display:block;width:100%;font:inherit;padding:12px;border:1px solid var
 .pay-note{padding:12px;border-left:4px solid var(--brand)}
 #coin-estimate{display:block;font-weight:750;margin:12px 0;color:var(--brand)}
 #coin-count[aria-invalid=true]{border-color:#c65764}
+
+.upi-id,.upi-pay{overflow-wrap:anywhere}
+.upi-pay{display:grid;justify-items:center;text-align:center;gap:8px;margin-block:16px;grid-template-columns:minmax(0,1fr)}
+.upi-pay canvas{width:min(100%,300px);height:auto;image-rendering:pixelated}
+.upi-pay a{padding:14px 20px;border-radius:14px;background:#241738;color:#fff;text-decoration:none;font-weight:700}
+#upi-proof input{font-variant-numeric:tabular-nums;letter-spacing:.1em;font-size:18px}
+#upi-proof{margin-block:16px}
