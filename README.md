@@ -1,6 +1,6 @@
 # Aurum Play • White & Champagne
 
-> [Latest protected staging and recovery](docs/PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Run npm run measure for local page metrics and QA_FULL=1 npm run test:arcade for all four widths.
+> [Current verified staging and recovery](docs/STAFF-AND-GAMES-2026-12-14.md) · 16 migrations, audited staff roles, 60 games and isolated payment verification. Live checkout and production remain disabled.
 
 Free practice only. The original V3 arcade remains byte-identical. The verified player hub and staff console use the isolated staging project's Auth and PostgreSQL functions. No payments, stakes on verified games, bank transfers or cash value.
 

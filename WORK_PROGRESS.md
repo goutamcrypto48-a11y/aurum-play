@@ -1,3 +1,13 @@
+# 14 December 2026 · Protected staging update
+
+[Latest evidence, commands, outstanding work and recovery](docs/STAFF-AND-GAMES-2026-12-14.md) supersedes previous checkpoints. Production and live UPI remain off. No OTP or billing changes. Added spend ₹0.
+
+- [Player](https://aurum-play-coqdddata-goutamcrypto48-7992.vercel.app/) · integration/review-upi · 94a298bd620e02e677f89e1ec2d391b0f25cd199
+- [Staff](https://aurum-play-1p6ju9ya5-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · de9bc5f181b026cc49e8453e1427b451c6d958f7
+- Both READY. Nine preview checks passed. Staff directory migration applied after rollback rehearsal. All 16 Supabase migration fingerprints match. Improved Ludo, Carrom and local Fleet Hunt. 60 playable titles with varying rule coverage.
+- Passed 141 app, 47 database, 10 account browser, 59 Arcade, 4 external store, 9 hosted rollback and 10 anonymous denial checks. Concurrency and local restore passed. This follow-up also includes an offline order issuer. Production routes and checkout remain unavailable.
+- The separate hosted store hold is in effect. Its repository update was blocked by automatic approval review. Remaining work includes real merchant and refund verification, signed approval and handoff, authorized staff MFA and redirects, owner-led two-player testing, game and device QA, operational security and hosted recovery.
+
 # 14 December 2026 · UPI store cross-check
 
 [Integration status, tests and remaining activation requirements](docs/UPI-REVIEW-2026-12-14.md). Player base 4256576737f9a16b2e3ef95484a49fa36ea26ab0. New work is isolated on integration/review-upi and the matching store review branch. The protected UI releases below remain unchanged.
