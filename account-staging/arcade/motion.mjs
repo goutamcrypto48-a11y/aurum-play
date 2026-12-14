@@ -128,8 +128,9 @@ export function arena(c, title, help, setup) {
       last = undefined;
       dt = 0;
       difficulty.disabled = true;
+      canvas.setAttribute('aria-label',title+(playing?' · playing':' · paused'));
       if (playing) request();
-      else cancelAnimationFrame(raf);
+      else {cancelAnimationFrame(raf);paint();}
     },
     'primary',
   );
@@ -164,6 +165,9 @@ export function arena(c, title, help, setup) {
     if (!e.repeat) press[k]();
   });
   on(document, 'keyup', (e) => held.delete(keys[e.key]));
+  const pauseForGuide=()=>{if(playing&&!stopped())go.click();};
+  on(document.getElementById('guide-button'),'click',pauseForGuide);
+  on(document,'visibilitychange',()=>{if(document.hidden)pauseForGuide()});
   on(window, 'blur', () => {
     if (playing && !stopped()) go.click();
   });
@@ -173,8 +177,20 @@ export function arena(c, title, help, setup) {
       for (let x = 0; x < 360; x += 24) rect(x, y, 1, 1, ink);
     game.draw();
     if (!started) {
-      rect(65, 152, 230, 54, '#090715e8');
-      label('Press Start to play', 180, 185, 18, gold);
+      if(c.artwork?.naturalWidth){
+        rect(0,0,360,360,'#141120');
+        g.drawImage(c.artwork,0,0,360,225);
+        label(title,180,259,21);
+        label('Choose speed, then press Start',180,291,15,gold);
+        label('Relaxed   /   Normal   /   Fast',180,323,13,'#bfb6d6');
+      }else{
+        rect(65, 152, 230, 54, '#090715e8');
+        label('Press Start to play', 180, 185, 18, gold);
+      }
+    }else if(!playing&&!stopped()){
+      rect(0,0,360,360,'#100c1dcc');
+      label('Paused',180,169,23,gold);
+      label('Press Resume to continue',180,201,14);
     }
   }
   function request() {
@@ -192,6 +208,7 @@ export function arena(c, title, help, setup) {
     });
   }
   on(signal, 'abort', () => cancelAnimationFrame(raf));
+  if(c.artwork)on(c.artwork,'load',()=>{if(!started&&!stopped())paint()});
   stats(['Score', 0], ['Status', 'Ready']);
   paint();
 }

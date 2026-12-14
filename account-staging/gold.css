@@ -392,3 +392,20 @@ body #status:not(:empty){position:static}
 body:not(.light) #status:not(:empty){background:#221e2f}
 body:not(.light) #status[data-error=true]{color:#ffb4bc}
 .puzzle-grid.picross.size-9{gap:1px}
+body .gallery img,body .arena-image img{object-fit:contain;object-position:center;height:auto;display:block}
+body .gallery img{aspect-ratio:1}
+body .arena-image img{aspect-ratio:8/5}
+body .arena-image{aspect-ratio:8/5;align-self:center}
+body .game-rail button{flex-basis:clamp(140px,42vw,185px)}
+#setup code{display:block;overflow-wrap:anywhere}
+.size-4{--n:4}
+body .puzzle-grid button.tile.given{opacity:1;background:#504467;color:white}
+body .puzzle-grid button.tile.edge-right{border-right:3px solid #c99133}
+body .puzzle-grid button.tile.edge-bottom{border-bottom:3px solid #c99133}
+body .puzzle-grid button.tile.marked{background:#2d7462;color:white;text-decoration:underline}
+body .puzzle-grid button.tile.fragment{background-image:url(/art/jigsaw.webp);aspect-ratio:1.6;background-repeat:no-repeat}
+body .puzzle-grid button.tile.picked{outline:3px solid #f0a723;outline-offset:-4px;background-color:#ffe493}
+.puzzle-preview{display:block;margin:8px auto;border-radius:10px}
+.club-pad,.hunt-list{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:440px;margin:10px auto}
+body .club-pad button{padding:6px;min-width:40px;min-height:44px}
+.hunt-list b{padding:5px 9px;background:#33294a;border-radius:6px;color:#ffe3a7}

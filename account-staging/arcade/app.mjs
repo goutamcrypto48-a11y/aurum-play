@@ -223,6 +223,76 @@ function init(id) {
     }
   }
 }
+$('guide-button').onclick=()=>{
+  const shown=$('game-guide').classList.toggle('expanded');
+  $('guide-button').setAttribute('aria-expanded',String(shown));
+};
+document.addEventListener('error',e=>{
+  const img=e.target;
+  if(!(img instanceof HTMLImageElement)||!img.src||img.dataset.retry===img.src)return;
+  const source=img.src;img.dataset.retry=source;
+  const retry=()=>{if(img.isConnected && img.src===source)img.src=source;};
+  if(navigator.onLine)setTimeout(retry,800);
+},true);
+window.addEventListener('online',()=>{
+  for(const img of document.images)if(img.src&&img.complete&&!img.naturalWidth)img.src=img.src;
+});
+const tips = {
+  memory:'A turn counts when the second card turns over. Remember the symbols and their positions. Six perfect turns clear the board.',
+  slide:'Keep the top row in order while moving the remaining tiles around the gap. Undo a move if it blocks your next tile.',
+  connect:'Choose a column with room. Discs fall to the lowest space. Watch diagonals as well as rows and columns. A full board without a line is a draw.',
+  pattern:'Wait for the lights to finish. Begin each answer with the first signal, then repeat the entire growing sequence.',
+  reaction:'Let the waiting phase finish. The shorter the time between READY and your tap, the better.',
+  word:'Rearrange every letter exactly once. Try the hint if you get stuck. Skipping replaces the current word.',
+  'snakes-ladders':'Climb from the bottom of a ladder and slide from the head of a snake. Near 100 you may need to wait for the exact roll.',
+  reversi:'Trap an uninterrupted line of opposing discs between your new disc and one of yours. Secure corners first because they cannot be flipped.',
+  'dots-boxes':'Take the fourth edge to claim a square. Avoid giving away a third edge early. One move can finish two neighbouring squares.',
+  mancala:'Count the pits to your store before choosing. An extra turn can set up a capture on the opposite side.',
+  'nine-mens-morris':'A mill is three pieces on a single connected line. Look for a move that closes one mill while opening another.',
+  'match-three':'Only adjacent swaps that make a match count. Look for intersections to start a chain as the board refills.',
+  'bubble-shooter':'Choose a column with a matching group above it. Breaking its connection to the ceiling also drops unsupported bubbles.',
+  nonogram:'Read a clue like 2 1 as two filled cells, a gap and a single filled cell. Compare row clues with column clues before filling a tile.',
+  sokoban:'Stand behind a crate to push it. Leave an escape route. A crate pushed into an empty corner cannot be pulled back.',
+  'word-search':'The two letters you select must be on one straight line. Scan for a first letter, then look at its neighbours for the second.',
+  crossword:'Read your filled rows downwards as a check. Each column should answer the clue with the same number.',
+  'word-guess':'Start with different vowels and common consonants. Keep confirmed letters in place and move any gold letters to new spaces.',
+  'brick-breaker':'Follow the ball down to your bat and return it towards a gap in the bricks. Keep track of your three lives.',
+  pong:'Guard the left edge. Return to the centre after each hit so you can reach the next shot in either direction.',
+  'space-defender':'Line up underneath a crystal before firing. Clear the lowest crystals first to keep them from escaping.',
+  'tower-defense':'Keep enough stars to build another tower. Place towers near turns so enemies stay in range longer.',
+  'platform-dash':'Line up near the platform edge before jumping. Steer in the air and aim for the middle of the next platform.',
+  'endless-runner':'Wait until the obstacle is close before jumping. Land in time for the next obstacle.',
+  'maze-escape':'Only connected open cells can be entered. At a dead end, backtrack to the last fork and try another path.',
+  'stack-tower':'Watch the moving edge. Drop when the two edges align. Every missed section leaves less room for the next slab.',
+  'fruit-slice':'Use short strokes through clusters of fruit. Lift your finger before crossing a bomb.',
+  'color-switch':'Time small jumps so the matching colour rotates into your path before the orb reaches the ring.',
+  'rhythm-tap':'Watch the bottom timing line. Use a separate tap for each note, even if consecutive notes use the same lane.',
+  pinball:'Time each flipper as the ball reaches it. A return towards the bumpers gives you more scoring chances.',
+  'traffic-racer':'Look one car ahead. Make small corrections to pass without drifting into the next lane.',
+  'kart-racing':'Begin turning before the centre of a bend. Staying on the track helps you keep pace with the other kart.',
+  'drift-challenge':'Steer into bends, then release as the road straightens. Keep the car on the track while sliding.',
+  'parking-puzzle':'Clear a route to the right edge. Move blocking cars along their own axis before moving the red car.',
+  'air-hockey':'Drag from your own half towards the top goal. Return to cover the middle of your goal after each attack.',
+  basketball:'Watch the hoop for a full sweep. Release a little ahead of it to allow time for the ball to travel.',
+  'football-penalty':'Pick a point inside the goal as the keeper moves away. Each of your five taps uses one attempt.',
+  'cricket-batting':'Time your swing at the crease. Save your wickets while you try to score through twelve deliveries.',
+  'table-tennis':'Move the bat under the ball before its return. At ten points each, keep playing until someone leads by two.',
+  bowling:'Aim through the front pins on the first roll. For a spare, line up with the pins left standing.',
+  'mini-golf':'Tap close to the ball for a soft putt. Use a wall to change direction when the bunker blocks the direct route.',
+  archery:'Watch the moving sight approach the centre. Stop it as close to the bullseye as you can. A perfect round scores 100.',
+
+  chess:'White moves first. Protect your king from check. Castling needs a clear, safe path. En passant is available only on the immediate reply. Checkmate wins. Stalemate is a draw.',
+  checkers:'Take a jump when one is available. If the same piece can capture again, continue with it. Reach the far edge to crown a king.',
+  ludo:'Gold and Blue share this device. Numbers on a circle count the pawns. Use the pawn buttons after rolling. A move past home is illegal.',
+  jigsaw:'Each tile stays upright. The gold outline marks your first choice. Match the edges and corners to the complete picture above.',
+  sudoku:'Start with a row or box with only a few blanks. Check its column before choosing a digit.',
+  minesweeper:'Numbers include the diagonal neighbours. Flags help mark danger. To win, uncover every safe cell.',
+  snake:'A direct reversal is blocked. Plan a turn before the edge. Pause before leaving the screen.',
+  carrom:'Keep a disc in play for the queen. If you miss the cover, the queen returns to the board.',
+  battleships:'In two-player mode give the device to the other player at each handover. Only reveal your own turn.',
+  merge:'Slide once per move. A newly merged tile cannot merge again on the same turn. Leave an empty square for the next tile.',
+  target:'The timer starts on your first correct tap. Aim for a clean round with no misses.',
+};
 const covers =
   'IntersectionObserver' in window
     ? new IntersectionObserver(
@@ -304,10 +374,19 @@ function start(id) {
   $('game-kicker').textContent = active.cat.toUpperCase();
   $('game-tag').textContent =
     id === 'connect' ? 'LOCAL TWO PLAYER' : 'FREE SKILL GAME';
-  $('detail-cover').src = '/art/' + active.cover + '.webp';
+  const cover='/art/' + active.cover + '.webp';
+  $('detail-cover').src = $('mini-cover').src = cover;
+  $('detail-cover').alt = active.name + ' cover';
+  $('guide-title').textContent=active.name;
+  $('cloud-hint').hidden=!['slide','sokoban','maze-escape','nonogram','sudoku','jigsaw','word-search','crossword'].includes(id);
+  $('game-tips').textContent=tips[id]||'Use Restart to start a fresh round. Your current moves will be cleared.';
+  $('game-guide').classList.remove('expanded');
+  $('guide-button').setAttribute('aria-expanded','false');
+  document.body.classList.add('in-game');
   $('game-help').textContent = active.help || '';
   if (active.number > 15) {
     dispose = mount(active, {
+      artwork: $('detail-cover'),
       stage,
       controls,
       stats,
@@ -322,6 +401,7 @@ function start(id) {
   $('game-title').focus({ preventScroll: true });
 }
 function lobby() {
+  document.body.classList.remove('in-game');
   cancel();
   const old = active;
   active = null;

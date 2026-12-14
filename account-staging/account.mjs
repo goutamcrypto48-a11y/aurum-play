@@ -136,14 +136,26 @@ function bind(id,fn){$(id)?.addEventListener('submit',event=>{
 function showFactor(id,secret){
   factor=id;$('intro').hidden=$('workspace').hidden=$('access').hidden=true;
   $('factor').hidden=$('exit').hidden=false;
-  $('setup').hidden=!secret;$('setup').textContent=secret?'Enter this setup key in your authenticator app. Keep it private. '+secret:'';
+  const setup=$('setup');setup.hidden=!secret;setup.replaceChildren();
+  if(secret){
+    const show=document.createElement('button'),value=document.createElement('code');
+    show.type='button';show.className='secondary';show.textContent='Show setup key';
+    value.hidden=true;show.setAttribute('aria-expanded','false');
+    show.onclick=()=>{
+      value.hidden=!value.hidden;
+      value.textContent=value.hidden?'':secret;
+      show.textContent=value.hidden?'Show setup key':'Hide setup key';
+      show.setAttribute('aria-expanded',String(!value.hidden));
+    };
+    setup.append('Add Aurum Play in your authenticator app. Choose manual entry and a time-based key. Keep this key private. ',show,value);
+  }
 }
-async function load(){
+async function load(checkedStaff=false){
   $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
   $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
   if(staff&&!factor){
     try{
-      if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
+      if(!checkedStaff && await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
       const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);
     }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
@@ -176,7 +188,7 @@ bind('login',async({email,password})=>{
     catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
   if(user.factor)return showFactor(user.factor);
-  await load();
+  await load(staff);
 });
 bind('factor',async({code})=>{await api.verifyFactor(factor,code);await load();});
 bind('profile',async values=>{

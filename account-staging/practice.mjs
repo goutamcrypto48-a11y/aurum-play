@@ -1,3 +1,4 @@
+import {catalog} from './catalog.mjs';
 import {hundredths} from './shared.mjs';
 export {hundredths};
 import {esc,points,when,card,form,hidden,list} from './shared.mjs';
@@ -16,8 +17,8 @@ const tutorial={
  sum:'Choose a difficulty and start a puzzle. Enter the total within five minutes. A new puzzle replaces the old one.'
 };
 export const gallery=(rail=false)=>'<div class="gallery'+(rail?' game-rail':'')+'">'+games.map(([id,title])=>
- `<button data-game="${id}"><img alt="" src="/assets/${id}.webp">${title}</button>`).join('')+
- '<button data-tab="Friends"><img alt="" src="/assets/tictactoe.webp">Tic-tac-toe</button></div>';
+ `<button data-game="${id}"><img width="416" height="416" loading="lazy" decoding="async" alt="" src="/assets/${id}.webp">${title}</button>`).join('')+
+ '<button data-tab="Friends"><img width="416" height="416" loading="lazy" decoding="async" alt="" src="/assets/tictactoe.webp">Tic-tac-toe</button></div>';
 
 export const durations={
  wingo:[30,60,180,300],k3:[60,180,300,600],fived:[60,180,300,600],trx:[60,180,300,600],motorace:[60]
@@ -64,6 +65,7 @@ export function play(d,id,level='easy',pick,mode=0){
  const game=games.find(g=>g[0]===id);
  if(!game)return '';
  const [,title,help,min,max]=game,q=d.puzzle,last=d.games?.find(x=>x.game===id);
+ const cover=catalog.find(row=>row.id===id).cover;
  const face='<img src="/assets/'+id+'.webp" alt="">';
  let controls,guide=tutorial[id];
  if(id==='sum'){
@@ -85,7 +87,7 @@ export function play(d,id,level='easy',pick,mode=0){
    controls=selector+form('play',hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>${d.timer?'':timeOptions(id)}`,'Play round');
  }
  return `<section class="panel arena arena-${id}"><div class="game-title">${face}<div><small>SOLO PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
- <div class="arena-display"><div class="arena-image">${face}</div><div><span class="arena-kicker">PRACTICE ARENA</span><h3>${title}</h3><p>${guide}</p><small>No points at stake · Play at your pace</small></div></div><div class="arena-controls">${controls}</div>${last?outcome(last):''}</section>`;
+ <div class="arena-display"><div class="arena-image"><img src="/art/${cover}.webp" width="640" height="400" decoding="async" alt=""></div><div><span class="arena-kicker">PRACTICE ARENA</span><h3>${title}</h3><p>${guide}</p><small>No points at stake · Play at your pace</small></div></div><div class="arena-controls">${controls}</div>${last?outcome(last):''}</section>`;
 }
 export function rewardPreview(balance,bps){
  if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');

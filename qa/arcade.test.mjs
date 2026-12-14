@@ -56,6 +56,20 @@ test('catalog, all local launchers, input, restart, return and responsive widths
         await p.locator('#cards [data-open="' + id + '"]').tap();
         await p.locator('#stage > *').first().waitFor();
         await check(id);
+        const art=await p.evaluate(async()=>{
+          const cover=document.getElementById('detail-cover'),mini=document.getElementById('mini-cover');
+          await Promise.all([cover.decode(), mini.decode()]);
+          return [cover.naturalWidth, cover.naturalHeight, mini.currentSrc===cover.currentSrc, mini.clientWidth>0,document.querySelector('#game-help').textContent.length>12];
+        });
+        assert.deepEqual(art,[640,400,true,width<=960,true],id);
+        if(id==='jigsaw'){
+          const pos=await p.locator('.jigsaw button').evaluateAll(nodes=>nodes.map(tile=>getComputedStyle(tile).backgroundPosition));
+          assert.equal(new Set(pos).size,12);
+        }
+        if(id==='chess'){
+          assert.equal(await p.locator('.matrix .ebony').count(),16);
+          assert.equal(await p.locator('.matrix .ivory').count(),16);
+        }
         if (await p.locator('canvas').count()) {
           await p.getByRole('button', { name: 'Start', exact: true }).tap();
           await p.locator('canvas').tap({ position: { x: 83, y: 75 } });
