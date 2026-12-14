@@ -21,3 +21,15 @@ export function guestDestination(target,catalog=[]){
   if(id==='tictactoe')return {section:'Friends'};
   return accountGames.has(id)?{section:'Games',game:id}:{section:'Games',arcade:id};
 }
+
+// Keep search local and share the same selection policy across guest and member libraries.
+export function catalogQuery(catalog,category='All',query='',arcadeOnly=false){
+  const needle=typeof query==='string'?query.trim().slice(0,80).toLowerCase():'';
+  return catalog.filter(g=>(!arcadeOnly||g.number>7)&&(category==='All'||g.cat===category)&&[g.name,g.cat,g.desc||''].join(' ').toLowerCase().includes(needle));
+}
+export function lobbyTarget(hash,search='',staff=false){
+  if(staff||search)return null;
+  if(hash==='#wallet')return 'Wallet';
+  const id=typeof hash==='string'?/^#play=([a-z0-9-]{1,60})$/.exec(hash)?.[1]:null;
+  return id?'game:'+id:null;
+}
