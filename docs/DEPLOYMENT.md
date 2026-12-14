@@ -1,6 +1,6 @@
 # Deployment gate
 
-> [14 December 2026 staging status and recovery](RELEASE-2026-12-14.md) · Use the protected player and staff builds. The current branch has 13 staging migrations. Live payments and production remain disabled. Treat earlier counts, hosting statements and references to retired features below as historical.
+> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 Use existing isolated Supabase Auth and RPCs with static frontend hosting only if free quotas and plan terms permit. No Railway server required. Use only AURUM_STAGING_PUBLISHABLE_KEY for project xjhikjtwxucpzewlferh. Never supply a service credential to the client.
 

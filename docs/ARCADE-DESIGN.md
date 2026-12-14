@@ -1,6 +1,6 @@
 # Arcade Club · system design note
 
-> [14 December 2026 staging status and recovery](RELEASE-2026-12-14.md) · Use the protected player and staff builds. The current branch has 13 staging migrations. Live payments and production remain disabled. Treat earlier counts, hosting statements and references to retired features below as historical. The gallery now includes 53 free local games and seven account routes. Arcade scores stay in memory.
+> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 ## Intent
 Make Aurum Play feel like a real arcade rather than a form-based dashboard. Keep the established ivory/champagne shell, use distinct game worlds, maintain a clear path back to accounts and classic games.

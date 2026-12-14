@@ -1,3 +1,15 @@
+# 14 December 2026 · latest protected staging checkpoint
+
+[Current QA, incomplete scope and rollback](docs/PUZZLE-CLUB-2026-12-14.md) supersede the earlier checkpoints below. The head containing this entry adds a concurrency regression and handover after the following verified runtime commits.
+
+- [Player](https://aurum-play-9b935zl0h-goutamcrypto48-7992.vercel.app/) · integration/verified-arcade · 83bc7d8542107c292c5aebd80d01e3e676987e96
+- [Staff](https://aurum-play-14jek6mia-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · 671c5aac3e7936ff8f5ec9558167ab6db6f91f85
+- 60 titles. Four have additional account puzzle modes with 12 verified levels. Added cross-device saves, staff activity and report triage, ten-frame bowling, support guidance and lighter sign-in.
+- Supabase xjhikjtwxucpzewlferh matches 14 migrations through 20261214094629. Application 130/130, database 30/30, browser 8/8, Arcade 58/58, hosted rollback 7/7 and anonymous denial 8/8. Verify, both builds, local concurrent play, duplicate saves, wallet checks and cold restore passed.
+- Production remains on hold. No live OTP, real multiplayer, staff enrollment or payment activation. Remaining product, device, security, operations and provider gates are in the current report. Added spend ₹0.
+
+## Previous staging report
+
 # Aurum Play · 14 December 2026
 
 **Protected staging only. Production is on hold.** [Release evidence and recovery steps](docs/RELEASE-2026-12-14.md) supersede the historical notes below. Continue on integration/verified-arcade. Check GitHub for the current head before editing. The documentation commit follows the tested runtime.

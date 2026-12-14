@@ -1,6 +1,6 @@
 # Aurum Play checkpoint • 13 December 2026
 
-> [14 December 2026 staging status and recovery](RELEASE-2026-12-14.md) · Use the protected player and staff builds. The current branch has 13 staging migrations. Live payments and production remain disabled. Treat earlier counts, hosting statements and references to retired features below as historical.
+> [Latest protected staging and recovery](PUZZLE-CLUB-2026-12-14.md) · 14 migrations, four account puzzle modes and separate staff reporting. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
 
 Historical baseline after PR #1. See WORK_PROGRESS.md for changes, docs/TEST-RESULTS.md for evidence and docs/REMAINING-WORK.md for next steps.
 
