@@ -18,7 +18,8 @@
     "build:player": "node scripts/build-hub.mjs",
     "build:staff": "node scripts/build-hub.mjs --staff",
     "test:browser": "node --test qa/browser.test.mjs",
-    "test:concurrency": "node qa/concurrency.mjs"
+    "test:concurrency": "node qa/concurrency.mjs",
+    "test:arcade": "node --test qa/arcade.test.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -2,13 +2,13 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#fbf8f2"><title>Aurum Play · Practice</title>
 <link rel="stylesheet" href="/account.css"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/assets/aurum-mark.svg"></head>
+<link rel="icon" href="/art/favicon.png"><link rel="stylesheet" href="/gold.css"></head>
 <body><main>
-<header><img src="/assets/aurum-mark.svg" width="44" height="44" alt=""><div><strong>AURUM PLAY</strong><small>PRIVATE PRACTICE</small></div>
-<a class="arcade-nav" href="/arcade/">Arcade Club</a><button class="secondary" id="exit" hidden>Sign out</button></header>
-<section class="intro" id="intro"><div><p class="eyebrow">WHITE &amp; CHAMPAGNE</p><h1>Ready to play?</h1>
+<header><img src="/art/emblem.webp" width="44" height="44" alt=""><div><strong>AURUM PLAY</strong><small>PRIVATE PRACTICE</small></div>
+<a class="arcade-nav" href="/arcade/" target="_blank" rel="noopener">Arcade Club</a><button class="secondary" id="exit" hidden>Sign out</button></header>
+<section class="intro" id="intro"><div><p class="eyebrow">AURUM PLAY · FREE PRACTICE</p><h1>Sixty games. <em>One golden account.</em></h1>
 <p>Pick a quick challenge or invite a friend. All points are virtual and have no cash value.</p>
-<div class="welcome-actions"><a class="arcade-link" href="/arcade/">Explore the new Arcade Club →</a></div></div><img alt="" src="/assets/hero.webp"></section>
+<div class="welcome-actions"><a class="arcade-link" href="/arcade/" target="_blank" rel="noopener">Explore the collection →</a></div></div><img alt="" src="/art/hero-wide.webp" srcset="/art/hero-small.webp 640w, /art/hero-wide.webp 1160w" sizes="(max-width: 640px) 96vw, 1080px"></section>
 <p id="status" role="status" aria-live="polite" tabindex="-1"></p>
 <section class="panel" id="access"><h2 id="screen-title">Sign in</h2>
 <p id="configuration-note">Checking configuration…</p>
@@ -29,5 +29,5 @@
 <section id="settings" class="panel" hidden><h2>Your preferences</h2><form id="profile"><label>Display name<input name="display_name" minlength="2" maxlength="48" autocomplete="nickname" required></label><label>Language<select name="locale"><option value="en">English</option><option value="hi">Hindi</option></select></label><label class="check"><input type="checkbox" name="reduced_motion"> Reduce motion</label><label class="check"><input type="checkbox" name="sound_enabled"> Enable sound</label><button type="submit">Save preferences</button><button type="button" class="secondary" id="signout">Sign out</button></form>
 <div class="row"><button id="enroll">Add authenticator</button><button id="others">Sign out other devices</button></div></section>
 <section class="panel room-panel" id="online-room" hidden aria-labelledby="room-title"><p class="eyebrow">FREE FRIENDS PRACTICE</p><h2 id="room-title">Tic-tac-toe with a friend</h2><p class="note">Two verified accounts. New private rooms require 1,000 available virtual practice and promotional points combined. No fee, stake, prize or balance deduction. Keep your invitation private. Each turn lasts two minutes.</p><button type="button" id="room-create">Create online room</button><form id="room-join"><label>Invitation code<input name="invite" required maxlength="36" minlength="36" autocomplete="off" spellcheck="false"></label><button type="submit" class="secondary">Join online room</button></form><form id="room-reopen"><label>Room ID<input name="roomId" required maxlength="36" minlength="36" autocomplete="off" spellcheck="false"></label><button type="submit" class="secondary">Reopen your room</button></form><div id="room-detail" hidden><p id="room-id" class="note"></p><p id="room-invite" class="note"></p><p id="room-state" role="status" aria-live="polite"></p><strong id="turn-time" class="clock"></strong><div id="room-board" class="room-board" role="group" aria-label="Tic-tac-toe board"></div><div class="room-actions"><button type="button" class="secondary" id="room-refresh">Refresh room</button><button type="button" class="secondary" id="room-cancel">Close room</button></div></div><p id="room-error" role="alert"></p></section></div>
-<footer>Practice sandbox · Session held in memory · No cash value</footer></main>
+<footer><details><summary>Practice terms, privacy and responsible play</summary><p>Use your own email, keep invitations private and play fairly. All practice and promotional points are virtual. No wagering, transfers, financial returns or withdrawals. Optional purchased content is currently unavailable.</p><p>We use your email and session information to authenticate you. Your profile, matches, support messages and account ledger are saved on our server. Staff access depends on role. Closing an account restricts access and preserves its audit history. Use Settings to contact support or start a 24-hour account play break.</p><p>Arcade games run separately and do not change account balances. Take regular breaks. Sign out on shared devices.</p></details></footer></main>
 <script type="module" src="/account.mjs"></script></body></html>

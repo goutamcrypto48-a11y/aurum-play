@@ -1,0 +1,211 @@
+/* Player theme from the supplied Figma palette. */
+body:not(.light) {
+  background: #0c0a12;
+  color: #f2eee6;
+}
+body:not(.light) {
+  --brand: #f3c85e;
+  --line: #3b354f;
+  color-scheme: dark;
+}
+header strong,
+body:not(.light) a,
+body:not(.light) summary,
+body:not(.light) .eyebrow,
+body:not(.light) .intro em,
+body:not(.light) small,
+body:not(.light) .link {
+  color: #f3c85e;
+}
+body:not(.light) h1,
+body:not(.light) h2,
+body:not(.light) h3 {
+  font-family: system-ui, sans-serif;
+  font-weight: 760;
+  letter-spacing: -0.035em;
+  color: #faf8f3;
+}
+body:not(.light) .intro {
+  background: #16131f;
+  border: 1px solid #302939;
+  color: #ddd8cf;
+  position: relative;
+  padding: clamp(22px, 5vw, 60px);
+  isolation: isolate;
+}
+body:not(.light) .intro > div {
+  max-width: 58%;
+}
+body:not(.light) .intro img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  z-index: -2;
+  object-fit: cover;
+  object-position: 60% 50%;
+}
+.intro:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #07060bfa, #07060bbf 44%, #07060b14);
+  z-index: -1;
+}
+body:not(.light) .intro h1 {
+  line-height: 1.05;
+}
+body:not(.light) .intro em {
+  font-style: normal;
+}
+body:not(.light) .intro p,
+body:not(.light) .panel p,
+body:not(.light) .panel label,
+body:not(.light) .note,
+body:not(.light) footer,
+body:not(.light) #configuration-note,
+body:not(.light) #status {
+  color: #c3bdcf;
+}
+body:not(.light) .panel,
+body:not(.light) dialog,
+body:not(.light) .quick-links button,
+body:not(.light) .gallery button,
+body:not(.light) .metric,
+body:not(.light) #more-sections,
+body:not(.light) .arcade-promo,
+body:not(.light) article,
+body:not(.light) .lobby-hero,
+body:not(.light) .metrics > *,
+body:not(.light) #tabs {
+  background: #16131f;
+  border-color: #3b354f;
+  color: #f2eee6;
+}
+body:not(.light) input,
+body:not(.light) textarea,
+body:not(.light) select,
+body:not(.light) .panel input,
+body:not(.light) .panel select,
+body:not(.light) button.secondary,
+body:not(.light) #tabs button {
+  background: #221e2f;
+  border-color: #463c5e;
+  color: #faf8f3;
+}
+body:not(.light) button:not(.secondary),
+body:not(.light) a.arcade-link,
+body:not(.light) #tabs button[aria-current='page'] {
+  background: #f3c85e;
+  color: #16131f;
+}
+body:not(.light) .gallery button[data-game],
+body:not(.light) button[data-tab],
+body:not(.light) .panel button[data-tab],
+body:not(.light) .quick-links button[data-tab] {
+  background: #221e2f;
+  color: #faf8f3;
+}
+body:not(.light) .panel strong,
+body:not(.light) .quick-links strong,
+body:not(.light) .panel b,
+body:not(.light) .metric strong,
+body:not(.light) .lobby-hero strong,
+body:not(.light) .panel small,
+body:not(.light) .metrics strong {
+  color: #f8dc90;
+}
+body:not(.light) .panel .row,
+body:not(.light) .panel li,
+body:not(.light) .panel details {
+  color: #f2eee6;
+  border-color: #3b354f;
+}
+body:not(.light) .panel button:disabled {
+  opacity: 0.65;
+}
+body:not(.light) #access,
+body:not(.light) #factor {
+  box-shadow: 0 24px 72px #0004;
+  padding: clamp(20px, 4vw, 36px);
+}
+body:not(.light) #access input,
+body:not(.light) #factor input {
+  min-height: 48px;
+}
+body:not(.light) :focus-visible {
+  outline: 3px solid #4fb4ff;
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  body:not(.light) .intro > div {
+    max-width: 100%;
+  }
+  body:not(.light) .intro {
+    padding-top: 112px;
+  }
+  body:not(.light) .intro:before {
+    background: linear-gradient(0deg, #07060b 0%, #07060bd9 53%, transparent);
+  }
+  body:not(.light) .intro img {
+    object-position: 80% 25%;
+  }
+}
+
+body:not(.light) .intro a.arcade-link,
+body:not(.light) .arcade-nav {
+  background: #f3c85e;
+  color: #16131f;
+}
+body:not(.light) #status {
+  background: transparent;
+}
+body:not(.light) #status.error {
+  color: #ff8b90;
+}
+body:not(.light) .intro img {
+  object-position: center 38%;
+}
+body:not(.light) .intro:before {
+  background: linear-gradient(90deg, #07060b 8%, #07060bdf 44%, #07060b42 85%);
+}
+body:not(.light)
+  .panel
+  :is(.arena-display, .round-end, .compound-hero)
+  :is(p, strong, small, h2, b) {
+  color: #292335;
+}
+body:not(.light) .quick-links span,
+body:not(.light) .panel .note,
+body:not(.light) #access-options button {
+  color: #c3bdcf;
+}
+body:not(.light) .panel .pick-grid label {
+  color: #332e39;
+}
+body:not(.light) #access-options button {
+  background: #221e2f;
+}
+body:not(.light) #access form button[type='submit'] {
+  color: #16131f;
+}
+@media (max-width: 600px) {
+  body:not(.light) .intro img {
+    object-fit: contain;
+    object-position: top;
+  }
+  body:not(.light) .intro:before {
+    background: linear-gradient(
+      0deg,
+      #100e17 0%,
+      #100e17 58%,
+      #100e17d9 68%,
+      transparent 90%
+    );
+  }
+  body:not(.light) .intro {
+    padding-top: 38%;
+  }
+}

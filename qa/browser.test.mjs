@@ -67,6 +67,7 @@ async function open(name,width,isStaff=false){
         'update public.practice_profiles set display_name=$2,locale=$3,reduced_motion=$4,sound_enabled=$5 where user_id=$1 returning *',values));
      }
      if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
      if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
      if(path.endsWith('/practice_center'))return reply((await pg.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
@@ -187,13 +188,14 @@ test('authorized grant, rejection notification, hold release and safe support re
  await login(e);await login(s,true);
  const code=(await pg.hub('eve')).player.code;
  await click(s,'Customers');await field(s,'search',code);await click(s,'Search');await visible(s,'Updated.');
- await s.locator('form[data-act=grant]').first().waitFor();
+ await s.locator('form[data-act=grant]').first().waitFor({state:'attached'});
  const grant=s.locator('form[data-act=grant]').filter({has:s.locator('input[value="'+code+'"]')});
+ await grant.locator('..').locator('summary').click();
  await grant.locator('input[name=reason]').fill('First practice bonus');
  await grant.locator('input[name=amount]').fill('750');
  await grant.locator('button[value=grant]').click();await visible(s,'Saved.');
  assert.equal((await pg.hub('eve')).player.promo,75000);
- await s.locator('form[data-act=grant]').first().waitFor();
+ await s.locator('form[data-act=grant]').first().waitFor({state:'attached'});
  await click(s,'Control');await visible(s,'Seven-day solo report');
  await s.locator('[data-act=notify] input').fill(code);
  await s.locator('[data-act=notify] textarea').fill('Practice <b>hello</b>');

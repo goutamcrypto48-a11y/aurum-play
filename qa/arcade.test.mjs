@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
+import { createAccountStagingServer } from '../account-staging/server.mjs';
+import { catalog } from '../account-staging/catalog.mjs';
+test('catalog, all local launchers, input, restart, return and responsive widths', async (t) => {
+  const server = createAccountStagingServer({
+    publishableKey: 'sb_publishable_mock_01234567890123456789',
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  });
+  t.after(() => browser.close());
+  let errors = [];
+  const base = 'http://127.0.0.1:' + server.address().port;
+  for (const width of [360, 768, 1366, 320]) {
+    const p = await browser.newPage({
+      viewport: { width, height: 820 },
+      hasTouch: true,
+    });
+    p.setDefaultTimeout(4500);
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (e) => {
+      if (e.type() === 'error') errors.push(e.text().slice(0, 120));
+    });
+    const check = async (id) => {
+      assert.equal(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        true,
+        'overflow ' + width + ' ' + id,
+      );
+      assert.deepEqual(errors, [], id);
+    };
+    await p.goto(base);
+    await p.locator('#login').waitFor();
+    await check('login');
+    if (process.env.QA_CAPTURE)
+      await p.screenshot({ path: '/tmp/auth' + width + '.png' });
+    await p.goto(base + '/arcade/');
+    await p.locator('#cards .game-card').first().waitFor();
+    assert.equal(await p.locator('#cards .game-card').count(), 60);
+    assert.equal(await p.locator('#cards a').count(), 7);
+    await check('catalog');
+    if (process.env.QA_CAPTURE)
+      await p.screenshot({ path: '/tmp/gallery' + width + '.png' });
+    await p.fill('#search', 'chess');
+    assert.equal(await p.locator('#cards .game-card').count(), 1);
+    await p.fill('#search', '');
+    if (width === 360 || process.env.QA_FULL) {
+      for (const { id, number: n } of catalog.slice(7)) {
+        console.log(width, id);
+        await p.locator('#cards [data-open="' + id + '"]').tap();
+        await p.locator('#stage > *').first().waitFor();
+        await check(id);
+        if (await p.locator('canvas').count()) {
+          await p.getByRole('button', { name: 'Start', exact: true }).tap();
+          await p.locator('canvas').tap({ position: { x: 83, y: 75 } });
+          const b = p.locator('#controls button').nth(2);
+          if (await b.count()) await b.tap();
+          if ((await p.locator('.result').count()) === 0)
+            await p.getByRole('button', { name: 'Pause', exact: true }).tap();
+        } else if (n === 16) {
+          const cells = p.locator('.matrix button');
+          await cells.nth(52).tap();
+          await cells.nth(36).tap();
+          assert.match(await p.locator('#stats').innerText(), /black/i);
+        } else if (n === 34) {
+          for (let word of ['BALL', 'AREA', 'LEAD', 'LADS']) {
+            await p.fill('#controls input', word);
+            await p.getByRole('button', { name: 'Submit', exact: true }).tap();
+          }
+          await p.locator('.result').waitFor();
+        } else if (n === 35) {
+          await p.fill('#controls input', 'crane');
+          await p.getByRole('button', { name: 'Submit', exact: true }).tap();
+        } else if (n === 18 || n === 20) await p.getByText('Roll die').tap();
+        else if (n === 31 || n === 43)
+          await p.getByRole('button', { name: '↑', exact: true }).tap();
+        else if (n === 21) await p.locator('.hint').first().tap();
+        else if (n === 52) {
+          await p.locator('.matrix button').nth(8).tap();
+          await p.locator('.matrix button').nth(2).tap();
+        } else {
+          const first = p
+            .locator('#stage button:enabled,#controls button:enabled')
+            .first();
+          if (await first.count()) await first.tap();
+        }
+        await check(id);
+        await p.locator('#restart').tap();
+        await p.locator('#stage > *').first().waitFor();
+        await check(id);
+        await p.locator('#back').tap();
+        await p.locator('#lobby').waitFor();
+      }
+    }
+    await p.close();
+  }
+  assert.deepEqual(errors, []);
+});

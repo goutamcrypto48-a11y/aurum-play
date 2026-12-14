@@ -3,6 +3,7 @@ import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.
 import {render,sections} from './panel.mjs';
 import {centerPanel} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
+let requestedGame=staff?null:location.hash.match(/^#play=(wingo|fived|k3|trx|motorace|sum|tictactoe)$/)?.[1];
 const callback=readEmailCallback(location.search,location.hash,staff);
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
@@ -46,8 +47,8 @@ function message(text,error=false){status.textContent=text;status.dataset.error=
 function signedOut(){
   lastStoreRead=0;
   confirmEmail=undefined;recovery=false;
-  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
-  document.body.classList.remove('night','reduced');roomScreen(false);
+  lastStoreRead=0;clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
+  document.body.classList.remove('night','reduced','light');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
   $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
@@ -104,6 +105,11 @@ async function load(){
     fill(await api.readProfile());
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
     api.live(signal,updateNetwork);
+    if(requestedGame){
+      tab=requestedGame==='tictactoe'?'Friends':'Games';
+      selected=tab==='Games'?requestedGame:null;
+      requestedGame=null;
+    }
   }
   draw();
 }
@@ -263,7 +269,7 @@ function draw(){
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
     a.download='practice-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
-  if($('theme'))$('theme').onclick=()=>document.body.classList.toggle('night');
+  if($('theme'))$('theme').onclick=()=>document.body.classList.toggle('light');
   if($('remind'))$('remind').onclick=()=>{
     clearInterval(reminder);reminder=setInterval(()=>message('You’ve played another 20 minutes. Take a break and stretch.'),1200000);
     message('Break reminders are on for this session.');
