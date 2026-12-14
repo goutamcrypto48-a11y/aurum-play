@@ -1,3 +1,17 @@
+# 14 December 2026 · Authenticated UPI checkout on staging
+
+[Checkout behavior, source mapping, activation dependencies and rollback](docs/UPI-CHECKOUT-2026-12-14.md)
+
+- [Player preview](https://aurum-play-16xsfsw4n-goutamcrypto48-7992.vercel.app/) · integration/review-upi · 20ef9c718a907bae0cf1e9a118f96732306f10ee
+- [Paused staff preview](https://aurum-play-nivw6t1pl-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · aeb282d3e3a734850876adafdd1987b1ee444898
+- Both protected Vercel previews reached READY for the commits above. Checked player health, checkout module, Supabase project reference, staff health and the paused staff notice. Documentation commits leave the app unchanged. No production promotion.
+- Ported checkout from gamecoin-gateway cd4334ab8fb00958c7f16989146c62b680d76981 into the existing 72-game player app. The external Lovable database and game copy were left separate. No game rules or outcomes changed.
+- Supabase xjhikjtwxucpzewlferh has 20 migrations. Installed 20261214155113_lovable_upi_checkout after a rollback rehearsal. The trimmed migration text matches the installed hash fc771d70f1d9baefa01780462a30766e. All six auth preflight checks passed. python qa/anonymous.py returned HTTP 401 on 13/13 protected RPCs including practice_upi. Hosted counts after installation were 2 players, 0 staff, 0 verified TOTP factors, 0 orders and 0 configured native merchants. Store readiness remains false.
+- npm run verify passed 159/159 tests, customer checks, customer build and reproducible preview. npm run build:player and npm run build:staff passed. npm run test:db passed 60/60 in disposable PostgreSQL. npm run test:browser passed 13/13 in Chromium with isolated Auth transport and migrated PostgreSQL. The new checkout test covered widths 320, 360, 390, 768 and 1280. ZBar decoded a screenshot of the synthetic QR and matched the UPI app URI byte for byte.
+- The initial focused browser run timed out on Start playing under parallel load. An isolated rerun passed. The first full run timed out waiting for Approved because the enabled native store returns an empty destination string. Corrected the response validation, retained rejection of external destinations and reran the complete suite successfully.
+- npm run test:concurrency passed on a disposable cluster, including 10 concurrent UPI opens producing one order, two players submitting one reference, and 8 reads racing 8 deliveries producing one receipt. The new reconciler test accepted a signed matching pair and left a mismatched reference pending. These are synthetic results. No live money was moved.
+- Remaining work includes a verified recipient and independent receipt and approval sources, live reconciliation configuration and acceptance, separate staff enrollment with MFA, real-device and account checks, and production release review. The owner reserved real two-player testing. No OTP, billing change or added spend. Roll back to the preceding protected previews below and keep payment intake closed. Preserve all ledger and migration history.
+
 # 14 December 2026 · 72 games and new play screens
 
 - [Protected player](https://aurum-play-7x7hyfqtn-goutamcrypto48-7992.vercel.app/) · [Arcade](https://aurum-play-7x7hyfqtn-goutamcrypto48-7992.vercel.app/arcade/) · integration/review-upi · 850724334e2d333884bc499fdbab63eb62f3135b
