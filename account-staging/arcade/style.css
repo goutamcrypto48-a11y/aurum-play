@@ -216,3 +216,7 @@ body{background:#0c0a12;color:var(--ink)}.top,.game-card,.side-card,.play-surfac
 #stage.stage-prism-wheel~#controls button.primary{background:#ffca58;color:#322000}
 .game-66 button[aria-pressed=true],.game-70 button[aria-pressed=true]{box-shadow:inset 0 -5px 0 #ffca58}
 @media(max-width:370px){.club-field.game-62,.club-field.game-66{gap:5px;padding:8px 3px}.club-field.game-62 button,.club-field.game-66 button{font-size:13px;padding-inline:0}}
+
+/* Read instructions before playing without covering the interactive board. */
+#guide-title:focus{outline:2px solid #b9924e;outline-offset:5px;border-radius:4px}.game-top button{white-space:normal}.game-top #guide-button{line-height:1.2}.game-top #guide-button[aria-expanded=true]{border-color:#d4ae6b}.game-aside.expanded{scroll-margin-top:12px}
+@media(max-width:370px){.game-top{gap:5px}.in-game .game-top button{font-size:.76rem;padding:7px 8px;min-height:44px}.game-aside.expanded .side-card{padding:14px}}
