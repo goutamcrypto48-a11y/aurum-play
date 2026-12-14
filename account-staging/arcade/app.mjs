@@ -714,7 +714,7 @@ function render() {
       );
       msg(
         s.phase === 'watch'
-          ? 'Watch the sequence.'
+          ? (s.lit<0?'Watch the sequence.':'Watch signal '+['A','B','C','D'][s.lit]+'.')
           : s.phase === 'input'
             ? 'Repeat the sequence: ' + s.index + '/' + s.seq.length
             : s.phase === 'next'
@@ -830,6 +830,11 @@ function render() {
   }
   if(summary&&!s.reported)logRound(summary);
   s.reported=!!summary;
+  // The original eight skill games share a clear replay affordance. Keep the
+  // game's existing undo and next-word controls available where applicable.
+  if(summary&&['memory','merge','slide','connect','target'].includes(active.id)){
+    controls.insertAdjacentHTML('beforeend',btn('replay','Play again','replay','class="primary"'));
+  }
   stage.innerHTML = h;
   if (focus) {
     const f = [
@@ -866,6 +871,7 @@ function patternRound() {
 }
 function action(a, b) {
   if (!active) return;
+  if(a==='replay'){start(active.id);return;}
   const i = Number(b?.dataset?.i);
   beep();
   switch (a) {
