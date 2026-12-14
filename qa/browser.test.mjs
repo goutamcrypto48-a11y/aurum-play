@@ -70,6 +70,7 @@ async function open(name,width,isStaff=false,firstFactor=false){
      if(path.endsWith('/practice_club'))return reply((await pg.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_review'))return reply((await pg.as(name,'select public.staff_review($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/staff_access'))return reply((await pg.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_payments'))return reply((await pg.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
@@ -199,6 +200,8 @@ test('authorized grant, rejection notification, hold release and safe support re
  const code=(await pg.hub('eve')).player.code;
  await click(s,'Settlements');await visible(s,'No settled purchases or reversals.');await click(s,'Latest entries');await visible(s,'Gateway reconciliation is offline.');
  await click(s,'Customers');await field(s,'search',code);await click(s,'Search');await visible(s,'Updated.');
+ await click(s,'Game history');await visible(s,'Completed solo rounds');
+ await visible(s,'Saved puzzle levels');await click(s,'Back to players');
  await s.locator('form[data-act=grant]').first().waitFor({state:'attached'});
  const grant=s.locator('form[data-act=grant]').filter({has:s.locator('input[value="'+code+'"]')});
  await grant.locator('..').locator('summary').click();
@@ -476,6 +479,14 @@ test('coin selection never pays, owner order history, staff finance review, usag
  await s.locator('.statement input').setInputFiles({name:'entry.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
  await visible(s,'Order already processed');await viewport(s);
  assert.equal(await s.locator('.statement').innerText().then(t=>t.includes('000111222333')),false);
+ await s.locator('summary').filter({hasText:'Hold purchased coins'}).first().click();
+ await s.locator('form[data-order] input').first().fill('Payment review case');
+ await click(s,'Confirm hold');await visible(s,'Under review');
+ assert.equal((await pg.hub('alice')).player.coins,0);
+ await s.locator('summary').filter({hasText:'Release order hold'}).first().click();
+ await s.locator('form[data-order] input').first().fill('Receipt matching confirmed');
+ await click(s,'Confirm release');await visible(s,'Hold purchased coins');
+ assert.equal((await pg.hub('alice')).player.coins,199);
  await click(s,'Settlement ledger');await visible(s,'Linked reversal');await click(s,'Orders and duplicate alerts');await visible(s,'Reconciliation');
 });
 

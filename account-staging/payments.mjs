@@ -131,7 +131,7 @@ export function downloadRows(d) {
     ...d.rows.slice(0, 25).map((r) => fields.map((k) => cell(r[k])).join(',')),
   ].join('\r\n');
 }
-export function showPayments(root, d, query, navigate, previous) {
+export function showPayments(root, d, query, navigate, previous, review) {
   const { section, filter, staff, summary: s } = d;
   const entries = d.rows.slice(0, 25);
   const buttons = [
@@ -195,6 +195,11 @@ export function showPayments(root, d, query, navigate, previous) {
       ) => `<article class="payment-line"><div class="row"><b>${paymentState(r.state)}</b>
  ${section === 'alerts' ? '' : '<strong>' + r.coins.toLocaleString('en-IN') + ' coins' + (section === 'orders' ? ' · ' + price(r.paise / 100) : '') + '</strong>'}</div>
  <small>${when(r.at)}</small><p>${section === 'usage' ? 'Extended Sum Sprint · fixed access fee' : messages[r.state]}</p>
+ ${r.state==='pending'&&r.reference_received===true?'<p>Reference received. Waiting for independent confirmation.</p>':''}
+ ${r.held===true?'<p role="status"><b>Under review</b> · Coins from this order are unavailable. Contact support with your order ID.</p>':''}
+ ${staff && review && section==='orders' && r.state==='approved' && Number.isSafeInteger(r.review_revision)?
+   '<details><summary>'+(r.held?'Release order hold':'Hold purchased coins')+'</summary><p>This affects only the original purchase. It cannot post a refund or change free points.</p>'+
+   '<form data-order="'+esc(r.id)+'"><label>Audit reason<input name="reason" required minlength="5" maxlength="220"></label><button>Confirm '+(r.held?'release':'hold')+'</button></form></details>':''}
  ${r.delayed ? '<p>Confirmation is delayed. Contact support with the order ID if needed.</p>' : ''}
  <details><summary>Record details</summary>
  <p>${section === 'usage' ? 'Session' : 'Order'} · ${esc(r.order_id || r.id)}</p>
@@ -224,6 +229,17 @@ export function showPayments(root, d, query, navigate, previous) {
  ${previous ? '<button id="pay-newer">Newer</button>' : ''}${d.rows.length > 25 ? '<button id="pay-older">Older</button>' : ''}
  </div>${staff ? '<button data-return="Settlements" class="secondary">Settlement ledger</button>' : '<button data-return="Wallet" class="secondary">Back to wallet</button>'}`,
     );
+  if(staff && review)for(const form of root.querySelectorAll('form[data-order]')){
+    const row=entries.find(x=>x.id===form.dataset.order);
+    let last, key;
+    form.onsubmit=e=>{
+      e.preventDefault();
+      const reason=form.elements.reason.value.trim();
+      if(reason!==last){key=crypto.randomUUID();last=reason}
+      review(row.held?'release':'hold',{order_id:row.id,purchase_id:row.purchase_id,
+        code:row.player,revision:row.review_revision,reason},key);
+    };
+  }
   if(staff && section==='orders' && entries.length){
     const page=root.firstElementChild;
     import('./statement.mjs').then(({statementPanel})=>{

@@ -49,6 +49,7 @@ function purchasedAccess(d,showSkill=false){
  '<p>Payment store disconnected. No new purchases can be made.</p>'+
  (!showSkill?'<button data-tab="Payments" class="secondary">Coin packs and payment history</button>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
+ (Number.isSafeInteger(d.store_held)&&d.store_held>0?'<p role="status">'+d.store_held+' purchased coins under review. The available balance excludes this amount. Check Payments for the original order.</p>':'')+
  (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');
  if(!showSkill)return card('Purchased balance',html+history);
  html+='<h3>Extended Sum Sprint</h3><p>Ten addition questions · fixed cost of 1 purchased coin per session. The score does not grant coins or affect free practice rewards.</p>';

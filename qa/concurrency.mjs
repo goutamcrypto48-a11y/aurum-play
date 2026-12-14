@@ -109,6 +109,22 @@ try{
  const check=await pool.query('select count(*)::int as n from aurum.payment_orders where owner_id=$1',[identities.alice.id]);
  assert.equal(check.rows[0].n,1);
  console.log('PASS: one pending order from 14 deliveries, 10 competing new orders held');
+ const reviewOrder=orderFor((await hub('eve')).player.code);
+ await openOrder(pool,reviewOrder);
+ const reviewed=proof(reviewOrder);
+ assert.equal(await post(pool,reviewed),'approved');
+ const holdBody={code:reviewOrder.player,order_id:reviewOrder.id,purchase_id:reviewed.id,revision:0,reason:'Isolated settlement review'};
+ const review=(verb,payload)=>as('super','select public.staff_review($1,$2,$3) as r',[verb,crypto.randomUUID(),JSON.stringify(payload)]);
+ const holds=await Promise.allSettled(many(8,()=>review('hold',holdBody)));
+ assert.equal(holds.filter(r=>r.status==='fulfilled').length,1);
+ assert(holds.filter(r=>r.status==='rejected').every(r=>r.reason.code==='PT409'));
+ assert.equal(await balance(),200);
+ const back=proof({...reviewOrder,purchaseId:reviewed.id},{kind:'reversal',original_id:reviewed.id});
+ const race=await Promise.allSettled([review('release',{...holdBody,revision:1}),post(pool,back)]);
+ assert.equal(race[1].value,'reversed');
+ if(race[0].status==='rejected')assert.match(race[0].reason.message,/Original approved receipt required/);
+ assert.equal(await balance(),200);
+ console.log('PASS: one hold across eight attempts, no second deduction after simultaneous release and reversal');
  const clients=await Promise.all(many(100,()=>pool.connect()));clients.forEach(c=>c.release());
  const started=performance.now();
  const times=await Promise.all(many(100,async()=>{

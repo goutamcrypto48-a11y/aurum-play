@@ -13,7 +13,7 @@
     "customer:check": "npm --prefix source-import run check",
     "customer:build": "npm --prefix source-import run build",
     "verify": "npm test && npm run customer:check && npm run customer:build && node scripts/verify-preview.mjs",
-    "test:db": "node --test qa/hub.test.mjs qa/challenges.test.mjs qa/live.test.mjs qa/cup.test.mjs qa/timers.test.mjs qa/store-review.test.mjs qa/club.test.mjs qa/payments.test.mjs qa/gamecoin.test.mjs qa/directory.test.mjs qa/order.test.mjs",
+    "test:db": "node --test qa/hub.test.mjs qa/challenges.test.mjs qa/live.test.mjs qa/cup.test.mjs qa/timers.test.mjs qa/store-review.test.mjs qa/club.test.mjs qa/payments.test.mjs qa/gamecoin.test.mjs qa/directory.test.mjs qa/order.test.mjs qa/order-review.test.mjs",
     "staff:staging": "node account-staging/server.mjs --staff",
     "build:player": "node scripts/build-hub.mjs",
     "build:staff": "node scripts/build-hub.mjs --staff",

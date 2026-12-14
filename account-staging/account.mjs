@@ -21,10 +21,29 @@ function reviewPage(before){
     data={...data,report};tab='Settlements';draw();
   })
 }
-function paymentPage(query={},stack=[]){
+function monitorPlayer(code,cursors=[null]){
+ if(!staff||!['moderator','super'].includes(data.role))return;
+ run(async()=>{
+   const before=cursors.at(-1),payload=before?{code,before}:{code};
+   const view=await api.hub('games',payload,undefined,'oversight');
+   const root=$('content'), {gameHistory}=await import('./panel.mjs');
+   root.innerHTML=gameHistory(view,cursors.length>1);
+   root.querySelector('[data-users]').onclick=()=>draw();
+   root.querySelector('[data-monitor-refresh]').onclick=()=>monitorPlayer(code);
+   const older=root.querySelector('[data-older]'),newer=root.querySelector('[data-newer]');
+   if(older)older.onclick=()=>monitorPlayer(code,[...cursors,view.rounds[24].id]);
+   if(newer)newer.onclick=()=>monitorPlayer(code,cursors.slice(0,-1));
+   root.scrollIntoView({block:'start'});
+ });
+}
+function paymentPage(query={},stack=[],change=null){
  if(staff&&!['super','finance'].includes(data?.role))return;
  run(async()=>{
    const {showPayments,validateHistory}=await import('./payments.mjs');
+   if(change){
+     if(!staff||data.role!=='super')throw Error('Administrator required.');
+     await api.hub(...change,'oversight');
+   }
    const snapshot=await api.hub('read',query,undefined,'payments');
    if(!validateHistory(snapshot,staff,query))throw new Error('Payment history unavailable. Please retry.');
    puzzleView=null;tab='Payments';navigation();$('settings').hidden=roomPanel.hidden=true;updateNetwork(live);
@@ -32,7 +51,7 @@ function paymentPage(query={},stack=[]){
    showPayments(root,snapshot,query,(next,direction)=>{
      const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
      paymentPage(next,pages);
-   },stack.at(-1));
+   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null);
    const back=root.querySelector('[data-return]');
    back.onclick=()=>go(back.dataset.return);
  });
@@ -261,6 +280,7 @@ function draw(){
   };
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+  if(staff)el.querySelectorAll('[data-monitor]').forEach(b=>b.onclick=()=>monitorPlayer(b.dataset.monitor));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
     style=0;selected=b.dataset.game;pick=undefined;tab='Games';draw();
     el.querySelector('.arena')?.scrollIntoView({block:'start'});
