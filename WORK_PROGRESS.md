@@ -1,3 +1,18 @@
+# 14 December 2026 · Direct UPI post-audit checkout
+
+[Current behavior, manual review and release conditions](docs/UPI-CHECKOUT-2026-12-14.md). This entry supersedes earlier provider-only checkout notes.
+
+- [Protected player](https://aurum-play-mcwtetdsi-goutamcrypto48-7992.vercel.app/#wallet) · integration/review-upi · b6d876283449773521c81c4b86b3b21684365a73
+- [Paused staff notice](https://aurum-play-bvn26i6rr-goutamcrypto48-7992.vercel.app/) · integration/verified-staff · 4e0b819621eda5e6748a03cc4e3c7c83f682feb9
+- Both UI deployments reached READY for the listed SHAs. Checked the protected player health, wallet module with Buy Coins (UPI QR), staging reference, staff health and paused notice. The follow-up commit contains the reviewer requirement, tests and documentation. No production promotion.
+- Supabase xjhikjtwxucpzewlferh has 22 migrations. Installed 20261214160439_direct_upi_post_audit and 20261214160834_require_direct_reviewer after rollback rehearsals. Both migration text hashes match. Six hosted auth preflight checks passed. python qa/anonymous.py saw 14/14 denials including review_coin_purchase. No account, payment or OTP was used.
+- Direct mode posts a provisional balance once, confirms without double counting, supports authenticated reversals and disables future instant access after a rejection. Staff decisions require a reason and AAL2. Sync is bound to the signed-in player reference. The prior signed-receipt mode retains separate accounting. No gateway webhook or third-party aggregator is required for direct orders.
+- Automatic approval review rejected applying a recipient taken from the browser and enabling live credits with no enrolled reviewer. No merchant was stored. The owner then required separate staff and MFA before enabling collection. Hosted staff, verified TOTP, merchant, order and direct event counts were zero. The final readiness check returned false. The public recipient ID and payee name still require direct owner confirmation. No OTP, private banking data or credential should be shared.
+- Next owner step is a separate verified Auth account under Supabase Authentication → Users. Then provision the authorized role, restore the protected staff console, complete authenticator enrollment privately, verify the review flow and confirm the intended recipient before activating. No automatic activation is scheduled.
+- npm run verify passed 159/159 with the customer build and reproducibility check. npm run build:player and npm run build:staff passed. npm run test:db passed 63/63. npm run test:browser passed 14/14 with synthetic Auth and disposable PostgreSQL. npm run test:concurrency passed, including 12 duplicate direct submissions and 8 racing review decisions, one advance and one reversal. No live transfer has been tested.
+- Initial failures included a missing manual evidence path in the order transition trigger, a provider fixture calling direct sync, a shared staff rate limit, and a local shutdown race. Added a manual-decision check only for direct orders, scoped sync, isolated the review fixture and used graceful database shutdown. The TOTP-negative fixture now expects the earlier session rejection. No limits were relaxed.
+- For rollback restore the previous protected previews below. Leave collection disabled and preserve all orders and ledger history. No billing changes or additional spend.
+
 # 14 December 2026 · Authenticated UPI checkout on staging
 
 [Checkout behavior, source mapping, activation dependencies and rollback](docs/UPI-CHECKOUT-2026-12-14.md)

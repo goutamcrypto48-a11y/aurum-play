@@ -7,6 +7,7 @@ import {uid,proof,settings,post} from './payment-fixture.mjs';
 async function init(t){
  const {db,hub,as}=await setup(); t.after(()=>db.close());
  await fixtureMerchant(db);
+ await db.exec("insert into auth.mfa_factors(user_id,status) select id,'verified' from aurum.staff where role in ('super','finance')");
  await db.query('update aurum.upi_merchant set direct_enabled=true');
  for(const who of ['alice','bob'])await hub(who,'accept',{version:'practice-v1'});
  const rpc=fn=>async(who,act,p={},key=uid(),claims={})=>(await as(who,'select public.'+fn+'($1,$2,$3) r',[act,key,JSON.stringify(p)],claims))[0].r;
@@ -32,7 +33,7 @@ test('direct UPI posts one provisional entry, isolated sync, MFA audit, decline 
  assert.ok(!JSON.stringify(row).includes(utr));
  const p={id,reason:'Missing from statement'};
  for(const who of ['bob','support','alice'])await assert.rejects(review(who,'reject',p),/MFA/);
- await assert.rejects(review('finance','reject',p,uid(),{aal:'aal1'}),/MFA/);
+ await assert.rejects(review('finance','reject',p,uid(),{aal:'aal1'}),/Verified session required/);
  await assert.rejects(review('super','confirm',{...p,utr:'987654321098'}),/match/);
  const k=uid();
  assert.equal((await review('super','reject',p,k)).change,-500);
@@ -65,4 +66,16 @@ test('confirmation never doubles coins and reversal after skill use preserves sh
  assert.equal(after.player.practice,a.player.practice);
  assert.equal((await history('super','read')).summary.difference,0);
  assert.equal((await history('bob','read')).rows[0].state,'reversed');
+});
+test('collection closes automatically if no eligible separate TOTP reviewer remains',async t=>{
+ const {db,upi}=await init(t);
+ await db.query("update auth.mfa_factors set status='unverified'");
+ assert.equal((await upi('alice','read')).enabled,false);
+ await assert.rejects(upi('alice','open',{coins:200}),/unavailable/);
+ await db.query("update auth.mfa_factors set status='verified',factor_type='phone'");
+ assert.equal((await upi('alice','read')).enabled,false);
+ await db.query("update auth.mfa_factors set factor_type='totp'");
+ assert.equal((await upi('alice','read')).enabled,true);
+ await db.query("update auth.users set banned_until=now()+interval '1 day' where id in (select id from aurum.staff)");
+ assert.equal((await upi('alice','read')).enabled,false);
 });
