@@ -38,7 +38,7 @@ export function quantity(text) {
 function price(n) {
   return '₹' + n.toLocaleString('en-IN');
 }
-const orderPicker = () =>
+const orderPicker = (direct) =>
   card(
     'UPI · Choose a coin pack',
     `
@@ -48,7 +48,7 @@ const orderPicker = () =>
  <output id="coin-estimate" aria-live="polite"></output>
  <small>Minimum 200 · Maximum 1,00,000 · ₹1 per coin. </small>
  <button type="button" id="upi-review">Review UPI order</button>
- <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. A reference number alone cannot issue them. Only an independently confirmed receipt and a matching approval count. No transfer, wagering, withdrawal or Compound use.</p></details>`,
+ <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. ${direct?'Eligible accounts receive provisional coins after UTR submission. Invalid claims are reversed and lose future instant credit.':'Payment must be verified and approved.'} No transfer, wagering, withdrawal or Compound use.</p></details>`,
   );
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export function validateHistory(d, staff, query) {
@@ -132,7 +132,18 @@ export function downloadRows(d) {
     ...d.rows.slice(0, 25).map((r) => fields.map((k) => cell(r[k])).join(',')),
   ].join('\r\n');
 }
-export function showPayments(root, d, query, navigate, previous, review) {
+function directText(r){
+ const label={advance:'Provisional coins added. Awaiting manual review.',deferred:'Awaiting manual review. No coins added.',confirm:'Merchant confirmed receipt.',reject:'Rejected. Any provisional coins were removed.',revoke:'Payment reversed. The original credit was removed.'};
+ return (label[r.audit]||'Check order status.')+' · UTR ending '+esc(r.ending);
+}
+function reviewForm(r){
+ if(!['approved','pending'].includes(r.state))return '';
+ const form=(act,label)=>'<details><summary>'+label+'</summary><form data-direct="'+act+'" data-id="'+esc(r.id)+'">'+
+  (act==='confirm'?'<label>Full UTR from the matching bank credit<input name="utr" required autocomplete="off" inputmode="numeric" pattern="[0-9]{12}" maxlength="12"></label>':'<p>This action removes any credited coins and blocks future instant credits.</p>')+
+  '<label>Review reason (omit UTR)<input name="reason" required minlength="5" maxlength="220"></label><label class="check"><input type="checkbox" required> I checked this order, amount and receiving statement.</label><button>Record '+act+'</button></form></details>';
+ return r.state==='approved'?form('revoke','Revoke credited coins'):form('confirm','Confirm received payment')+form('reject','Reject UTR');
+}
+export function showPayments(root, d, query, navigate, previous, review, audit) {
   const { section, filter, staff, summary: s } = d;
   const entries = d.rows.slice(0, 25);
   const buttons = [
@@ -174,9 +185,10 @@ export function showPayments(root, d, query, navigate, previous, review) {
   const totals = staff
     ? card(
         'Reconciliation',
-        `<p>Recorded orders and ledger entries. Live provider reconciliation is off.</p>
+        `<p>Recorded orders and ledger entries. Direct UPI decisions require a check against the receiving account.</p>
  <div class="metrics">${[
    ['Pending', s.pending],
+   ['Provisional coins', s.provisional??0],
    ['Delayed', s.unresolved],
    ['Approved', s.approved],
    ['Refunds & reversals', s.returns],
@@ -195,10 +207,11 @@ export function showPayments(root, d, query, navigate, previous, review) {
         r,
       ) => `<article class="payment-line"><div class="row"><b>${paymentState(r.state)}</b>
  ${section === 'alerts' ? '' : '<strong>' + r.coins.toLocaleString('en-IN') + ' coins' + (section === 'orders' ? ' · ' + price(r.paise / 100) : '') + '</strong>'}</div>
- <small>${when(r.at)}</small><p>${section === 'usage' ? 'Extended Sum Sprint · fixed access fee' : messages[r.state]}</p>
- ${r.state==='pending'&&r.reference_received===true?'<p>Reference received. Waiting for independent confirmation.</p>':''}
+ <small>${when(r.at)}</small><p>${section === 'usage' ? 'Extended Sum Sprint · fixed access fee' : r.direct?directText(r):messages[r.state]}</p>
+ ${r.direct&&staff&&audit?reviewForm(r):''}
+ ${!r.direct&&r.state==='pending'&&r.reference_received===true?'<p>Reference received. Waiting for independent confirmation.</p>':''}
  ${r.held===true?'<p role="status"><b>Under review</b> · Coins from this order are unavailable. Contact support with your order ID.</p>':''}
- ${staff && review && section==='orders' && r.state==='approved' && Number.isSafeInteger(r.review_revision)?
+ ${staff && review && !r.direct && section==='orders' && r.state==='approved' && Number.isSafeInteger(r.review_revision)?
    '<details><summary>'+(r.held?'Release order hold':'Hold purchased coins')+'</summary><p>This affects only the original purchase. It cannot post a refund or change free points.</p>'+
    '<form data-order="'+esc(r.id)+'"><label>Audit reason<input name="reason" required minlength="5" maxlength="220"></label><button>Confirm '+(r.held?'release':'hold')+'</button></form></details>':''}
  ${r.delayed ? '<p>Confirmation is delayed. Contact support with the order ID if needed.</p>' : ''}
@@ -219,10 +232,10 @@ export function showPayments(root, d, query, navigate, previous, review) {
           ? 'No payment orders recorded.'
           : 'No orders with this status.';
   root.innerHTML =
+    (!staff && section === 'orders' && !query.before ? orderPicker(d.direct) : '') +
     card(staff?'UPI inquiries':'Already paid?',
-     '<button id="report-utr">'+(staff?'Review UTR reports':'Report UTR')+'</button><p>For past transactions only. No new payments.</p>') +
+     '<button id="report-utr">'+(staff?'Review UTR reports':'Report UTR')+'</button><p>For older transfers without an order. Submit a new UTR on its own UPI order.</p>') +
     totals +
-    (!staff && section === 'orders' && !query.before ? orderPicker() : '') +
     card(
       staff ? 'Payment activity' : 'Your payment activity',
       `<div class="row">${tabs}</div>${filters}
@@ -232,6 +245,13 @@ export function showPayments(root, d, query, navigate, previous, review) {
  ${previous ? '<button id="pay-newer">Newer</button>' : ''}${d.rows.length > 25 ? '<button id="pay-older">Older</button>' : ''}
  </div>${staff ? '<button data-return="Settlements" class="secondary">Settlement ledger</button>' : '<button data-return="Wallet" class="secondary">Back to wallet</button>'}`,
     );
+  if(staff&&audit)for(const f of root.querySelectorAll('form[data-direct]')){
+   const key=crypto.randomUUID();
+   f.onsubmit=e=>{
+    e.preventDefault();
+    audit(f.dataset.direct,{id:f.dataset.id,...Object.fromEntries(new FormData(f))},key);
+   };
+  }
   if(staff && review)for(const form of root.querySelectorAll('form[data-order]')){
     const row=entries.find(x=>x.id===form.dataset.order);
     let last, key;

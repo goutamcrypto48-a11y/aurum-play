@@ -4,14 +4,14 @@
 -- real email delivery, password recovery, two-player isolation and staff TOTP
 -- still require acceptance tests using approved identities.
 with expected_rpc(name) as (
-  values ('practice_upi'), ('practice_utr_inquiry'), ('staff_review'), ('staff_access'), ('practice_payments'), ('practice_club'), ('practice_activity'), ('practice_center'), ('practice_challenge'),
+  values ('review_coin_purchase'), ('practice_upi'), ('practice_utr_inquiry'), ('staff_review'), ('staff_access'), ('practice_payments'), ('practice_club'), ('practice_activity'), ('practice_center'), ('practice_challenge'),
          ('practice_cup'), ('practice_store'), ('staff_store_report'), ('practice_hub'),
          ('practice_room_action'), ('practice_staff_eligible'), ('staff_hub')
 ), exposed_rpc as (
   select p.oid, p.proname, p.prosecdef
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and
-    (p.proname like 'practice_%' or p.proname in ('staff_hub','staff_store_report','staff_access','staff_review'))
+    (p.proname like 'practice_%' or p.proname in ('staff_hub','staff_store_report','staff_access','staff_review','review_coin_purchase'))
 ), app_tables as (
   select c.oid, c.relrowsecurity, n.nspname
   from pg_class c join pg_namespace n on n.oid = c.relnamespace

@@ -18,7 +18,7 @@ function start(name){
 }
 async function stop(){
  if(!active)return;
- await pool.end();run('pg_ctl','-D',active,'-m','fast','-w','stop');active=null;
+ await pool.end();run('pg_ctl','-D',active,'-m','smart','-w','stop');active=null;
 }
 const txApi=c=>({exec:s=>c.query(s),query:(s,args)=>c.query(s,args)});
 try{
@@ -172,6 +172,17 @@ try{
  const signed=proof({id:win.id,player:(await hub(w)).player.code,merchant:settings.merchant,coins:500,created_at:new Date().toISOString()},{utr:'990000111222'});
  await Promise.all([...many(8,()=>upi(w,'read',{})),...many(8,()=>post(pool,signed))]);
  assert.equal((await pool.query('select count(*)::int as n from aurum.payment_receipts where order_id=$1',[win.id])).rows[0].n,1);
- await pool.query("create or replace function aurum.store_ready() returns boolean language sql stable set search_path='' as $$ select false $$");
+ await pool.query("update aurum.upi_merchant set direct_enabled=true");
+ const native=await upi('alice','open',{coins:500}),utr='901234560000';
+ const old=(await hub('alice')).player.coins;
+ const submits=await Promise.all(many(12,()=>upi('alice','submit',{id:native.id,utr})));
+ assert.ok(submits.every(r=>r.audit==='advance'));
+ assert.equal((await hub('alice')).player.coins,old+500);
+ const decisions=await Promise.allSettled(many(8,i=>as(i%2?'finance':'super',
+   "select public.review_coin_purchase('reject',$1,$2) r",[crypto.randomUUID(),JSON.stringify({id:native.id,reason:'No incoming payment'})])));
+ assert.equal(decisions.filter(r=>r.status==='fulfilled').length,1);
+ assert.ok(decisions.every(r=>r.status==='fulfilled'||r.reason.code==='PT409'));
+ const audited=await hub('alice');assert.equal(audited.player.coins,old);assert.equal(audited.instant_blocked,true);
+ console.log('PASS: 12 submissions credited once, 8 concurrent reviews reversed once and blocked future advances');
  console.log('PASS: 10 concurrent UPI opens share one order, two claimants share no reference, 8 reads and 8 deliveries settle once');
 }catch(err){console.error(readFileSync(join(root,'server.log'),'utf8').slice(-1200));throw err;}finally{await stop();rmSync(root,{recursive:true,force:true});}

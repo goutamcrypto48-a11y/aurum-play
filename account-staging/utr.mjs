@@ -32,7 +32,7 @@ export function showInquiries(root,d,staff,send,back,page,prior,notice){
  const rows=d.rows.slice(0,25);
  root.innerHTML=card(staff?'UTR review':'Report a previous UPI payment',
   `<button class="secondary" id="utr-back">Back to payments</button>
-   <p class="pay-note">New payments are off. This report cannot issue coins or change your balance.</p>
+   <p class="pay-note">For a new purchase, submit the UTR on its UPI order. This report cannot issue coins or change your balance.</p>
    ${!staff&&!page?submitForm:''}
    <p role="status" id="utr-note">${esc(notice)}</p>`)+
   card(staff?'Submitted references':'My UTR reports',

@@ -3,6 +3,7 @@ import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 sections=[staff?'Overview':'Home'];
+let requestedWallet=!staff&&location.hash==='#wallet';
 let requestedGame=staff?null:location.hash.match(/^#play=(wingo|fived|k3|trx|motorace|sum|tictactoe)$/)?.[1];
 const callback=readEmailCallback(location.search,location.hash,staff);
 if(location.search||location.hash)history.replaceState(null,'','/');
@@ -62,6 +63,11 @@ function inquiryPage(page=null,prior=[],change=null){
   (notice?$('utr-note'):$('utr-back')).scrollIntoView({block:'nearest'});
  });
 }
+function syncWallet(direct=false){
+ return (direct||data?.direct_history?.length)&&data?.store_enabled===true&&data.player?.code
+  ?api.hub('sync',{player:data.player.code},undefined,'store')
+  :api.hub('read',{},undefined,'store');
+}
 function checkoutPage(selected,act='read',payload={},key,previous=null){
  if(staff)return;
  run(async()=>{
@@ -78,8 +84,8 @@ function checkoutPage(selected,act='read',payload={},key,previous=null){
    if(settled)result={enabled:false,order:{...settled,received:true}};
    else throw Error('Check payment history for the latest order status.');
   }
-  if(result.order&&['approved','refunded','reversed'].includes(result.order.state)){
-   data=await api.hub('read',{},undefined,'store');lastStoreRead=Date.now();page=0;
+  if(result.order&&(result.order.audit||['approved','refunded','reversed','rejected'].includes(result.order.state))){
+   data=await syncWallet(result.order.direct===true);lastStoreRead=Date.now();page=0;
   }
   showUpi($('content'),result,selected,(a,p,k)=>checkoutPage(selected,a,p,k,result.order?.id),()=>paymentPage());
  });
@@ -89,8 +95,18 @@ function paymentPage(query={},stack=[],change=null,history=false){
  run(async()=>{
    const {showPayments,validateHistory}=await import('./payments.mjs');
    if(change){
-     if(!staff||data.role!=='super')throw Error('Administrator required.');
-     await api.hub(...change,'oversight');
+     if(!staff)throw Error('Staff access required.');
+     if(['confirm','reject','revoke'].includes(change[0])){
+      try{await api.hub(...change,'audit')}
+      catch(e){
+       if(e.status===422)throw Error('The statement UTR does not match this order.');
+       if(e.status===409)throw Error('Already reviewed. Refresh the order list.');
+       throw e;
+      }
+     }else{
+      if(data.role!=='super')throw Error('Administrator required.');
+      await api.hub(...change,'oversight');
+     }
    }
    const snapshot=await api.hub('read',query,undefined,'payments');
    if(!validateHistory(snapshot,staff,query))throw new Error('Payment history unavailable. Please retry.');
@@ -99,7 +115,7 @@ function paymentPage(query={},stack=[],change=null,history=false){
    showPayments(root,snapshot,query,(next,direction)=>{
      const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
      paymentPage(next,pages);
-   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null);
+   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null,staff?(...args)=>paymentPage(query,stack,args):null);
    const checkout=root.querySelector('#upi-review');
    if(!staff)(history?root.querySelector('[data-kind]'):checkout)?.closest('.panel')?.scrollIntoView({block:'start'});
    if(checkout&&!staff)checkout.onclick=()=>checkoutPage(Number($('coin-count').value));
@@ -135,7 +151,7 @@ function go(name){
   if(!staff&&name==='Wallet'){
     tab=name;draw();
     if(Number.isSafeInteger(data?.player?.coins)&&Date.now()-lastStoreRead>=30000&&!busy){
-      lastStoreRead=Date.now();run(async()=>{data=await api.hub('read',{},undefined,'store');page=0;draw();});
+      lastStoreRead=Date.now();run(async()=>{data=await syncWallet();page=0;draw();});
     }
     return;
   }
@@ -244,6 +260,7 @@ async function load(checkedStaff=false){
     fill(await api.readProfile());
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
     api.live(signal,updateNetwork);
+    if(requestedWallet){tab='Wallet';requestedWallet=false;}
     if(requestedGame){
       tab=requestedGame==='tictactoe'?'Friends':'Games';
       selected=tab==='Games'?requestedGame:null;
@@ -369,7 +386,7 @@ function draw(){
       }else if(action!=='read')throw new Error('Invalid command.');
       const fingerprint=JSON.stringify(['store',action,payload]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
-      data=await api.hub(action,payload,retry.key,'store');retry=null;lastStoreRead=Date.now();page=0;
+      data=action==='read'?await syncWallet():await api.hub(action,payload,retry.key,'store');retry=null;lastStoreRead=Date.now();page=0;
       draw();message(action==='read'?'Purchased balance refreshed.':'Saved.');
     });
   });

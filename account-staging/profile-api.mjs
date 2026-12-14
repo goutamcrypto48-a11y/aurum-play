@@ -180,8 +180,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['upi','practice_upi'],['utr','practice_utr_inquiry'],['oversight','staff_review'],['directory','staff_access'],['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
-    if(!path||(scope==='upi'&&!['read','open','submit','cancel'].includes(action))||(scope==='utr'&&!['submit','read','matched','not_found'].includes(action))||(scope==='oversight'&&!['games','hold','release'].includes(action))||(scope==='directory'&&!['read','assign'].includes(action))||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    const path=new Map([['audit','review_coin_purchase'],['upi','practice_upi'],['utr','practice_utr_inquiry'],['oversight','staff_review'],['directory','staff_access'],['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
+    if(!path||(scope==='audit'&&!['confirm','reject','revoke'].includes(action))||(scope==='upi'&&!['read','open','submit','cancel'].includes(action))||(scope==='utr'&&!['submit','read','matched','not_found'].includes(action))||(scope==='oversight'&&!['games','hold','release'].includes(action))||(scope==='directory'&&!['read','assign'].includes(action))||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action)&&!(action==='sync'&&uuid.test(payload?.player)&&Object.keys(payload).length===1))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       let r;
       try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:scope==='club'&&action!=='review'?{...payload,trail:2}:payload}});}
@@ -190,7 +190,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
         if(e.status===403&&action==='read'&&['player','staff'].includes(scope)&&session===s)clear();
         throw e;
       }
-      if(!r||typeof r!=='object'||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
+      if(!r||typeof r!=='object'||(scope==='audit'&&(r.id!==payload.id||r.state!==({confirm:'approved',reject:'rejected',revoke:'reversed'})[action]||!Number.isSafeInteger(r.change)))||
+        (scope==='store'&&action==='sync'&&r.player?.code!==payload.player)||(scope==='player'&&!r.needsAcceptance&&!uuid.test(r.player?.code))||
         (scope==='oversight'&&(action==='games'?
           (r.code!==payload.code||!Array.isArray(r.rounds)||r.rounds.length>26||!Array.isArray(r.rooms)||r.rooms.length>30||
            !Array.isArray(r.puzzles)||r.puzzles.length>24||!Array.isArray(r.cups)||r.cups.length>30):

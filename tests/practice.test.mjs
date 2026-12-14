@@ -54,10 +54,11 @@ test('player experience has no demo or simulated purchase or new conversion cont
  assert.match(h,/Transaction history/);assert.match(h,/no monetary value/);
 });
 
-test('purchased balance is independent, disconnected, and does not offer checkout or rewards',()=>{
+test('offline wallet offers pack review without a payment destination or reward',()=>{
  const d={settings:{bps:200},player:{practice:100000,promo:100,compound:10000,sandbox:5000,coins:200},store_enabled:false,store:[],requests:[],ledger:[]};
  const h=render(d,'Wallet');assert.match(h,/Purchased coins/);assert.match(h,/>200</);assert.match(h,/Payment store disconnected/);assert.match(h,/Refresh purchased balance/);
- assert.doesNotMatch(h,/data-act="(?:topup|convert)"|Buy coins|http[s]?:\/\//);
+ assert.match(h,/Buy Coins \(UPI QR\)/);
+ assert.doesNotMatch(h,/data-act="(?:topup|convert)"|upi:|http[s]?:\/\//);
  const base={...d,player:{...d.player,coins:0},games:[],stats:{played:0,won:0}};
  const games=render(base,'Games');assert.match(games,/Extended Sum Sprint/);assert.match(games,/fixed cost of 1 purchased coin/);assert.doesNotMatch(games,/data-store="start_skill"/);
  const funded=render({...base,player:{...base.player,coins:1}},'Games');assert.match(funded,/data-store="start_skill"/);assert.match(funded,/The score does not grant coins/);

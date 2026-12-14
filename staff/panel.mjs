@@ -30,7 +30,7 @@ export function render(d,tab){
    if(!finance)return restricted;
    const rows=d.report?.rows;
    if(!Array.isArray(rows)||d.report.enabled!==false)return card('Report unavailable','Reopen Settlements to refresh.');
-   return heading('Purchased coins','Approved content credits and linked reversals. Live collection remains disabled.')+
+   return heading('Purchased coins','Provider receipts and reversals. Review direct UPI orders in Payments.')+
     card('Settlements','<div class="row"><button id="latest-settlements">Latest entries</button>'+
     (rows.length?'<button id="export-settlements">Export this page</button>':'')+'</div>'+
     list(rows.slice(0,25),r=>'<b>'+esc(r.kind==='purchase'?'Approved credit':'Linked reversal')+' · '+esc(r.coins)+' coins</b><p>Player '+esc(r.code)+'</p><small>Approved '+when(r.approved_at)+'</small><p>Entry '+esc(r.id)+'</p><p>Settlement '+esc(r.settlement_id)+'</p>'+(r.original_purchase_id?'<p>Original '+esc(r.original_purchase_id)+'</p>':''),'No settled purchases or reversals.')+
