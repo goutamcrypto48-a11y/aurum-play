@@ -1,8 +1,19 @@
 import {esc,points,when,card,hidden,form,list,metric,refresh} from './shared.mjs';
-export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Payments','Friends','Puzzles','Activity','Inbox','Settings'];
-import {games,gallery,play,choiceLabel,timedPanel} from './practice.mjs';
+export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Payments','Compound','Friends','Puzzles','Activity','Inbox','Settings'];
+import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
+function compoundProgress(d){
+ const a=d.player,t=d.today||d.settings||{},rules=d.settings||{};
+ const validRate=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000;
+ if(![a.practice,a.compound,a.earned].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e12)||!validRate(t.bps)||!validRate(rules.bps)||!Number.isSafeInteger(t.required)||t.required<1||!['login','round','skill'].includes(t.task))
+   return card('Compound','<p>Game progression is temporarily unavailable. Refresh to load the current rules.</p>');
+ const done=Math.max(0,Number(t.task==='login'?!!d.today:t.task==='skill'?t.skill||0:t.rounds||0));
+ const name={login:'Sign in',round:'Complete a solo round',skill:'Solve a Sum Sprint puzzle'}[t.task];
+ const task=card('Daily task','<p>'+name+' · '+done+' / '+t.required+'</p><progress value="'+Math.min(t.required,done)+'" max="'+t.required+'"></progress><p>Resets in <b id="countdown"></b></p>'+
+ (t.paid_at?'<p>Game points credited +'+points(t.reward)+'</p>':rules.paused?'<p>Rewards paused.</p>':done>=t.required&&a.compound?form('claim','','Claim game points'):done>=t.required?'<p>Allocate earned game points first.</p>':tab('Games','Complete task')));
+ return compound(d,task);
+}
 function friends(d){
  return card('Your player ID','<p>'+esc(d.player.code)+'</p>'+form('friend','<label>Friend’s player ID<input name="code" required maxlength="36"></label>','Send request')+refresh)+
  card('Friends & invitations',list(d.invites,inv=>`<button data-room="join" value="${esc(inv)}">Join invited room</button>`,'No room invitations.')+
@@ -72,6 +83,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
  if(view==='Wallet')return banner+purchasedAccess(d);
+ if(view==='Compound')return banner+compoundProgress(d);
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
  if(view==='Games'&&selected)return banner+timedPanel(d.timer)+play(d,selected,level,pick,style)+'<h2>Switch game</h2>'+gallery();
@@ -83,7 +95,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  form('exclude','<label class="check"><input type="checkbox" required>Pause games for 24 hours. I cannot undo this.</label>','Start break'));
  return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Purchased coins: ${purchasedQuantity(d)}. Credits are non-transferable and have no cash redemption.</p><div class="row"><button id="welcome-add">Open wallet</button><button id="welcome-skip">Close</button></div></dialog>
  <section class="lobby-hero"><div><small>PURCHASED COINS</small><h1>${purchasedQuantity(d)}</h1><p>Non-transferable skill access credits</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
- <div class="quick-links">
+ <div class="quick-links"><button data-tab="Compound"><small>Game progression</small><strong>Compound</strong><span>Daily tasks &amp; earned game points</span></button>
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
  <button data-tab="Wallet"><small>Purchased coins</small><strong>${purchasedQuantity(d)}</strong><span>Wallet and payment history</span></button></div>
  <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>`+
