@@ -20,6 +20,8 @@ import {
   words,
   scramble,
   correctWord,
+  readRoundHistory,
+  appendRoundHistory,
 } from './rules.mjs';
 const $ = (id) => document.getElementById(id),
   stage = $('stage'),
@@ -223,10 +225,14 @@ function init(id) {
     }
   }
 }
-$('guide-button').onclick=()=>{
-  const shown=$('game-guide').classList.toggle('expanded');
+function setGuide(shown,focus=false){
+  $('game-guide').classList.toggle('expanded',shown);
   $('guide-button').setAttribute('aria-expanded',String(shown));
-};
+  $('guide-button').textContent=shown?'Close rules':'How to play';
+  if(focus&&shown){$('guide-title').focus({preventScroll:true});$('game-guide').scrollIntoView({block:'nearest'});}
+  else if(focus)$('guide-button').focus({preventScroll:true});
+}
+$('guide-button').onclick=()=>setGuide(!$('game-guide').classList.contains('expanded'),true);
 document.addEventListener('error',e=>{
   const img=e.target;
   if(!(img instanceof HTMLImageElement)||!img.src||img.dataset.retry===img.src)return;
@@ -359,20 +365,20 @@ function cards() {
     else image.src = image.dataset.src;
   }
 }
-// Round summaries live only in this tab. Never publish unverified scores.
-const logs=new Map();
+// Round summaries are local to this tab. Never publish unverified scores.
+const historyKey='aurum-local-round-history-v1';
+const logs=(()=>{try{return readRoundHistory(sessionStorage.getItem(historyKey),games.map(g=>g.id))}catch{return new Map()}})();
 function logRound(text){
  if(!active)return;
- const rows=logs.get(active.id)||[];
- rows.unshift({text,at:new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})});
- logs.set(active.id,rows.slice(0,10));
+ appendRoundHistory(logs,active.id,text,new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+ try{sessionStorage.setItem(historyKey,JSON.stringify([...logs]))}catch{}
  if(!$('session-log').hidden)showLog();
 }
 function showLog(){
  const list=$('session-log'),rows=logs.get(active.id)||[];
  list.replaceChildren();
  const title=document.createElement('p');
- title.textContent=rows.length?'This session · Latest first':'Finish a round to see your results here.';
+ title.textContent=rows.length?'This browser tab · Latest first':'Finish a round to see your results here.';
  list.append(title);
  for(const row of rows){
    const entry=document.createElement('div'),at=document.createElement('time');
@@ -427,8 +433,7 @@ function start(id) {
   $('guide-title').textContent=active.name;
   $('cloud-hint').hidden=!['slide','sokoban','maze-escape','nonogram','sudoku','jigsaw','word-search','crossword'].includes(id);
   $('game-tips').textContent=tips[id]||'Use Restart to start a fresh round. Your current moves will be cleared.';
-  $('game-guide').classList.remove('expanded');
-  $('guide-button').setAttribute('aria-expanded','false');
+  setGuide(false);
   document.body.classList.add('in-game');
   $('game-help').textContent = active.help || '';
   if (active.number > 15) {
@@ -1050,6 +1055,9 @@ document.addEventListener('submit', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if(e.key==='Escape'&&$('game-guide').classList.contains('expanded')){
+    e.preventDefault();setGuide(false,true);return;
+  }
   if (
     active?.id !== 'merge' ||
     e.altKey ||
