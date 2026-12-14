@@ -1,3 +1,11 @@
+# 14 December 2026 · UPI store cross-check
+
+[Integration status, tests and remaining activation requirements](docs/UPI-REVIEW-2026-12-14.md). Player base 4256576737f9a16b2e3ef95484a49fa36ea26ab0. New work is isolated on integration/review-upi and the matching store review branch. The protected UI releases below remain unchanged.
+
+- Added server verification of the store review after two independent signed proofs. Reproduced the old store's early credit in isolation and confirmed the game withholds it.
+- Passed 138 application, 43 database and 2 cross-project checks plus local concurrency. All funds and identities used for these tests were synthetic. No live UPI or OTP. Added spend ₹0.
+- The supplied URL returned HTTP 403. Actual merchant receipt and refund verification, safe order formation, changes to the managed store, live configuration and independent acceptance remain open.
+
 # 14 December 2026 · Payment verification and protected previews
 
 [Latest evidence, outstanding work and recovery](docs/PAYMENT-AUDIT-2026-12-14.md) updates earlier checkpoints. Live payments and production remain disabled. No OTP, new paid infrastructure or billing change. Added cost ₹0.

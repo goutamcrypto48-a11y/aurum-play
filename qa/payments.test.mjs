@@ -306,7 +306,20 @@ test('disconnected worker verifies both lookups, times out safely and discards s
       });
     }
     let aborted = false;
+    assert.throws(
+      () =>
+        createReconciler({
+          db,
+          settings,
+          receiptFor: async () => null,
+          approvalFor: async () => null,
+        }),
+      /Invalid worker/,
+    );
     const run = createReconciler({
+      confirmReview: async (event) =>
+        orders.get(event.order_id).scenario === 'good' ||
+        orders.get(event.order_id).scenario === 'stale',
       db,
       settings,
       timeoutMs: 400,
