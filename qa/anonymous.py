@@ -19,7 +19,7 @@ def main():
         raise SystemExit("Missing isolated staging publishable configuration")
     client = urllib.request.build_opener(NoRedirect)
     read = {"act": "read", "k": None, "p": {}}
-    for path in ["practice_hub", "practice_cup", "practice_center", "practice_staff_eligible", "staff_hub"]:
+    for path in ["practice_hub", "practice_cup", "practice_center", "practice_staff_eligible", "staff_hub", "practice_store", "staff_store_report"]:
         payload = {} if path == "practice_staff_eligible" else read
         req = urllib.request.Request(
             origin + "/rest/v1/rpc/" + path,

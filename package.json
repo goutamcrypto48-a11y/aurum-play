@@ -19,7 +19,7 @@
     "build:staff": "node scripts/build-hub.mjs --staff",
     "test:browser": "node --test qa/browser.test.mjs",
     "test:concurrency": "node qa/concurrency.mjs",
-    "test:arcade": "node --test qa/arcade.test.mjs qa/arcade-results.test.mjs"
+    "test:arcade": "node --test qa/arcade.test.mjs qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs"
   },
   "engines": {
     "node": ">=20"

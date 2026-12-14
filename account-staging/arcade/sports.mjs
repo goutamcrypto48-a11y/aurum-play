@@ -109,6 +109,9 @@ export function play(n, c) {
               : Math.abs(py - y) < 10 && Math.abs(x - px) < 42;
             if (hit && dy * sign < 0) {
               dx = clamp((x - px) * 0.17, -5, 5);
+              // Retain lateral momentum on a central hit so the puck cannot
+              // bounce indefinitely along the same line outside the goal.
+              if (hockey && Math.abs(dx) < 0.85) dx = x < 180 ? 0.85 : -0.85;
               dy = sign * Math.min(6, Math.abs(dy) + 0.12);
               beep();
             }

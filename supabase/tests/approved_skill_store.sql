@@ -23,12 +23,25 @@ begin
  execute 'reset role';
  begin update aurum.store_config set enabled=true;raise exception 'UNREVIEWED ACTIVATION ALLOWED';exception when check_violation then null;end;
  buy:=jsonb_build_object('id',buy_id,'settlement_id',gen_random_uuid(),'player',code,'coins',200,'kind','purchase','status','approved','approved_at',now());
- for bad in select value from jsonb_array_elements(jsonb_build_array(buy-'status',buy||'{"status":"pending"}',buy||'{"coins":199}',buy||jsonb_build_object('player',bcode))) loop
+ for bad in select value from jsonb_array_elements(jsonb_build_array(jsonb_build_object('utr','synthetic-only','player',code),buy-'status',
+  buy||'{"status":"failed"}',buy||'{"status":"rejected"}',buy||'{"coins":200.5}',buy||'{"status":"pending"}',buy||'{"coins":199}',buy||jsonb_build_object('player',bcode))) loop
   begin perform aurum.store_apply(u,jsonb_build_array(bad));raise exception 'UNAPPROVED CREDIT ACCEPTED';
   exception when raise_exception then if sqlerrm<>'Invalid approved feed' then raise;end if;end;
  end loop;
  delta:=aurum.store_apply(u,jsonb_build_array(buy));if delta<>200 then raise exception 'Purchase credit failed';end if;
  delta:=aurum.store_apply(u,jsonb_build_array(buy));if delta<>0 then raise exception 'Idempotency failed';end if;
+ -- A distinct feed row cannot reuse an approved settlement.
+ begin
+  perform aurum.store_apply(u,jsonb_build_array(buy||jsonb_build_object('id',gen_random_uuid())));
+  raise exception 'DUPLICATE SETTLEMENT ACCEPTED';
+ exception when unique_violation then null;end;
+ -- A failed batch must not leave even the first valid credit behind.
+ bad:=buy||jsonb_build_object('id',gen_random_uuid(),'settlement_id',gen_random_uuid());
+ begin
+  perform aurum.store_apply(u,jsonb_build_array(bad,buy||'{"status":"pending"}'));
+  raise exception 'PARTIAL BATCH ACCEPTED';
+ exception when raise_exception then if sqlerrm<>'Invalid approved feed' then raise;end if;end;
+ if aurum.store_net(u)<>200 then raise exception 'Partial credit escaped rollback';end if;
  begin perform aurum.store_apply(u,jsonb_build_array(buy||'{"coins":201}'));raise exception 'CONFLICT ALLOWED';
  exception when raise_exception then if sqlerrm<>'Conflicting approved entry' then raise;end if;end;
  begin perform aurum.store_apply(b,jsonb_build_array(buy||jsonb_build_object('player',bcode)));raise exception 'CROSS PLAYER REPLAY ALLOWED';
@@ -51,6 +64,8 @@ begin
  if v->'ledger' is distinct from base->'ledger' or v->'stats' is distinct from base->'stats' or v->'today' is distinct from base->'today' then raise exception 'Paid skill session leaked into game rewards';end if;
  execute 'reset role';
  refund:=jsonb_build_object('id',gen_random_uuid(),'settlement_id',gen_random_uuid(),'player',code,'coins',-200,'kind','reversal','status','approved','original_purchase_id',buy_id,'approved_at',now());
+ begin perform aurum.store_apply(b,jsonb_build_array(refund||jsonb_build_object('player',bcode)));raise exception 'CROSS-OWNER REFUND';
+ exception when raise_exception then if sqlerrm<>'Invalid linked reversal' then raise;end if;end;
  begin perform aurum.store_apply(u,jsonb_build_array(refund-'original_purchase_id'));raise exception 'UNLINKED REFUND';
  exception when raise_exception then if sqlerrm<>'Invalid approved feed' then raise;end if;end;
  delta:=aurum.store_apply(u,jsonb_build_array(refund));if delta<>-200 then raise exception 'Refund delta %',delta;end if;
