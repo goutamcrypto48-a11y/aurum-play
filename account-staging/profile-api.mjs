@@ -180,8 +180,8 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     });
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
-    const path=new Map([['oversight','staff_review'],['directory','staff_access'],['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
-    if(!path||(scope==='oversight'&&!['games','hold','release'].includes(action))||(scope==='directory'&&!['read','assign'].includes(action))||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
+    const path=new Map([['utr','practice_utr_inquiry'],['oversight','staff_review'],['directory','staff_access'],['payments','practice_payments'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
+    if(!path||(scope==='utr'&&!['submit','read','matched','not_found'].includes(action))||(scope==='oversight'&&!['games','hold','release'].includes(action))||(scope==='directory'&&!['read','assign'].includes(action))||(scope==='payments'&&action!=='read')||(scope==='club'&&!['read','save','reset','review'].includes(action))||(scope==='review'&&action!=='read')||(scope==='store'&&!['read','start_skill','finish_skill'].includes(action))||(scope==='player'&&['topup','convert'].includes(action))||!uuid.test(key)||!/^[_a-z]{1,24}$/.test(action))throw new Error('Invalid command.');
     return authenticated(async s=>{
       let r;
       try{r=await request('/rest/v1/rpc/'+path,{method:'POST',token:s.token,body:{act:action,k:key,p:scope==='club'&&action!=='review'?{...payload,trail:2}:payload}});}
@@ -195,6 +195,11 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
           (r.code!==payload.code||!Array.isArray(r.rounds)||r.rounds.length>26||!Array.isArray(r.rooms)||r.rooms.length>30||
            !Array.isArray(r.puzzles)||r.puzzles.length>24||!Array.isArray(r.cups)||r.cups.length>30):
           (r.order_id!==payload.order_id||typeof r.held!=='boolean'||!Number.isSafeInteger(r.revision))))||
+        (scope==='utr'&&(action==='read'?
+          (typeof r.staff!=='boolean'||!Array.isArray(r.rows)||r.rows.length>26||r.rows.some(x=>
+            !uuid.test(x.id)||!Number.isFinite(Date.parse(x.at))||!/^[0-9]{4}$/.test(x.ending)||
+            !['pending','matched','not_found'].includes(x.result)||(r.staff?!uuid.test(x.player):x.player!==null))):
+          (!uuid.test(r.id)||(action==='submit'?r.ending!==payload.utr.slice(-4):r.id!==payload.id||r.result!==action))))||
         (scope==='directory'&&(!Array.isArray(r.members)||r.members.some(x=>!uuid.test(x.id)||!Number.isInteger(x.revision)||!['support','finance','moderator','super'].includes(x.role)||typeof x.active!=='boolean'||typeof x.mfa!=='boolean')))||
         (scope==='club'&&(action==='review'?(!Array.isArray(r.flags)||!Array.isArray(r.summary)):
           (!Array.isArray(r.levels)||r.levels.length!==24||new Set(r.levels.map(l=>l.game+'-'+l.level)).size!==24||r.levels.some(l=>!['slide','sokoban','maze-escape','nonogram','sudoku','word-search','jigsaw','crossword'].includes(l.game)||
