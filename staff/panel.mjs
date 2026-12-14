@@ -1,5 +1,5 @@
 import {esc,when,points,card,list,metric,form,hidden,refresh,ledger} from './shared.mjs';
-export const sections=['Overview','Customers','Rooms','Requests','Support','Control','Rules','Audit'];
+export const sections=['Overview','Customers','Rooms','Requests','Settlements','Support','Control','Rules','Audit'];
 const roles={super:'Administrator',finance:'Virtual points reviewer',moderator:'Moderator',support:'Support agent'};
 const gameNames={sum:'Sum Sprint',tic:'Tic-Tac-Toe',motorace:'MotoRace',fived:'5D',k3:'K3 Dice',wingo:'Win Go',trx:'TRX Win Go'};
 const reason='<label>Reason or reply<input name="reason" required minlength="3" maxlength="240"></label>';
@@ -15,6 +15,17 @@ export function render(d,tab){
  '<div class="staff-summary"><div><small>REWARD STATUS</small><b>'+ (s.paused?'Paused':'Enabled')+'</b></div><div><small>PLATFORM MODE</small><b>'+(s.maintenance?'Maintenance':'Available')+'</b></div><div><small>ACCESS</small><b>Staff · MFA required</b></div></div>'+
  '<div class="staff-columns">'+card('Game activity',chart(Object.entries(d.popularity||{}),k=>gameNames[k]||k))+card('Practice request status',chart(Object.entries(d.queue||{}),k=>k.replaceAll('_',' ')))+'</div>'+
  card('Operations report','<p>Counts come from the practice database. Unconnected local arcade scores and real payment records are not included.</p><div class="row">'+refresh+'<button id="export">Export metrics CSV</button></div>');
+ if(tab==='Settlements'){
+   if(!finance)return restricted;
+   const rows=d.report?.rows;
+   if(!Array.isArray(rows)||d.report.enabled!==false)return card('Report unavailable','Reopen Settlements to refresh.');
+   return heading('Purchased coins','Approved content credits and linked reversals. Live collection remains disabled.')+
+    card('Settlements','<div class="row"><button id="latest-settlements">Latest entries</button>'+
+    (rows.length?'<button id="export-settlements">Export this page</button>':'')+'</div>'+
+    list(rows.slice(0,25),r=>'<b>'+esc(r.kind==='purchase'?'Approved credit':'Linked reversal')+' · '+esc(r.coins)+' coins</b><p>Player '+esc(r.code)+'</p><small>Approved '+when(r.approved_at)+'</small><p>Entry '+esc(r.id)+'</p><p>Settlement '+esc(r.settlement_id)+'</p>'+(r.original_purchase_id?'<p>Original '+esc(r.original_purchase_id)+'</p>':''),'No settled purchases or reversals.')+
+    (rows.length>25?'<button id="older-settlements">Older entries</button>':'')+
+    '<p>Gateway reconciliation is offline. Pending payments and rejected or duplicate submissions are unavailable here.</p>')
+ }
  if(tab==='Customers')return heading('Players','Find registered players and review permitted account actions.')+card('Player search',form('read','<label>Name, player ID or authorized exact email<input name="search" maxlength="80" placeholder="Search players"></label>','Search')+
  list(d.customers,c=>{
    const code=hidden('code',c.code);

@@ -1,3 +1,5 @@
+import {hundredths} from './shared.mjs';
+export {hundredths};
 import {esc,points,when,card,form,hidden,list} from './shared.mjs';
 
 export const games=[
@@ -88,11 +90,6 @@ export function play(d,id,level='easy',pick,mode=0){
 export function rewardPreview(balance,bps){
  if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');
  return Number((BigInt(balance)*BigInt(bps)+5000n)/10000n);
-}
-export function hundredths(raw){
- if(typeof raw!=='string'||!/^\d{1,11}(?:\.\d{1,2})?$/.test(raw))throw new Error('Use up to two decimal places.');
- const [whole,part='']=raw.split('.');
- return Number(whole)*100+Number(part.padEnd(2,'0'));
 }
 export function allocationPreview(a,t,input){
  const amount=hundredths(input);

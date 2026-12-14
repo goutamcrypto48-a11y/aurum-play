@@ -26,3 +26,9 @@ export function centerPanel(d,staff,code){
    card('Referral reviews',list(d.queue,r=>'<small>'+when(r.submitted)+'</small><p>New player · '+esc(r.member)+'</p><p>Inviter · '+esc(r.sponsor)+'</p>'+
      form('decline',hidden('code',r.member)+reason()+'<div class="row">'+(r.qualified?'<button value="approve">Approve 25 promo points</button>':'Awaiting skill win')+'<button value="decline">Decline</button></div>')));
 }
+
+export function hundredths(raw){
+ if(typeof raw!=='string'||!/^\d{1,11}(?:\.\d{1,2})?$/.test(raw))throw new Error('Use up to two decimal places.');
+ const [whole,part='']=raw.split('.');
+ return Number(whole)*100+Number(part.padEnd(2,'0'));
+}

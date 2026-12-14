@@ -67,6 +67,7 @@ async function open(name,width,isStaff=false){
         'update public.practice_profiles set display_name=$2,locale=$3,reduced_motion=$4,sound_enabled=$5 where user_id=$1 returning *',values));
      }
      if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_store_report'))return reply((await pg.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_store'))return reply((await pg.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
      if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
      if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
@@ -167,7 +168,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  assert.equal((await pg.as('alice','select * from public.practice_profiles')).length,0);
  await field(b,'display_name','Blue Jay');await click(b,'Save preferences');await visible(b,'Preferences saved.');
  assert.equal((await pg.as('bob','select display_name from public.practice_profiles'))[0].display_name,'Blue Jay');
- await click(b,'Toggle dark mode');await viewport(b);
+ await click(b,'Switch light / dark');assert.equal(await b.locator('body.light').count(),1);await viewport(b);
  await click(b,'Games');await b.locator('[data-game=wingo]').click();
  await b.locator('[name=seconds]').selectOption('30');await click(b,'Lock timed pick');
  await visible(b,'remaining');assert.equal(await b.locator('[data-act=timer_end] button').isDisabled(),true);
@@ -187,6 +188,7 @@ test('authorized grant, rejection notification, hold release and safe support re
  const e=await open('eve',390),s=await open('super',1280,true);
  await login(e);await login(s,true);
  const code=(await pg.hub('eve')).player.code;
+ await click(s,'Settlements');await visible(s,'No settled purchases or reversals.');await click(s,'Latest entries');await visible(s,'Gateway reconciliation is offline.');
  await click(s,'Customers');await field(s,'search',code);await click(s,'Search');await visible(s,'Updated.');
  await s.locator('form[data-act=grant]').first().waitFor({state:'attached'});
  const grant=s.locator('form[data-act=grant]').filter({has:s.locator('input[value="'+code+'"]')});

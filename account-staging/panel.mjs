@@ -35,16 +35,19 @@ function activityPanel(a,stats){
 }
 
 // Whole purchased coins are a separate server-issued content entitlement, never a stake or reward.
+const paymentLabels=new Map([['pending','Pending verification'],['approved','Approved'],['rejected','Rejected'],['failed','Failed'],['refunded','Refunded'],['reversed','Reversed']]);
+export function paymentState(status){return paymentLabels.get(status)||'Status unavailable'}
 function purchasedAccess(d,showSkill=false){
  const count=d.player.coins;
  const known=Number.isSafeInteger(count)&&count>=0;
  const quantity=known?count.toLocaleString('en-IN'):'Unavailable';
  const skill=d.store_skill;
  const started=skill&&!skill.completed_at&&Array.isArray(skill.questions)&&skill.questions.length===10;
- const history=list(d.store,e=>'<b>'+esc(e.kind==='purchase'?'Approved credit':'Linked reversal')+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small>','No approved purchased credits.');
+ const history=list(d.store,e=>'<b>'+paymentState(e.kind==='purchase'?'approved':e.kind==='reversal'?'reversed':null)+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Entry '+esc(e.id)+'</p>'+(e.original_purchase_id?'<p>Original purchase '+esc(e.original_purchase_id)+'</p>':''),'No approved purchased credits.');
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
  '<p>Separate from free practice, promotional and compound points. Non-transferable access credits only. No wagers, cash conversion, prizes or compound returns.</p>'+
  '<p>Payment store disconnected. No new purchases can be made.</p>'+
+ (!showSkill?'<details><summary>Purchase options and verification</summary><p>Minimum 200 whole coins. A reference number alone cannot add coins. Do not send payment while the store is disconnected.</p><fieldset disabled><legend>Coin amount · unavailable</legend><select aria-label="Coin amount"><option>200</option><option>500</option><option>1000</option></select></fieldset><p>Pending verification, failed and rejected transactions add no coins. Approved transactions issue access credits. Refunds must link back to the original purchase.</p></details>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
  (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');
  if(!showSkill)return card('Purchased balance',html+history);

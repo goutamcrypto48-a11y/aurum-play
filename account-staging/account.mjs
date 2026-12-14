@@ -1,7 +1,7 @@
 import {createProfileApi} from './profile-api.mjs';
 import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.mjs';
 import {render,sections} from './panel.mjs';
-import {centerPanel} from './shared.mjs';
+import {centerPanel,hundredths} from './shared.mjs';
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 let requestedGame=staff?null:location.hash.match(/^#play=(wingo|fived|k3|trx|motorace|sum|tictactoe)$/)?.[1];
 const callback=readEmailCallback(location.search,location.hash,staff);
@@ -14,6 +14,13 @@ let style=0,cup=null;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
 let lastStoreRead=0;
+function reviewPage(before){
+  if(!staff||!['super','finance'].includes(data?.role))return;
+  run(async()=>{
+    const report=await api.hub('read',before?{before}:{},undefined,'review');
+    data={...data,report};tab='Settlements';draw();
+  })
+}
 function go(name){
   if(!staff&&name==='Wallet'){
     tab=name;draw();
@@ -22,6 +29,7 @@ function go(name){
     }
     return;
   }
+  if(staff&&name==='Settlements'){reviewPage();return}
   if(staff&&name==='Rooms'){
     run(async()=>{data=await api.hub('read',{monitor:true},undefined,'staff');tab=name;draw();});return;
   }
@@ -47,7 +55,7 @@ function message(text,error=false){status.textContent=text;status.dataset.error=
 function signedOut(){
   lastStoreRead=0;
   confirmEmail=undefined;recovery=false;
-  lastStoreRead=0;clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
+  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced','light');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
@@ -153,7 +161,7 @@ $('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut()
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(name==='Rooms'&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(name==='Requests'&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(name==='Rooms'&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(['Requests','Settlements'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
@@ -225,7 +233,7 @@ function draw(){
     run(async()=>{
       if(fields.amount!==undefined){
         if(!/^\d{1,11}(\.\d{1,2})?$/.test(fields.amount))throw new Error('Use up to two decimal places.');
-        fields.amount=staff?Math.round(Number(fields.amount)*100):practice.hundredths(fields.amount);
+        fields.amount=hundredths(fields.amount);
         if(!staff&&action==='allocate'&&(fields.amount>data.player.practice||fields.amount+data.player.compound>1e12))
           throw new Error('Not enough available practice points.');
       }
@@ -259,6 +267,23 @@ function draw(){
   });
   $('welcome-skip')?.addEventListener('click',()=>$('welcome').close());
   $('welcome-add')?.addEventListener('click',()=>go('Wallet'));
+  if(staff&&tab==='Settlements'&&data.report){
+    const rows=data.report.rows.slice(0,25);
+    $('latest-settlements').onclick=()=>reviewPage();
+    if($('older-settlements'))$('older-settlements').onclick=()=>reviewPage(rows.at(-1).id);
+    if($('export-settlements'))$('export-settlements').onclick=()=>{
+      const columns=['id','kind','code','coins','settlement_id','approved_at','original_purchase_id'];
+      const csv=[columns.join(','),...rows.map(r=>columns.map(k=>{
+        const value=String(r[k]??'');
+        if(k==='coins')return String(Number(r[k]));
+        return /^[a-zA-Z0-9][a-zA-Z0-9:.+_-]*$/.test(value)?value:'';
+      }).join(','))].join('\n');
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+      link.download='approved-entitlements.csv';link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+  }
   $('export-games')?.addEventListener('click',()=>{
     const lines=['game,players,rounds,wins',...(center.report||[]).filter(r=>/^[a-z0-9]+$/.test(r.game)).map(r=>[r.game,+r.players,+r.rounds,+r.wins].join(','))];
     const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));

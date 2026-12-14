@@ -209,3 +209,13 @@ body:not(.light) #access form button[type='submit'] {
     padding-top: 38%;
   }
 }
+body:not(.light) .lobby-hero p,body:not(.light) #allocation-estimate {color:#c3bdcf}
+body:not(.light) .panel .arena-display h3 {color:#221e2f}
+body:not(.light) .panel .arena-controls {background:#221e2f;color:#faf8f3}
+body:not(.light) .panel :is(.arena-controls,.arena-controls fieldset) label {color:#f2eee6}
+body:not(.light) .result {background:#302843;color:#faf8f3}
+body:not(.light) #status[data-error=true]{color:#ff9ca7;background:#291724}
+body:not(.light) .panel :is(.arena-controls,.round-end) .clock{color:#221e2f}
+body:not(.light) .lobby-hero{background:linear-gradient(95deg,#110f18 8%,#110f18d9 47%,#110f1830),url(/art/hero-small.webp) 85% 55%/cover}
+body:not(.light) .lobby-hero button:first-child{background:#f3c85e;color:#110f18}
+@media(max-width:560px){header small{display:none}header strong{font-size:.86rem}header{gap:8px}header .arcade-nav, header button{font-size:.8rem;padding:8px}}
