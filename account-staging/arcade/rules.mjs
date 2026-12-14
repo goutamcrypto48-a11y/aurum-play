@@ -31,3 +31,23 @@ export const nextTarget=(last,rng=Math.random)=>{const options=Array.from({lengt
 export const words=['PLANET','ROCKET','JUNGLE','OCEAN','FLOWER','GARDEN','CASTLE','ORANGE','FOREST','PUZZLE','SILVER','CLOUD','BRIDGE','CAMERA','BICYCLE','MOUNTAIN'];
 export function scramble(word,rng=Math.random){let a=shuffled([...word],rng).join('');if(a===word){const i=[...word].findIndex(c=>c!==word[0]);if(i>0){const b=[...word];[b[0],b[i]]=[b[i],b[0]];a=b.join('');}}return a;}
 export const correctWord=(word,guess)=>String(guess).trim().toUpperCase()===word;
+
+ // Round history is local to the current browser tab; it has no balance or reward authority.
+export function readRoundHistory(raw,ids){
+  const history=new Map(),allowed=new Set(ids);
+  try{
+    const input=JSON.parse(typeof raw==='string'&&raw.length<=500000?raw:'[]');
+    if(!Array.isArray(input))return history;
+    for(const entry of input.slice(0,allowed.size)){
+      if(!Array.isArray(entry)||entry.length!==2||!allowed.has(entry[0])||!Array.isArray(entry[1]))continue;
+      const rows=entry[1].filter(row=>row&&typeof row.text==='string'&&row.text.trim()&&typeof row.at==='string')
+        .slice(0,10).map(row=>({text:row.text.slice(0,240),at:row.at.slice(0,40)}));
+      if(rows.length)history.set(entry[0],rows);
+    }
+  }catch{}
+  return history;
+}
+export function appendRoundHistory(history,id,text,at){
+  if(typeof text!=='string'||!text.trim()||typeof at!=='string')return;
+  history.set(id,[{text:text.slice(0,240),at:at.slice(0,40)},...(history.get(id)||[])].slice(0,10));
+}
