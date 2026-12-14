@@ -1,8 +1,8 @@
 {
   "framework": null,
   "installCommand": "true",
-  "buildCommand": "npm run verify && npm run build:player",
-  "outputDirectory": "output/player",
+  "buildCommand": "npm run verify && npm run build:staff",
+  "outputDirectory": "output/staff",
   "headers": [
     {
       "source": "/(.*)",
