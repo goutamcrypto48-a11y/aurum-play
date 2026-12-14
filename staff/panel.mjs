@@ -42,6 +42,7 @@ export function render(d,tab){
    const code=hidden('code',c.code);
    const status=c.closed_at?'Closed':c.suspended?'Suspended':'Active';
    return '<div class="staff-record"><div><b>'+esc(c.display_name||'Player')+'</b><small>'+esc(c.email||'')+'</small><small>'+esc(c.code)+'</small></div><span class="staff-state '+(c.suspended?'off':'on')+'">'+status+'</span></div>'+
+   (mod?'<button class="secondary" data-monitor="'+esc(c.code)+'">Game history</button>':'')+
    (finance?form('read',code,'View activity'):'')+
    (mod&&!c.closed_at?'<details><summary>'+ (c.suspended?'Reactivate account':'Suspend account')+'</summary>'+form(c.suspended?'resume':'suspend',code+reason,'Confirm '+(c.suspended?'reactivation':'suspension'))+'</details>':'')+
    (root?'<details><summary>'+(c.closed_at?'Reopen closed account':'Close account')+'</summary><p>'+(c.closed_at?'Administrator-only reopening restores account access.':'Closing blocks access and preserves ledger, activity and audit records. This is not permanent deletion.')+'</p>'+form(c.closed_at?'reopen_account':'close_account',code+reason,c.closed_at?'Confirm reopen':'Confirm closure')+'</details>':'')+
@@ -81,4 +82,24 @@ export function render(d,tab){
  '<label>Announcement<input name="announcement" maxlength="240" value="'+esc(s.announcement)+'"></label>'+
  '<label class="check"><input name="paused" type="checkbox" '+(s.paused?'checked':'')+'>Pause rewards</label>'+
  '<label class="check"><input name="maintenance" type="checkbox" '+(s.maintenance?'checked':'')+'>Maintenance mode</label>'+reason,'Save rules')):restricted;
+}
+
+export function gameHistory(view,previous) {
+  const names={...gameNames,slide:'Tile Shift',nonogram:'Nonogram',sokoban:'Sokoban','maze-escape':'Maze Escape',sudoku:'Sudoku',crossword:'Crossword',jigsaw:'Jigsaw Puzzle','word-search':'Word Search'};
+  const name=id=>esc(names[id]||id);
+  const rows=view.rounds.slice(0,25);
+  const pick=r=>{
+    const v=({parity:['Even','Odd'],color:['Red','Green','Violet'],size:['Small','Big']})[r.variant]?.[r.pick]??r.pick;
+    return esc((r.game==='fived'?(r.position?'Digit '+r.position:'Total')+' · ':'')+v);
+  };
+  return '<button data-users>Back to players</button>'+card('Game history',
+    '<p>Player · '+esc(view.code)+'</p><p>Account activity only. This view is recorded in the audit log. Local arcade rounds stay on the player’s device.</p>'+
+    (view.timer?'<p>Timed round · '+name(view.timer.game)+' · Ready '+when(view.timer.ready)+'</p>':'')+
+    '<button data-monitor-refresh>Refresh history</button>')+
+    card('Completed solo rounds',list(rows,r=>'<b>'+name(r.game)+' · '+(r.won?'Won':'Missed')+'</b><p>Pick '+pick(r)+' · Result '+esc(r.outcome)+'</p><small>'+when(r.at)+'</small>','No completed rounds.')+
+     (previous?'<button data-newer>Newer rounds</button>':'')+
+     (view.rounds.length>25?'<button data-older>Older rounds</button>':''))+
+    card('Recent rooms and challenges',list(view.rooms,r=>'<b>'+name(r.game)+'</b> · '+esc(r.result||r.phase)+' · '+when(r.at)))+
+    card('Saved puzzle levels',list(view.puzzles,r=>name(r.game)+' · Level '+esc(r.level)+' · '+esc(r.moves)+' moves · '+(r.complete?'Solved':'In progress')+' · '+when(r.at)))+
+    card('Daily Cup',list(view.cups,r=>esc(r.day)+' · '+(r.score!==null?esc(r.score)+' / 50':Date.parse(r.deadline)>Date.now()?'Active':'Expired')));
 }

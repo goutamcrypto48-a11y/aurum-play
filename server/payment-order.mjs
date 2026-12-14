@@ -17,16 +17,27 @@ function orderId(key, user, nonce) {
     .replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
 }
 
-export function createOrderIssuer({ merchant, orderKey, verifySession, transaction }) {
+export function createOrderIssuer(options) { return orderAction(options, false); }
+
+// Bind only to a previously issued order. This action cannot issue an order,
+// mark it paid, change a balance, accept a player ID or contact a gateway.
+export function createReferenceRecorder(options) { return orderAction(options, true); }
+
+function orderAction({ merchant, orderKey, verifySession, transaction, utrKey }, recording) {
   if (!validId(merchant) || !Buffer.isBuffer(orderKey) || orderKey.length !== 32 ||
       typeof verifySession !== 'function' || typeof transaction !== 'function')
     throw Error('Missing order configuration');
   const key = Buffer.from(orderKey);
+  if(recording && (!Buffer.isBuffer(utrKey)||utrKey.length<32||key.equals(utrKey)))
+    throw Error('Separate reference key required');
+  const salt=recording?Buffer.from(utrKey):null;
   return async function issue(token, input) {
     if (!input || Object.getPrototypeOf(input) !== Object.prototype ||
-        Object.keys(input).sort().join(',') !== 'coins,requestId')
+        Object.keys(input).sort().join(',') !== (recording?'coins,requestId,utr':'coins,requestId'))
       throw Error('Invalid order');
-    const { coins, requestId } = input;
+    const { coins, requestId, utr } = input;
+    if(recording && (typeof utr!=='string'||!/^\d{12}$/.test(utr)||utr==='000000000000'))
+      throw Error('Invalid payment reference');
     if (!Number.isSafeInteger(coins) || coins < 200 || coins > 100000 || !validId(requestId))
       throw Error('Invalid order');
     if (typeof token !== 'string' || !token || token.length > 8192)
@@ -37,8 +48,14 @@ export function createOrderIssuer({ merchant, orderKey, verifySession, transacti
         !Number.isSafeInteger(exp) || exp <= Date.now() / 1000)
       throw Error('Verified session required');
     const id = orderId(key, sub, requestId);
+    const digest=recording?createHmac('sha256',salt).update('aurum/utr/v1\n'+utr).digest('hex'):null;
     return transaction(async tx => {
       await tx.query("set local lock_timeout='2s'");
+      if(recording){
+        // Lock the order before the player, consistent with settlement and review.
+        const found=await tx.query('select id from aurum.payment_orders where id=$1 and owner_id=$2 and merchant=$3 and coins=$4 for update',[id,sub,merchant,coins]);
+        if(!found.rows.length)throw Error('Original order unavailable');
+      }
       // Serialize the quota and the insert. Recheck session and expiry after the lock.
       await tx.query('select id from aurum.players where id=$1 for update', [sub]);
       const { rows: [player] } = await tx.query(`
@@ -54,6 +71,17 @@ export function createOrderIssuer({ merchant, orderKey, verifySession, transacti
           and not exists(select from aurum.staff where id=p.id)
         for share of u,s`, [sub,session_id,exp,aal]);
       if (!player) throw Error('Verified session required');
+      if(recording){
+        await tx.query(`insert into aurum.order_references(order_id,digest)
+          select id,$2 from aurum.payment_orders where id=$1 and state='pending'
+            and not exists(select from aurum.payment_receipts where utr_digest=$2)
+          on conflict do nothing`,[id,digest]);
+        const {rows:[bound]}=await tx.query(`select o.id,o.state,true as reference_received
+          from aurum.payment_orders o join aurum.order_references r on r.order_id=o.id
+          where o.id=$1 and r.digest=$2`,[id,digest]);
+        if(!bound)throw Error('Payment reference unavailable');
+        return Object.freeze(bound);
+      }
       const { rows: [limits] } = await tx.query(`
         select exists(select from aurum.payment_orders where owner_id=$1 and id=$2) as retry,
         exists(select from aurum.payment_orders where owner_id=$1 and state='pending') as pending,

@@ -62,3 +62,33 @@ test('hourly cap survives completed orders and preserves exact retries', async t
   await assert.rejects(issue('alice',order()),/history/);
   assert.equal((await issue('alice',last)).state,'failed');
 });
+
+import {createReferenceRecorder} from '../server/payment-order.mjs';
+test('a UTR binds only a prior authenticated order, stays pending and must match later evidence',async t=>{
+ const {db,hub,alice,options,issue}=await fixture(t);
+ const request=order(),utr='015982372108',params={...request,utr};
+ assert.throws(()=>createReferenceRecorder(options),/Separate/);
+ assert.throws(()=>createReferenceRecorder({...options,utrKey:options.orderKey}),/Separate/);
+ const claim=createReferenceRecorder({...options,utrKey:settings.utrKey});
+ await assert.rejects(claim('alice',params),/Original order/);
+ const o=await issue('alice',request);
+ await assert.rejects(claim('bob',params),/Original order/);
+ await assert.rejects(claim('alice',{...params,coins:700}),/Original order/);
+ for(const bad of ['000000000000','1',123456789012,'not a UTR'])await assert.rejects(claim('alice',{...params,utr:bad}),/reference/);
+ const ref=await claim('alice',params);
+ assert.deepEqual(ref,{id:o.id,state:'pending',reference_received:true});
+ assert.deepEqual(await claim('alice',params),ref);
+ assert.equal((await hub('alice')).player.coins,0);
+ const rows=(await db.query('select * from aurum.order_references')).rows;
+ assert.equal(rows.length,1);assert.ok(!JSON.stringify(rows).includes(utr));
+ await issue('bob',request);
+ await assert.rejects(claim('bob',params),/unavailable/);
+ await assert.rejects(claim('alice',{...params,utr:'123456789101'}),/unavailable/);
+ const record={...o,merchant:settings.merchant,player:alice.code,created_at:new Date().toISOString()};
+ await assert.rejects(post(db,proof(record)),/mismatch/);
+ assert.equal((await hub('alice')).player.coins,0);
+ const approved=proof(record,{utr});
+ assert.equal(await post(db,approved),'approved');
+ assert.equal((await claim('alice',params)).state,'approved');
+ assert.equal((await hub('alice')).player.coins,200);
+});
