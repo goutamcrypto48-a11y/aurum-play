@@ -1,11 +1,12 @@
 import {createProfileApi} from './profile-api.mjs';
-import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.mjs';
+import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination} from './auth-input.mjs';
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 sections=[staff?'Overview':'Home'];
 let requestedWallet=!staff&&location.hash==='#wallet';
 let requestedGame=staff?null:location.hash.match(/^#play=(wingo|fived|k3|trx|motorace|sum|tictactoe)$/)?.[1];
-const callback=readEmailCallback(location.search,location.hash,staff);
+const callback=readEmailCallback(location.search,!location.search&&(requestedWallet||requestedGame)?'':location.hash,staff);
+let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0;
@@ -178,6 +179,67 @@ function go(name){
   }else{tab=name;draw();}
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
+function showGuestLobby(clear=false){
+  if(staff||api?.isSignedIn())return;
+  if(clear){requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;guestAuthMode=null;}
+  $('intro').hidden=$('guest-lobby').hidden=$('guest-actions').hidden=false;
+  $('access').hidden=true;
+  if(clear){message('');$('guest-title').focus();window.scrollTo({top:0});}
+}
+function openGuestAuth(name='login',destination){
+  if(staff||api?.isSignedIn())return;
+  if(destination){
+    const target=guestDestination(destination,guestCatalog);
+    if(!target)return;
+    requestedWallet=target.section==='Wallet';
+    requestedGame=target.game??null;
+    requestedSection=target.section;
+    requestedArcade=target.arcade??null;
+  }
+  guestAuthMode=name;
+  $('intro').hidden=$('guest-lobby').hidden=true;
+  $('guest-actions').hidden=false;$('access').hidden=false;
+  const game=guestCatalog.find(g=>g.id===(requestedGame||requestedArcade));
+  const label=game?.name||(requestedWallet?'Wallet':requestedSection);
+  const note=$('auth-destination');note.hidden=!label;
+  note.textContent=label?'Sign in to continue to '+label+'.':'';
+  if(api)mode(name);
+  $('screen-title').focus();
+}
+function initGuestLobby(catalog){
+  guestCatalog=catalog;
+  const filter=$('guest-filters'),grid=$('guest-grid');
+  const categories=['All',...new Set(catalog.map(g=>g.cat))];
+  function paint(category){
+    const items=category==='All'?catalog:catalog.filter(g=>g.cat===category);
+    filter.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===category)));
+    $('guest-count').textContent=items.length+' games';
+    grid.replaceChildren(...items.map(g=>{
+      const button=document.createElement('button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
+      button.type='button';button.className='guest-card';button.dataset.guestTarget='game:'+g.id;
+      image.src='/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
+      name.textContent=g.name;detail.textContent=g.cat+' · Sign in to play';
+      button.append(image,name,detail);button.onclick=()=>openGuestAuth('login',button.dataset.guestTarget);
+      return button;
+    }));
+  }
+  filter.replaceChildren(...categories.map(category=>{
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;b.onclick=()=>paint(category);return b;
+  }));
+  paint('All');
+  $('guest-home').onclick=()=>{paint('All');window.scrollTo({top:0});};
+  $('browse-games').onclick=()=>{$('guest-title').focus();$('guest-lobby').scrollIntoView({block:'start'});};
+  $('back-to-lobby').onclick=()=>showGuestLobby(true);
+  document.querySelectorAll('[data-guest-target]').forEach(b=>{
+    if(!b.classList.contains('guest-card'))b.onclick=()=>openGuestAuth('login',b.dataset.guestTarget);
+  });
+  document.querySelectorAll('[data-guest-auth]').forEach(b=>b.onclick=()=>openGuestAuth(b.dataset.guestAuth));
+  document.querySelectorAll('[data-password-toggle]').forEach(b=>b.onclick=()=>{
+    const field=$(b.dataset.passwordToggle);if(!field)return;
+    field.type=field.type==='password'?'text':'password';
+    b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
+  });
+}
 function signedOut(){
   puzzleView=null;
   lastStoreRead=0;
@@ -189,12 +251,21 @@ function signedOut(){
   $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
   $('intro').hidden=$('access').hidden=false;
   $('access-options').hidden=staff;
+  const previousAuthMode=guestAuthMode;
   mode('login');
+  guestAuthMode=previousAuthMode;
+  if(!staff){
+    arcadeLaunch=null;
+    document.querySelectorAll('[data-password-toggle]').forEach(b=>{const field=$(b.dataset.passwordToggle);if(field)field.type='password';b.textContent='Show';b.setAttribute('aria-pressed','false');});
+    if(guestAuthMode||requestedWallet||requestedGame||requestedSection||requestedArcade)openGuestAuth(guestAuthMode||'login');
+    else showGuestLobby();
+  }
 }
 function mode(name){
   for(const id of ['login','signup','reset','confirm','change'])if($(id))$(id).hidden=name!==id;
   $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Check your email',change:'Reset your password'})[name];
-  document.querySelectorAll('[data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
+  document.querySelectorAll('#access [data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
+  if(!staff)guestAuthMode=name;
 }
 function fill(row){
   profile.reset();const el=profile.elements;
@@ -222,6 +293,7 @@ function bind(id,fn){$(id)?.addEventListener('submit',event=>{
 });}
 function showFactor(id,secret){
   factor=id;$('intro').hidden=$('workspace').hidden=$('access').hidden=true;
+  if(!staff)$('guest-lobby').hidden=$('guest-actions').hidden=true;
   $('factor').hidden=$('exit').hidden=false;
   const setup=$('setup');setup.hidden=!secret;setup.replaceChildren();
   if(secret){
@@ -240,6 +312,7 @@ function showFactor(id,secret){
 async function load(checkedStaff=false){
   $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
   $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
+  if(!staff)$('guest-lobby').hidden=$('guest-actions').hidden=true;
   if(staff&&!factor){
     try{
       if(!checkedStaff && await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
@@ -260,12 +333,19 @@ async function load(checkedStaff=false){
     fill(await api.readProfile());
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
     api.live(signal,updateNetwork);
+    if(requestedSection){
+      const destination=requestedSection;requestedSection=null;
+      if(['Activity','Settings'].includes(destination)){try{activity=await api.activity();tab=destination;}catch{tab='Home';}}
+      else tab=destination;
+    }
     if(requestedWallet){tab='Wallet';requestedWallet=false;}
     if(requestedGame){
       tab=requestedGame==='tictactoe'?'Friends':'Games';
       selected=tab==='Games'?requestedGame:null;
       requestedGame=null;
     }
+    if(requestedArcade){arcadeLaunch=requestedArcade;requestedArcade=null;tab='Games';selected=null;}
+    guestAuthMode=null;
   }
   draw();
 }
@@ -283,9 +363,9 @@ bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
   message('Preferences saved.');
 });
-for(const id of ['signup','reset'])bind(id,async({email,password,accepted})=>{
+for(const id of ['signup','reset'])bind(id,async({email,password,again,accepted})=>{
   const isRecovery=id==='reset';
-  if(isRecovery)await api.sendReset(email);else await api.register(email,password,hasSignupConsent(accepted));
+  if(isRecovery)await api.sendReset(email);else await api.register(email,matchingPassword(password,again),hasSignupConsent(accepted));
   recovery=isRecovery;confirmEmail=email;
   $('new-password').hidden=!recovery;
   for(const name of ['password','again']){
@@ -302,10 +382,10 @@ bind('confirm',async({code,password,again})=>{
   confirmEmail=undefined;recovery=false;
   mode('login');message('Email verified. Sign in with your password.');
 });
-document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
+document.querySelectorAll('#access [data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
 $('others').onclick=()=>run(async()=>{await api.signOutOthers();message('Signed out other devices.');});
 $('enroll').onclick=()=>run(async()=>{const f=await api.enroll();showFactor(f.id,f.secret);});
-$('exit').onclick=$('signout').onclick=()=>run(async()=>{if(puzzleView&&!puzzleView.guard())return;try{await api.signOut();}finally{signedOut();}});
+$('exit').onclick=$('signout').onclick=()=>run(async()=>{if(puzzleView&&!puzzleView.guard())return;try{await api.signOut();}finally{guestAuthMode=null;requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;signedOut();}});
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
@@ -338,6 +418,15 @@ function draw(){
   const el=$('content');
   updateNetwork(live);
   el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
+  if(!staff&&!data.needsAcceptance&&tab==='Games'&&!selected&&arcadeLaunch){
+    const game=guestCatalog.find(g=>g.id===arcadeLaunch);
+    if(game){
+      const panel=document.createElement('section'),title=document.createElement('h2'),link=document.createElement('a');
+      panel.className='panel arcade-ready';title.textContent='Ready to play '+game.name;
+      link.href='/arcade/#game='+game.id;link.target='_blank';link.rel='noopener';link.className='arcade-link';link.textContent='Open '+game.name;
+      panel.append(title,link);el.prepend(panel);
+    }
+  }
   const duration=el.querySelector('select[name=seconds]');
   function setPace(value){
     if(!duration)return;
@@ -610,15 +699,19 @@ for(const [id,action,field] of [['room-join','join','invite'],['room-reopen','ge
 document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomRun('get',{roomId:room.id}));
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
 setInterval(()=>{if(!live&&!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
+if(!staff){
+  try{const {catalog}=await import('./catalog.mjs');initGuestLobby(catalog);}
+  catch{$('guest-count').textContent='Game catalog unavailable. Refresh to retry.';}
+}
 try{
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
-  if(callback.invalid)message('Invalid or expired email link. Request a new email from this browser.',true);
-  if(callback.code)await run(async()=>{
+  if(callback.invalid){if(!staff)openGuestAuth('login');message('Invalid or expired email link. Request a new email from this browser.',true);}
+  if(callback.code){if(!staff)openGuestAuth('login');await run(async()=>{
     const kind=await api.exchangeEmailLink(callback.code);
     mode(kind==='recover'?'change':'login');
     message(kind==='recover'?'Choose a new password within ten minutes.':'Email verified. Sign in with your password.');
-  });
-}catch{$('configuration-note').textContent='Online practice is unavailable. Sign-in is disabled until configuration is verified.';}
+  });}
+}catch{$('configuration-note').textContent='Online account services are unavailable. Sign-in is disabled until configuration is verified.';message('Account services are temporarily unavailable.',true);}
 if(!staff&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
