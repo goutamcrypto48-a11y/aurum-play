@@ -1,19 +1,9 @@
+import {dailyCard,dailyStatus} from './daily.mjs';
 import {esc,points,when,card,hidden,form,list,metric,refresh,externalQrCheckout} from './shared.mjs';
 export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Payments','Compound','Friends','Puzzles','Activity','Inbox','Settings'];
 import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
-function compoundProgress(d){
- const a=d.player,t=d.today||d.settings||{},rules=d.settings||{};
- const validRate=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000;
- if(![a.practice,a.compound,a.earned].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e12)||!validRate(t.bps)||!validRate(rules.bps)||!Number.isSafeInteger(t.required)||t.required<1||!['login','round','skill'].includes(t.task))
-   return card('Compound','<p>Game progression is temporarily unavailable. Refresh to load the current rules.</p>');
- const done=Math.max(0,Number(t.task==='login'?!!d.today:t.task==='skill'?t.skill||0:t.rounds||0));
- const name={login:'Sign in',round:'Complete a solo round',skill:'Solve a Sum Sprint puzzle'}[t.task];
- const task=card('Daily task','<p>'+name+' · '+done+' / '+t.required+'</p><progress value="'+Math.min(t.required,done)+'" max="'+t.required+'"></progress><p>Resets in <b id="countdown"></b></p>'+
- (t.paid_at?'<p>Game points credited +'+points(t.reward)+'</p>':rules.paused?'<p>Rewards paused.</p>':done>=t.required&&a.compound?form('claim','','Claim game points'):done>=t.required?'<p>Allocate earned game points first.</p>':tab('Games','Complete task')));
- return compound(d,task);
-}
 function friends(d){
  return card('Your player ID','<p>'+esc(d.player.code)+'</p>'+form('friend','<label>Friend’s player ID<input name="code" required maxlength="36"></label>','Send request')+refresh)+
  card('Friends & invitations',list(d.invites,inv=>`<button data-room="join" value="${esc(inv)}">Join invited room</button>`,'No room invitations.')+
@@ -78,7 +68,7 @@ function purchasedAccess(d,showSkill=false){
  return card('Extended skill access',html);
 }
 
-export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
+export function render(d,view,selected,page,activity,duel,level,pick,style,cup,locale="en",now=Date.now()){
  if(d.needsAcceptance)return card('Start playing','<p>Game terms & privacy · v1</p><p>Use your own account and play fairly. Free-play points have no monetary value. Purchased credits are non-transferable access entitlements. We store profile, device sessions, activity and request records to operate games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the game terms and privacy notice.</label>','Continue'));
  const a=d.player,stats={won:d.stats?.won??0,played:d.stats?.played??0};
  const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
@@ -87,17 +77,21 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
   '<p>Report missing access or an incorrect purchased-content ledger entry. Authorized support staff can investigate and reply. Submitting this form does not change your balance or request a cash payout.</p>'+
   form('ticket','<label>Describe the content-access issue<textarea name="message" minlength="3" maxlength="500" rows="4" required></textarea></label><small>Include the relevant content or ledger entry reference if needed. Never include payment account details, passwords or verification codes.</small>','Send to support')+
   '<h3>Recent support tickets</h3>'+list((d.tickets||[]).slice(0,5),t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.'));
- if(view==='Compound')return banner+compoundProgress(d);
+ const daily=()=>dailyCard(d,view,locale,now);
+ if(view==='Compound'){
+  const state=dailyStatus(d,now);
+  return banner+(!state||state.state==='refresh'?daily():compound(d,daily(),locale,now));
+ }
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games'&&selected)return banner+timedPanel(d.timer)+play(d,selected,level,pick,style)+'<h2>Switch game</h2>'+gallery();
- if(view==='Games')return banner+'<button class="secondary" data-tab="Puzzles">Puzzle Club · Save and resume 24 levels</button>'+purchasedAccess(d,true)+timedPanel(d.timer)+'<h2>Choose a game</h2>'+gallery()+'<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games'&&selected)return banner+timedPanel(d.timer)+play(d,selected,level,pick,style,locale)+daily()+'<h2>Switch game</h2>'+gallery();
+ if(view==='Games')return banner+daily()+'<button class="secondary" data-tab="Puzzles">Puzzle Club · Save and resume 24 levels</button>'+purchasedAccess(d,true)+timedPanel(d.timer)+'<h2>Choose a game</h2>'+gallery()+'<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,stats);
- if(view==='Settings')return banner+card('Devices & sessions',list(activity?.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Switch light / dark</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<a href="/guide/" target="_blank" rel="noopener">Help centre, terms and privacy</a><details><summary>Can I cash out?</summary><p>No. Free-play points and purchased access credits cannot be exchanged for cash.</p></details>'+
+ if(view==='Settings')return banner+daily()+card('Devices & sessions',list(activity?.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Switch light / dark</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<a href="/guide/" target="_blank" rel="noopener">Help centre, terms and privacy</a><details><summary>Can I cash out?</summary><p>No. Free-play points and purchased access credits cannot be exchanged for cash.</p></details>'+
  form('ticket','<label>Contact support<textarea name="message" minlength="3" maxlength="500" required rows="3"></textarea></label><small>Leave out passwords, verification codes and payment details.</small>','Send ticket')+'<h3>Recent tickets</h3>'+list(d.tickets,t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.')+
  form('exclude','<label class="check"><input type="checkbox" required>Pause games for 24 hours. I cannot undo this.</label>','Start break'));
- return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Purchased coins: ${purchasedQuantity(d)}. Credits are non-transferable and have no cash redemption.</p><div class="row"><button id="welcome-add">Open wallet</button><button id="welcome-skip">Close</button></div></dialog>
+ return banner+daily()+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Purchased coins: ${purchasedQuantity(d)}. Credits are non-transferable and have no cash redemption.</p><div class="row"><button id="welcome-add">Open wallet</button><button id="welcome-skip">Close</button></div></dialog>
  <section class="lobby-hero"><div><small>PURCHASED COINS</small><h1>${purchasedQuantity(d)}</h1><p>Non-transferable skill access credits</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
  <div class="quick-links"><button data-tab="Compound"><small>Game progression</small><strong>Compound</strong><span>Daily tasks &amp; earned game points</span></button>
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>

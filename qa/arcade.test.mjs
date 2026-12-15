@@ -41,9 +41,14 @@ test('catalog, all local launchers, input, restart, return and responsive widths
     assert.equal(await p.locator('#access').isVisible(),false);
     await p.fill('#guest-search','chess');
     assert.equal(await p.locator('#guest-grid .guest-card').count(),1);
-    await p.locator('#guest-grid [data-guest-target="game:chess"]').tap();
+    const chess=p.locator('#guest-grid a.guest-card');
+    assert.equal(await chess.getAttribute('href'),'/arcade/#game=chess');
+    await chess.tap();
+    await p.locator('.stage-chess .matrix').waitFor();
+    await p.goto(base);
+    await p.locator('#guest-grid [data-guest-target="game:sum"]').tap();
     await p.locator('#login').waitFor();
-    assert.match(await p.locator('#auth-destination').innerText(),/Chess/);
+    assert.match(await p.locator('#auth-destination').innerText(),/Sum Sprint/);
     await check('login');
     if (process.env.QA_CAPTURE)
       await p.screenshot({ path: '/tmp/auth' + width + '.png' });
@@ -51,7 +56,9 @@ test('catalog, all local launchers, input, restart, return and responsive widths
     assert.equal(await p.locator('#access').isVisible(),false);
     await p.locator('[data-guest-auth="signup"]').tap();
     await p.locator('#signup').waitFor();
-    assert.equal(await p.locator('#signup input[name=again]').isVisible(),true);
+    assert.equal(await p.locator('#signup input[name=display_name]').isVisible(),true);
+    assert.equal(await p.locator('#signup input[name=password]').getAttribute('minlength'),'12');
+    assert.equal(await p.locator('#signup input[name=accepted]').isChecked(),false);
     await p.locator('#back-to-lobby').tap();
     await p.goto(base+'/#play=chess');
     await p.locator('#login').waitFor();

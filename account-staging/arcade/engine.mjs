@@ -37,13 +37,12 @@ export function mount(g, ctx) {
     controls.replaceChildren();
     const b = el('button', controls, 'Play again', 'primary');
     b.onclick = () => document.getElementById('restart').click();
-    beep();
   }
   function button(title, fn, cl = '') {
     let b = el('button', controls, title, cl);
     b.onclick = () => {
       if (!done && !signal.aborted) {
-        beep();
+        if(!b.dataset.transport)beep();
         fn(b);
       }
     };
@@ -65,7 +64,7 @@ export function mount(g, ctx) {
       );
       b.onclick = () => {
         if (!done && !signal.aborted) {
-          beep();
+          beep('tile');
           tap(i);
         }
       };

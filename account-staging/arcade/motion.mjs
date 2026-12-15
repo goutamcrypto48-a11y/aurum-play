@@ -82,6 +82,9 @@ export function arena(c, title, help, setup) {
     }
   };
   const finish = (s, text = 'Round over') => {
+    playing=false;
+    held.clear();
+    canvas.setAttribute('aria-label',title+' · finished');
     hud(s, 'Finished');
     end(text + ' · ' + s);
   };
@@ -123,6 +126,7 @@ export function arena(c, title, help, setup) {
     'Start',
     () => {
       playing = !playing;
+      beep(playing?'start':'pause');
       started = true;
       go.textContent = playing ? 'Pause' : 'Resume';
       held.clear();
@@ -135,6 +139,7 @@ export function arena(c, title, help, setup) {
     },
     'primary',
   );
+  go.dataset.transport='true';
   const difficulty = button('Normal', (b) => {
     rate = rate === 1 ? 0.75 : rate === 0.75 ? 1.25 : 1;
     b.textContent = rate === 1 ? 'Normal' : rate === 0.75 ? 'Relaxed' : 'Fast';
@@ -159,7 +164,8 @@ export function arena(c, title, help, setup) {
     if (playing) release?.(...point(e));
   });
   on(document, 'keydown', (e) => {
-    if (!playing || !(e.key in keys) || !press[keys[e.key]]) return;
+    if (!playing || stopped() || !Object.hasOwn(keys,e.key) || !press[keys[e.key]] ||
+        e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,textarea,select,[contenteditable]')) return;
     e.preventDefault();
     const k = keys[e.key];
     held.add(k);
@@ -172,10 +178,17 @@ export function arena(c, title, help, setup) {
   on(window, 'blur', () => {
     if (playing && !stopped()) go.click();
   });
+  // Cache the static grid and lighting at the game canvas backing resolution.
+  const backdrop=document.createElement('canvas');
+  backdrop.width=backdrop.height=720;
+  const bg=backdrop.getContext('2d');
+  bg.scale(2,2);
+  const wash=bg.createRadialGradient(180,30,4,180,80,342);
+  wash.addColorStop(0,'#22324b');wash.addColorStop(.58,'#161729');wash.addColorStop(1,'#0b0b18');
+  bg.fillStyle=wash;bg.fillRect(0,0,360,360);bg.fillStyle='#a4cde12b';
+  for(let y=0;y<360;y+=24)for(let x=0;x<360;x+=24)bg.fillRect(x,y,1,1);
   function paint() {
-    rect(0, 0, 360, 360, '#141120');
-    for (let y = 0; y < 360; y += 24)
-      for (let x = 0; x < 360; x += 24) rect(x, y, 1, 1, ink);
+    g.drawImage(backdrop,0,0,360,360);
     game.draw();
     if (!started) {
       if(c.artwork?.naturalWidth){
@@ -189,8 +202,10 @@ export function arena(c, title, help, setup) {
         label('Press Start to play', 180, 185, 18, gold);
       }
     }else if(!playing&&!stopped()){
-      rect(0,0,360,360,'#100c1dcc');
-      label('Paused',180,169,23,gold);
+      rect(0,0,360,360,'#0a0a1bd9');
+      circle(180,121,24,'#302e40');
+      rect(172,112,5,18,gold);rect(183,112,5,18,gold);
+      label('Paused',180,177,23,gold);
       label('Press Resume to continue',180,201,14);
     }
   }
