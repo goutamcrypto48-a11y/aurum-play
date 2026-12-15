@@ -3,9 +3,10 @@ import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,cat
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 sections=[staff?'Overview':'Home'];
+const initialReset=!staff&&!location.search&&location.hash==='#reset-password';
 const initialLobbyTarget=lobbyTarget(location.hash,location.search,staff);
 let requestedWallet=false,requestedGame=null;
-const callback=readEmailCallback(location.search,initialLobbyTarget?'':location.hash,staff);
+const callback=readEmailCallback(location.search,(initialLobbyTarget||initialReset)?'':location.hash,staff);
 let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
@@ -278,7 +279,8 @@ function initGuestLobby(catalog){
     field.type=field.type==='password'?'text':'password';
     b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
   });
-  if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
+  if(initialReset)openGuestAuth('reset');
+  else if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
 }
 
 function signedOut(){
@@ -417,7 +419,7 @@ for(const id of ['signup','reset'])bind(id,async({email,password,display_name,ac
   for(const name of ['password','again']){
     const input=$('confirm').elements[name];input.disabled=!recovery;input.required=recovery;
   }
-  mode('confirm');message('Enter the code sent to your email. No Vercel sign-in or confirmation link is needed when using a code.');
+  mode('confirm');message(isRecovery?'If the account is eligible, a reset email will arrive. Enter its code here, or open its reset link in this same browser.':'Enter the code sent to your email. No Vercel sign-in or confirmation link is needed when using a code.');
 });
 bind('change',async({password,again})=>{
   await api.finishRecovery(matchingPassword(password,again));mode('login');message('Password updated. Sign in again.');
