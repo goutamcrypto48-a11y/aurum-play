@@ -61,7 +61,7 @@ export function choiceLabel(r){
  const label=choices[r.variant]?.[r.pick]??Number(r.pick);
  return (r.game==='fived'?(r.position===0?'Total':'Digit '+(r.position||1))+' · ':'')+label;
 }
-function outcome(r){
+function outcome(r,hi=false){
  const digits=String(r.outcome).match(/\d/g)||[];
  let art='';
  if(r.game==='k3')art=digits.slice(0,3).map(n=>'<span class="die">'+String.fromCodePoint(0x267f+Number(n))+'</span>').join('');
@@ -69,7 +69,7 @@ function outcome(r){
  if(r.game==='motorace')art='<div class="track">'+[1,2,3,4,5].map(n=>'<div class="lane '+(n===Number(digits[0])?'first':'')+'"><span>'+n+' ▸</span></div>').join('')+'</div>';
  if(r.game==='sum')art='<span class="sum-result">'+esc(r.outcome.split(' = ')[1])+'</span>';
  return `<div class="round-end ${r.won?'win':''}" role="status"><div aria-hidden="true">${art}</div>
- <b>${r.won?'Correct':'Try again'} · ${esc(r.outcome)}</b><small>Your pick · ${esc(choiceLabel(r))} · ${when(r.at)}</small></div>`;
+ <b>${r.won?(hi?'सही जवाब':'Correct'):(hi?'फिर कोशिश करें':'Try again')} · ${esc(r.outcome)}</b><small>${hi?"आपका जवाब":"Your pick"} · ${esc(choiceLabel(r))} · ${when(r.at)}</small></div>`;
 }
 export function play(d,id,level='easy',pick,mode=0,locale='en'){
  const game=games.find(g=>g[0]===id);
@@ -78,8 +78,8 @@ export function play(d,id,level='easy',pick,mode=0,locale='en'){
  const cover=catalog.find(row=>row.id===id).cover;
  const face='<img src="/assets/'+id+'.webp" alt="">';
  let controls,guide=tutorial[id];
+ const hi=id==='sum'&&locale==='hi';
  if(id==='sum'){
-   const hi=locale==='hi';
    if(hi)guide='पाँच मिनट में जोड़ हल करें। नया सवाल चुनने पर पुराना सवाल हट जाएगा।';
    controls=form('puzzle','<label>'+(hi?'स्तर':'Difficulty')+'<select name="level">'+['easy','medium','expert'].map((l,i)=>'<option value="'+l+'" '+(level===l?'selected':'')+'>'+(hi?['आसान','मध्यम','कठिन'][i]:l)+'</option>').join('')+'</select></label>',hi?'नया सवाल':'New puzzle');
    if(q)controls+=form('play',hidden('game',id)+hidden('challenge',q.challenge)+sprintBoard(q,hi),hi?'जवाब जाँचें':'Check answer');
@@ -104,10 +104,10 @@ export function play(d,id,level='easy',pick,mode=0,locale='en'){
    }).join('')+'</div>':'';
    controls='<div class="native-mode">'+selector+'</div>'+form('play',(d.timer?'':timeOptions(id))+digits+tabs+hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>`,'Play round');
  }
- return `<section class="panel arena arena-${id}"><div class="game-title">${face}<div><small>FREE PRACTICE</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">All games</button></div>
+ return `<section class="panel arena arena-${id}"><div class="game-title">${face}<div><small>${hi?'मुफ़्त अभ्यास':'FREE PRACTICE'}</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">${hi?"सभी गेम":"All games"}</button></div>
  <div class="round-strip"><div class="arena-image"><img src="/art/${cover}.webp" width="640" height="400" decoding="async" alt=""></div>
- <div><small>${last?'LAST RESULT':'HOW TO PLAY'}</small>${last?'<b>'+esc(last.outcome)+'</b>':''}<p>${guide}</p></div></div>
- <div class="arena-controls">${controls}</div>${last?outcome(last):''}${recap(d.games,id)}</section>`;
+ <div><small>${last?(hi?'पिछला नतीजा':'LAST RESULT'):(hi?'कैसे खेलें':'HOW TO PLAY')}</small>${last?'<b>'+esc(last.outcome)+'</b>':''}<p>${guide}</p></div></div>
+ <div class="arena-controls">${controls}</div>${last?outcome(last,hi):''}${recap(d.games,id)}</section>`;
 }
 export function rewardPreview(balance,bps){
  if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');
@@ -119,7 +119,7 @@ export function allocationPreview(a,t,input){
  return {amount,remaining:a.practice-amount,total:a.compound+amount,bonus:rewardPreview(a.compound+amount,t.bps)};
 }
 function chart(days){
- if(!days?.length)return '<p class="note">Complete a task to see your history here.</p>';
+ if(!days?.length)return '';
  const max=Math.max(1,...days.map(d=>d.reward||0));
  return '<div class="reward-chart">'+[...days].reverse().map(day=>{
    const amount=Number(day.reward||0);
@@ -128,31 +128,44 @@ function chart(days){
  }).join('')+'</div>';
 }
 export function compound(d,task,locale='en',now=Date.now()){
- const hi=locale==='hi';
+ const hi=locale==='hi',tr=(en,hindi)=>hi?hindi:en;
  const a=d.player,t=d.today||d.settings,limit=Math.min(a.practice,1e12-a.compound);
  const blocked=d.settings.paused||d.settings.maintenance||Date.parse(a.excluded_until)>now;
  const rate=t.paid_at?d.settings.bps:t.bps;
- const allocate=blocked?'<p>Allocations are paused.</p>':limit<100?'<p>No earned game points available to allocate.</p>':
+ const allocate=blocked?tr('<p>Allocations are paused.</p>','<p>अभी पॉइंट जमा नहीं कर सकते।</p>'):limit<100?tr('<p>No earned game points available to allocate.</p>','<p>जमा करने के लिए कम से कम एक उपलब्ध गेम पॉइंट चाहिए।</p>'):
    form('allocate',`<label>${hi?"गेम पॉइंट स्थायी रूप से जमा करें":"Move earned game points permanently"}<input name="amount" type="number" inputmode="decimal" min="1" max="${limit/100}" step=".01" required></label>
    <div class="shortcuts">${[25,50,100].map(n=>`<button type="button" class="secondary" data-fraction="${n}">${n}%</button>`).join('')}</div>
-   <output id="allocation-estimate" aria-live="polite">Choose how many points to move. You cannot undo this.</output>`,hi?'पॉइंट जमा करें':'Allocate');
- const help=d.settings.paused?'Rewards are paused.':t.paid_at?'Today’s reward has already been credited. New allocations count toward the next eligible day.':'Only a completed task earns points. Missed days earn zero.';
- return `<section class="compound-hero"><div><small>COMPOUND · GAME POINTS ONLY</small><h1>${points(a.compound)}</h1><p>Earned +${points(a.earned)} · ${rate/100}% per eligible day</p></div><div><b>Next eligible reward estimate · ${points(rewardPreview(a.compound,rate))}</b><p>${help}</p><small>Game progression only. No cash value, withdrawal or investment return.</small></div></section>
- ${task}<div id="daily-allocation">${card(hi?'मुफ़्त पॉइंट जमा करें':'Allocate points','<p><b>'+points(a.practice)+'</b> earned game points available. Purchased coins and promotional points are not eligible.</p>'+allocate)}</div>`+
- card(hi?'पिछले 14 सक्रिय दिन':'Last 14 active days',chart(d.days)+list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><small>${x.paid_at?'Based on '+points(x.basis)+' points at '+Number(x.bps)/100+'%':'No reward credited'}</small>`))+
- form('read','','Refresh');
+   <output id="allocation-estimate" aria-live="polite" lang="${hi?'hi':'en'}">${tr('Choose how many points to move. You cannot undo this.','जितने पॉइंट जमा करने हैं, उतने लिखें। जमा किए गए पॉइंट वापस नहीं ले सकेंगे।')}</output>`,hi?'पॉइंट जमा करें':'Allocate');
+ const help=blocked?tr('Rewards are paused.','अभी रिवॉर्ड रुके हुए हैं।'):t.paid_at?
+  tr('Today’s reward has already been credited. New allocations count toward the next eligible day.','आज का रिवॉर्ड मिल चुका है। अब जमा किए गए पॉइंट अगले योग्य दिन से गिने जाएँगे।'):
+  tr('Only a completed task earns points. Missed days earn zero.','जिस दिन टास्क पूरा करेंगे, उसी दिन बोनस मिलेगा।');
+ const estimate=blocked?'':tr('Next eligible reward estimate','अगले रिवॉर्ड का अनुमान')+' · '+points(rewardPreview(a.compound,rate));
+ const history=list(d.days,x=>{
+   const basis=points(x.basis),percent=Number(x.bps)/100;
+   const note=x.paid_at?tr('Based on '+basis+' points at '+percent+'%',basis+' पॉइंट का '+percent+'%'):tr('No reward credited','रिवॉर्ड नहीं मिला');
+   return `<b>${esc(x.day)} · +${points(x.reward)}</b><small>${note}</small>`;
+ },tr('Complete a task to see your history here.','टास्क पूरा करने के बाद यहाँ पुराना रिकॉर्ड दिखेगा।'));
+ return `<section class="compound-hero"><div><small>${tr('COMPOUND · GAME POINTS ONLY','कंपाउंड · सिर्फ़ गेम पॉइंट')}</small>
+ <h1>${points(a.compound)}</h1><p>${tr('Earned','अब तक मिले')} +${points(a.earned)} · ${rate/100}% ${tr('per eligible day','हर योग्य दिन')}</p></div>
+ <div><b>${estimate}</b><p>${help}</p><small>${tr('Game progression only. No cash value, withdrawal or investment return.','ये पॉइंट सिर्फ़ गेम के लिए हैं। इन्हें पैसे में नहीं बदल सकते।')}</small></div></section>
+ ${task}<div id="daily-allocation">${card(tr('Allocate points','मुफ़्त पॉइंट जमा करें'),'<p><b>'+points(a.practice)+'</b> '+
+ tr('earned game points available. Purchased coins and promotional points are not eligible.','गेम पॉइंट उपलब्ध हैं। खरीदे गए कॉइन और प्रमोशनल पॉइंट जमा नहीं कर सकते।')+'</p>'+allocate)}</div>`+
+ card(tr('Last 14 active days','पिछले 14 सक्रिय दिन'),chart(d.days)+history)+form('read','',tr('Refresh','फिर जाँचें'));
 }
 export function wireAllocation(el,d){
  const input=el.querySelector('[data-act=allocate] input[name=amount]');
  if(!input)return;
  const output=el.querySelector('#allocation-estimate');
+ const hi=output.lang==='hi';
  const rule=d.today?.paid_at?d.settings:d.today||d.settings;
  input.oninput=()=>{
    try{
      const v=allocationPreview(d.player,rule,input.value);
-     output.textContent='After allocation · Game points '+points(v.remaining)+' · Compound '+points(v.total)+
+     output.textContent=hi?
+      'जमा करने के बाद शेष पॉइंट '+points(v.remaining)+' · कंपाउंड '+points(v.total)+' · अगला अनुमानित रिवॉर्ड +'+points(v.bonus)+'। जमा किए गए पॉइंट वापस नहीं ले सकेंगे।':
+      'After allocation · Game points '+points(v.remaining)+' · Compound '+points(v.total)+
        (d.settings.paused?' · Rewards paused':' · Next eligible reward +'+points(v.bonus))+'. This move is permanent.';
-   }catch(error){output.textContent=error.message;}
+   }catch(error){output.textContent=hi?'उपलब्ध सीमा में कम से कम 1 पॉइंट लिखें। दशमलव के बाद दो अंक तक लिख सकते हैं।':error.message;}
  };
  el.querySelectorAll('[data-fraction]').forEach(btn=>btn.onclick=()=>{
    input.value=(Math.max(100,Math.floor(Math.min(d.player.practice,1e12-d.player.compound)*Number(btn.dataset.fraction)/100))/100).toFixed(2);

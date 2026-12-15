@@ -21,7 +21,7 @@ export function dailyCard(d,where,locale='en',now=Date.now()){
  const v=dailyStatus(d,now);
  const hi=locale==='hi', tr=(a,b)=>hi?b:a;
  const link=(label,dest='Compound')=>'<button type="button" data-tab="'+dest+'">'+label+'</button>';
- if(!v)return where==='Compound'?'<section class="panel"><h2>Compound</h2><p>Game progression is temporarily unavailable. Refresh to load the current rules.</p>'+form('read','',tr('Refresh','फिर जाँचें'))+'</section>':'';
+ if(!v)return where==='Compound'?'<section class="panel"><h2>Compound</h2><p>'+tr('Game progression is temporarily unavailable. Refresh to load the current rules.','अभी जानकारी उपलब्ध नहीं है। टास्क की जानकारी फिर से लोड करें।')+'</p>'+form('read','',tr('Refresh','फिर जाँचें'))+'</section>':'';
  const {state,task,count,required,rate,credit,stored}=v;
  const label={
   login:tr('Sign in','साइन इन करें'),

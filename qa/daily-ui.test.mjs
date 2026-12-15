@@ -50,6 +50,7 @@ test('daily panels and Sum Sprint work in English and Hindi across four widths',
     await scan('Compound');
     await page.locator('[data-fraction="50"]').click();
     assert.match(await page.locator('#allocation-estimate').innerText(),/1,228/);
+    if(lang==='hi')assert.match(await page.locator('#allocation-estimate').innerText(),/वापस नहीं ले सकेंगे/);
     await page.evaluate(args=>window.mount(args),{tab:'Compound',lang,complete:true});
     assert.equal(await page.locator('[data-act="claim"]').count(),1);
     await page.evaluate(args=>window.mount(args),{tab:'Games',lang});

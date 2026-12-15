@@ -63,3 +63,13 @@ test('Sum Sprint keypad edits a bounded draft and never submits on number taps',
  assert.match(h,/name="pick"/);
  assert.doesNotMatch(h,/a"<b>/);
 });
+test('Hindi Compound describes eligibility, permanent moves, history and pauses',()=>{
+ const d=sample(),view=()=>render(d,'Compound',null,0,null,null,'easy',null,0,null,'hi');
+ assert.match(view(),/वापस नहीं ले सकेंगे/);
+ assert.match(view(),/इन्हें पैसे में नहीं बदल सकते/);
+ assert.match(view(),/खरीदे गए कॉइन/);
+ d.days=[{day:'2026-12-14',reward:60,basis:2000,bps:300,paid_at:'2026-12-14'}];
+ assert.match(view(),/20 पॉइंट का 3%/);
+ d.settings.paused=true;
+ assert.doesNotMatch(view(),/अगले रिवॉर्ड का अनुमान|data-act="allocate"/);
+});
