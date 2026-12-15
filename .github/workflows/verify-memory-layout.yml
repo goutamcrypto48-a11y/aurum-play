@@ -22,3 +22,19 @@ jobs:
           test -n "$CHROMIUM_PATH"
           node --test qa/surfaces.test.mjs
           npm run verify
+      - name: Check signed-out public entry screens only
+        run: |
+          node --input-type=module <<'JS'
+          const cases=[
+            ['https://aurum-play.vercel.app/', 'id="guest-lobby"'],
+            ['https://aurum-play.vercel.app/arcade/', 'id="stage"'],
+            ['https://aurum-play.vercel.app/feedback.mjs', 'function makeCues'],
+            ['https://aurum-play-admin.vercel.app/', 'data-staff="true"']
+          ];
+          for(const [url,expected] of cases){
+            const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(12000)});
+            const ok=r.status===200&&(await r.text()).includes(expected);
+            console.log('guest check',url,r.status,ok?'matched':'unavailable');
+            if(!ok)process.exitCode=1;
+          }
+          JS
