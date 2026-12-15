@@ -296,7 +296,9 @@ body :where(a,button,input):focus-visible{outline-color:#f3c85e}
 
 /* Presentation-only 3D card faces and bounded local arcade animations. */
 body .memory-card{position:relative;display:grid;place-items:center;perspective:650px;overflow:visible;isolation:isolate;padding:0;min-width:0;aspect-ratio:.82;background:transparent!important;border:0!important;box-shadow:none!important}
-body .memory-card .card-turn{position:relative;display:block;width:100%;height:100%;min-height:inherit;transform-style:preserve-3d;transform:rotateY(0deg);font-size:inherit}
+/* Anchor both faces to the button, independently of the intrinsic size of a
+   centered empty grid track. Keep the turn transform on its own layer. */
+body .memory-card .card-turn{position:absolute;inset:0;display:block;width:auto;height:auto;min-height:0;transform-style:preserve-3d;transform:rotateY(0deg);font-size:inherit}
 body .memory-card.revealed .card-turn{transform:rotateY(180deg)}
 body .memory-card .card-side{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;padding:4px;border-radius:11px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid #8b7145;box-shadow:inset 0 0 0 3px #0c0a12b8,0 5px 11px #0005;color:#f8dc90}
 body .memory-card .card-side>span{font-size:clamp(1.5rem,5vw,2.8rem);line-height:1.15;color:inherit}
@@ -430,8 +432,8 @@ body.reference-arcade.in-game .game-top button,body.reference-arcade.in-game .do
 body.reference-arcade.in-game .game-top button:hover{border-color:#d9ac4f}
 body.reference-arcade.in-game .stage{border-color:#51504a;box-shadow:inset 0 0 0 1px #ffffff09}
 body.reference-arcade.in-game .stage-memory{background:radial-gradient(ellipse at 50% 5%,#164651,#092732 72%);border-color:#567a78}
-body .memory-card .card-side{gap:5px;border-radius:10px}
-body .memory-card .card-side>span{width:72%;max-width:82px;display:grid;place-items:center;aspect-ratio:1;line-height:1}
+body .memory-card .card-side{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:center;gap:3px;border-radius:10px}
+body .memory-card .card-side>span{width:82%;max-width:72px;height:100%;min-height:0;display:block;line-height:1}
 body .memory-card .card-side>span svg{display:block;width:100%;height:100%}
 body .memory-card .card-back{background:linear-gradient(145deg,#1b5360,#103b47 75%);border:1px solid #74c8bb;color:#fff1d2;box-shadow:inset 0 0 0 3px #10313b,0 5px 8px #061c2480}
 body .memory-card .card-face{background:radial-gradient(ellipse at 32% 12%,#245f6b,#123747 72%);color:#fff1d2;border-color:#e7c389;box-shadow:inset 0 0 0 3px #123747,0 5px 8px #061c2480}

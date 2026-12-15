@@ -51,6 +51,31 @@ test('all 65 free boards fit phone, tablet and desktop, with sound and motion co
    for(const {id} of catalog.slice(7)){
      await p.goto(base+'#game='+id);
      await p.locator('#stage.stage-'+id+' > *').first().waitFor({state:'attached'});
+     if(id==='memory'){
+       const cards=p.locator('.memory-card');
+       assert.equal(await cards.count(),12);
+       const checkFaces=async side=>{
+         const sizes=await cards.evaluateAll((buttons,side)=>buttons.map(button=>{
+           const face=button.querySelector(side);
+           const art=face.querySelector('svg');
+           return {width:button.offsetWidth,height:button.offsetHeight,faceWidth:face.offsetWidth,faceHeight:face.offsetHeight,
+             symbol:art?Math.min(art.clientWidth,art.clientHeight):0};
+         }),side);
+         for(const item of sizes){
+           assert.ok(item.width>=40&&item.height>=48&&item.faceWidth>=item.width-2&&item.faceHeight>=item.height-2,
+             'Collapsed '+side+' at '+width+' '+JSON.stringify(item));
+         }
+         if(side==='.card-back')assert.ok(sizes.every(item=>item.symbol>=20),'Small back icon at '+width);
+         else assert.ok(sizes[0].symbol>=20,'Missing revealed icon at '+width);
+         console.log('memory',width,side,JSON.stringify(sizes[0]));
+       };
+       await checkFaces('.card-back');
+       await cards.first().click();
+       await p.locator('.memory-card.revealed .card-face svg').first().waitFor({state:'attached'});
+       await checkFaces('.card-face');
+       await p.locator('#restart').click();
+       assert.equal(await p.locator('.memory-card.revealed').count(),0);
+     }
      const result=await p.evaluate(async()=>{
        await document.querySelector('#detail-cover').decode();
        const rect=document.querySelector('#stage').getBoundingClientRect();
