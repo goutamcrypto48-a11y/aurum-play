@@ -220,3 +220,75 @@ body{background:#0c0a12;color:var(--ink)}.top,.game-card,.side-card,.play-surfac
 /* Read instructions before playing without covering the interactive board. */
 #guide-title:focus{outline:2px solid #b9924e;outline-offset:5px;border-radius:4px}.game-top button{white-space:normal}.game-top #guide-button{line-height:1.2}.game-top #guide-button[aria-expanded=true]{border-color:#d4ae6b}.game-aside.expanded{scroll-margin-top:12px}
 @media(max-width:370px){.game-top{gap:5px}.in-game .game-top button{font-size:.76rem;padding:7px 8px;min-height:44px}.game-aside.expanded .side-card{padding:14px}}
+
+
+/* Neo free arcade — visual palette taken from the supplied editable design,
+   code.zip/src/index.css. No external fonts, animations or service requests. */
+:root{color-scheme:dark;color:#f2eee6;background:#07060b;--ink:#f2eee6;--muted:#c3bdcf;--line:#2d283d;--gold:#f3c85e;--navy:#ebb43c;--shadow:0 18px 44px #0005}
+body,body.in-game{background:radial-gradient(ellipse at 8% 0%,#ebb43c12,transparent 48%),radial-gradient(ellipse at 95% 2%,#8f7dff12,transparent 46%),#07060b;color:var(--ink);min-height:100dvh}
+body .top{background:#0c0a12;border-color:#2d283d}
+body .brand b,body .eyebrow{color:#f3c85e}
+body .top nav a,body .top nav button{color:#c3bdcf}
+body .top nav button[aria-current=page],body .top nav button:hover{background:#221e2f;color:#f8dc90}
+body button:not(.memory-card):not(.slide-tile):not(.pattern-pad):not(.target-cell):not(.reaction-area):not(.primary),body .search,body .account{border-color:#3b354f}
+body .top-actions button,body .actions button:not(.primary),body .filters button,body .game-top button,body .controls>button:not(.primary),body .direction-pad button,body .dock button,body #game-list button,body .search,body .account{background:#16131f;color:#f2eee6}
+body .primary,body .filters button[aria-pressed=true]{background:linear-gradient(135deg,#f8dc90,#ebb43c);color:#110f18;border-color:#f3c85e}
+body .hero,body .classic-banner,body .game-card,body .empty,body .play-surface,body .side-card,body.in-game .play-surface,body.in-game .side-card{background:#110f18;color:#f2eee6;border-color:#2d283d;box-shadow:0 12px 30px #0003}
+body .hero{background:radial-gradient(ellipse at 80% 0%,#302545,#110f18 65%)}
+body .hero h1,body .heading h2,body .game-title h1,body .side-card h2,body .card-info h3,body .classic-banner h2{color:#faf8f3}
+body .hero h1 em{color:#f8dc90}
+body .card-info small,body .hero p,body .hero-copy>small,body .side-card p,body .classic-banner p,body .game-message,body.in-game .game-message,body .footer{color:#c3bdcf}
+body .game-card:hover{border-color:#f3c85e80;box-shadow:0 15px 26px #0005}
+body .cover{background:#1b1826}
+body .cover img{object-fit:cover}
+body .cover span{background:#0c0a12c9;color:#f8dc90}
+body .play-icon{background:#2d283d;color:#f8dc90}
+body .side-card a,body .footer b{color:#f8dc90}
+body .game-top,body .round-log,body #session-log,body #game-list{border-color:#2d283d}
+body .stats>div,body.in-game .stats>div{background:#16131f;border:1px solid #30283d;color:#f2eee6}
+body .stats small,body.in-game .stats small{color:#c3bdcf}
+body .stats b,body .stats strong,body.in-game .stats b,body.in-game .stats strong{color:#f8dc90}
+body .stage,body.in-game .stage{background:radial-gradient(ellipse at 50% 0%,#242038,#0c0a12 74%);border:1px solid #2d283d;color:#f2eee6}
+body .stage-memory{background:radial-gradient(ellipse at 50% 0%,#34273b,#0c0a12 80%)}
+body .stage-merge{background:radial-gradient(ellipse at 50% 0%,#34291c,#0c0a12 80%)}
+body .stage-slide{background:radial-gradient(ellipse at 50% 0%,#123c32,#0c0a12 80%)}
+body .stage-connect{background:radial-gradient(ellipse at 50% 0%,#1d3656,#0c0a12 80%)}
+body .stage-pattern{background:radial-gradient(ellipse at 50% 0%,#2d254c,#0c0a12 80%)}
+body .stage-target{background:radial-gradient(ellipse at 50% 0%,#3c2230,#0c0a12 80%)}
+body .stage input{background:#16131f;color:#f2eee6;border-color:#3b354f}
+body .memory-card{background:repeating-linear-gradient(45deg,#f3c85e0a 0 1px,transparent 1px 11px),linear-gradient(145deg,#2a2438,#16131f);border:1px solid #756447;color:#f8dc90;box-shadow:inset 0 0 0 4px #110f1840,0 4px 0 #07060b;animation:none}
+body .memory-card:not(.revealed) span{font-size:clamp(1.7rem,5vw,2.9rem);color:#f3c85e}
+body .memory-card.revealed{background:#221e2f;color:#f8dc90;border-color:#f3c85e;animation:none}
+body .memory-card.matched{background:#16382d;color:#a8f5d8;border-color:#2fd39b;opacity:1}
+body .merge-board,body .slide-board{background:#07060b;border:1px solid #2d283d;border-radius:18px;padding:8px}
+body .merge-cell{background:#1b1826;border:1px solid #2d283d}
+body .merge-cell.tile{animation:none;background:#544232;color:#fff8e7;box-shadow:inset 0 1px 0 #ffffff17}
+body .merge-cell.tile-4{background:#6b4d37}
+body .merge-cell.tile-8,body .merge-cell.tile-16{background:#a16b36;color:#fff8e7}
+body .merge-cell.tile-32,body .merge-cell.tile-64{background:#b75239;color:#fff8e7}
+body .merge-cell.tile-128,body .merge-cell.tile-256,body .merge-cell.tile-512,body .merge-cell.tile-1024,body .merge-cell.tile-2048{background:linear-gradient(135deg,#f8dc90,#bf8530);color:#110f18}
+body .slide-tile{background:linear-gradient(145deg,#1f3a31,#142821);border:1px solid #2fd39b66;color:#8bf0ce;box-shadow:inset 0 1px 0 #ffffff18,0 4px 0 #0b1512}
+body .slide-board .blank{background:#0b1414;box-shadow:none;border:1px solid #1f382e}
+body .connect-board{background:linear-gradient(180deg,#1a2a4a,#12203a);border:1px solid #4fb4ff55;border-radius:21px}
+body .column-controls button{background:#16131f;color:#b4e3ff}
+body .disc{background:#080d17;box-shadow:inset 0 3px 6px #0008}
+body .disc.p1{background:radial-gradient(circle at 32% 25%,#fdeec4,#ebb43c 58%,#98692a);color:#3a2714;animation:none}
+body .disc.p2{background:radial-gradient(circle at 32% 25%,#b4e3ff,#4fb4ff 58%,#1f598d);color:#132d4b;animation:none}
+body .pattern-pad{background:#4e3f72;border-color:#8f7dff80}
+body .pattern-pad.pad-1{background:#255a85;border-color:#4fb4ff80}
+body .pattern-pad.pad-2{background:#853f5a;border-color:#ff6fae80}
+body .pattern-pad.pad-3{background:#24634e;border-color:#2fd39b80}
+body .pattern-pad.lit{outline-color:#fff;box-shadow:0 0 15px #ffffff35,0 0 0 3px #fff5}
+body .target-cell{background:#251d2c;color:#b9a9c4;border-color:#4b354c}
+body .target-cell.target-on{background:radial-gradient(circle,#ff6b4f 0 22%,#fff8e7 23% 36%,#ff6b4f 37% 54%,#fff8e7 55% 62%,#4b2330 63%);color:#361821;border-color:#ff6b4f}
+body .word-letters span{background:linear-gradient(135deg,#f8dc90,#d69a22);color:#110f18;box-shadow:0 4px 0 #775018}
+body .word-stage p{color:#c3bdcf}
+body .reaction-area{background:#15372d;color:#faf8f3;border:1px solid #2fd39b80}
+body .reaction-waiting{background:#683928;border-color:#ff6b4f}
+body .reaction-ready{background:#147749;color:#fff}
+body .reaction-early{background:#704b28}
+body .reaction-done{background:#1a3e68;border-color:#4fb4ff}
+body .skip{background:#110f18;color:#f8dc90}
+body :where(a,button,input):focus-visible{outline-color:#f3c85e}
+@media(prefers-reduced-motion:no-preference){body #game:not([hidden]) .play-surface{animation:neo-entry .22s cubic-bezier(.2,.8,.2,1) both}@keyframes neo-entry{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:none}}}
+@media(prefers-reduced-motion:reduce){body *,body *::before,body *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
