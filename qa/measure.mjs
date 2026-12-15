@@ -33,6 +33,7 @@ try {
             const size = (rows) =>
               rows.reduce((sum, x) => sum + x.encodedBodySize, 0);
             return {
+              domMs: Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd),
               bytes: size([
                 ...performance.getEntriesByType('navigation'),
                 ...r,

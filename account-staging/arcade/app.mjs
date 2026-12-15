@@ -1,3 +1,4 @@
+import {makeCues} from '../feedback.mjs';
 import { catalog,lobbyCategory,lobbyCategories,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
 import { mount } from './engine.mjs';
 import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
@@ -122,7 +123,7 @@ let active = null,
   s = null,
   filter = 'All',
   sound = readArcadeSound(),
-  audio = null,
+  cues = makeCues(),
   epoch = 0,
   scroll = false;
 const timers = new Set();
@@ -135,29 +136,17 @@ function later(fn, ms) {
   timers.add(id);
 }
 function cancel() {
+  cues.silence();
   dispose?.();
   dispose = null;
   epoch++;
   for (const id of timers) clearTimeout(id);
   timers.clear();
 }
-function beep() {
-  if (!sound) return;
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume().catch(() => {});
-    const o = audio.createOscillator(),
-      g = audio.createGain(),
-      t = audio.currentTime;
-    o.frequency.value = 520;
-    g.gain.setValueAtTime(0.035, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-    o.connect(g);
-    g.connect(audio.destination);
-    o.start();
-    o.stop(t + 0.08);
-  } catch {}
+function beep(cue='tap') {
+  if(sound&&!document.hidden)cues.play(cue,active?.cat);
 }
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cues.silence()});
 const records = new Map();
 function best(id, n, low = false) {
   const old = records.get(id);
@@ -169,9 +158,22 @@ function msg(t) {
   $('message').textContent = t;
 }
 function stats(...pairs) {
-  $('stats').innerHTML = pairs
-    .map(([k, v]) => '<div><small>' + k + '</small><b>' + v + '</b></div>')
-    .join('');
+  const row=$('stats');
+  while(row.childElementCount>pairs.length)row.lastElementChild.remove();
+  pairs.forEach(([key,value],i)=>{
+    let chip=row.children[i];
+    const changed=chip&&chip.firstChild.textContent===String(key)&&chip.lastChild.textContent!==String(value);
+    if(!chip){
+      chip=document.createElement('div');
+      chip.append(document.createElement('small'),document.createElement('b'));
+      row.append(chip);
+    }
+    if(chip.firstChild.textContent!==String(key))chip.firstChild.textContent=key;
+    if(chip.lastChild.textContent!==String(value))chip.lastChild.textContent=value;
+    if(changed&&/^(Pairs|Solved|Top tile|Best|Goals|Hits)$/.test(key)&&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      chip.lastChild.animate?.([{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:170,easing:'ease-out'});
+  });
 }
 function rng() {
   s.seed = (Math.imul(s.seed, 1664525) + 1013904223) >>> 0;
@@ -367,6 +369,9 @@ const historyKey='aurum-local-round-history-v1';
 const logs=(()=>{try{return readRoundHistory(sessionStorage.getItem(historyKey),games.map(g=>g.id))}catch{return new Map()}})();
 function logRound(text){
  if(!active)return;
+ beep('round');
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   $('message').animate?.([{opacity:.7,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease-out'});
  appendRoundHistory(logs,active.id,text,new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
  try{sessionStorage.setItem(historyKey,JSON.stringify([...logs]))}catch{}
  if(!$('session-log').hidden)showLog();
@@ -872,7 +877,7 @@ function action(a, b) {
   if (!active) return;
   if(a==='replay'){start(active.id);return;}
   const i = Number(b?.dataset?.i);
-  beep();
+  beep(a==='memory'||a==='slide'||a==='drop'?'tile':'tap');
   switch (a) {
     case 'memory': {
       const n = memoryPick(s, i);
@@ -881,7 +886,9 @@ function action(a, b) {
       render();
       if (n.open.length === 2)
         later(() => {
+          const oldCount=s.matched.length;
           s = memoryResolve(s);
+          if(s.matched.length>oldCount&&s.matched.length<12)beep('match');
           render();
         }, 650);
       break;
@@ -1031,7 +1038,7 @@ document.addEventListener('click', (e) => {
     sound = writeArcadeSound(!sound);
     b.textContent = sound ? 'Sound on' : 'Sound off';
     b.setAttribute('aria-pressed', String(sound));
-    beep();
+    if(sound)beep('start');else cues.silence();
     return;
   }
   if (b.id === 'back') {
@@ -1117,7 +1124,7 @@ window.addEventListener('hashchange', route);
 // A cached page may restore its DOM after its timers and input listeners were
 // disposed. Recreate the round instead of presenting a frozen game.
 window.addEventListener('pagehide', cancel);
-function paintSoundPreference(){sound=readArcadeSound();$('sound').textContent=sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(sound));}
+function paintSoundPreference(){sound=readArcadeSound();if(!sound)cues.silence();$('sound').textContent=sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(sound));}
 window.addEventListener('pageshow',event=>{
   paintSoundPreference();
   if(!event.persisted)return;

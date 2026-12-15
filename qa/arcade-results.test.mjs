@@ -73,7 +73,8 @@ test('free arcade finishes, navigation, real image decoding and offline recovery
       const inspect = (i) => {
         pick(i);
         const value =
-          document.querySelectorAll('.memory-card small')[i].textContent;
+          document.querySelectorAll('.memory-card')[i].querySelector('.card-face small').textContent;
+        if(!value)throw new Error('Missing revealed face at '+i);
         remembered.set(i, value);
         return value;
       };

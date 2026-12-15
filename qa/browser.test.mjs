@@ -86,31 +86,41 @@ async function open(name,width,isStaff=false,firstFactor=false,fixture=pg){
      throw new Error('Unrecognized fixture endpoint');
    }catch(e){console.error(e.message);errors.push(e.message);return reply({},400);}
  });
- await p.goto(isStaff?staff:player);await p.locator('#login').waitFor();await viewport(p);
+ await p.goto(isStaff?staff:player);if(!isStaff)await p.locator('[data-guest-auth=login]').click();await p.locator('#login').waitFor();await viewport(p);
  return p;
 }
 async function login(p,isStaff=false){
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();
+ await p.locator('#login button[type=submit]').click();
  if(isStaff){await field(p,'code','123456');await click(p,'Verify');await visible(p,'Export metrics');return;}
- await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
- await click(p,'Start playing');await visible(p,'Solo record');await viewport(p);
+ await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');
+ await p.locator('#welcome-skip').click();await visible(p,'Solo record');await viewport(p);
 }
-test('registration, confirmation and recovery forms',async()=>{
+test('registration, confirmation and recovery forms',async t=>{
  const p=await open('eve',375);
- for(const start of ['Register','Forgot password?']){
-  await click(p,start);await field(p,'email','test@example.invalid');
-  if(start==='Register'){await field(p,'password','signup fixture only');await p.locator('#signup input[type=checkbox]').check();await click(p,'Send verification email');}
-  else await click(p,'Request reset email');
-  await field(p,'code','123456');
-  if(start!=='Register'){
-    await field(p,'password','new fixture only');await field(p,'again','wrong fixture');
-    await click(p,'Confirm code');await visible(p,'do not match');
-    await field(p,'code','123456');await field(p,'password','new fixture only');await field(p,'again','new fixture only');
-  }
-  await click(p,'Confirm code');await visible(p,'Email verified');
- }
- await p.close();assert.deepEqual(errors,[]);
+ t.after(()=>p.close());
+ const routes=[];
+ p.on('request',r=>{if(r.url().startsWith(STAGING_ORIGIN))routes.push(new URL(r.url()).pathname)});
+ await p.locator('[data-guest-auth=signup]').click();
+ await field(p,'display_name','QA Player');
+ await field(p,'email','test@example.invalid');
+ await field(p,'password','signup fixture only');
+ await click(p,'Get verification code');
+ assert.equal(routes.includes('/auth/v1/signup'),false);
+ await p.locator('#signup input[type=checkbox]').check();
+ await click(p,'Get verification code');
+ await field(p,'code','123456');await click(p,'Confirm code');
+ await visible(p,'Account verified');
+ assert.ok(routes.includes('/auth/v1/signup')&&routes.includes('/auth/v1/verify'));
+ await p.locator('#exit').click();
+ await p.locator('[data-guest-auth=login]').click();
+ await click(p,'Forgot password?');await field(p,'email','test@example.invalid');
+ await click(p,'Get reset code');await field(p,'code','123456');await click(p,'Confirm code');
+ await field(p,'password','new fixture only');await field(p,'again','wrong fixture');
+ await click(p,'Update password');await visible(p,'do not match');
+ await field(p,'password','new fixture only');await field(p,'again','new fixture only');
+ await click(p,'Update password');await visible(p,'Password updated');
+ assert.deepEqual(errors,[]);
 });
 test('mobile customer all games, desktop staff review and two signed-in browsers',async()=>{
  const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
@@ -263,8 +273,9 @@ test('signup and recovery links bind to the requesting browser, strip query and 
      await field(p,'password','fixture signup only');
      await p.locator('#signup input[type=checkbox]').check();
    }
-   await click(p,signup?'Send verification email':'Request reset email');
-   await visible(p,'Open its link');
+   if(signup)await field(p,'display_name','Test Player');
+   await click(p,signup?'Get verification code':'Get reset code');
+   await visible(p,'Enter the email code here');
    const [redirect,body]=issued.at(-1);
    assert.equal(redirect,player+'/');assert.equal(body.code_challenge_method,'s256');
    const callback=redirect+'?code='+code;
@@ -296,7 +307,7 @@ test('ordinary customer at staff login never starts TOTP enrollment',async()=>{
  const factors=[];
  p.on('request',r=>{if(r.url().endsWith('/factors'))factors.push(true);});
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await visible(p,'Access unavailable');
+ await p.locator('#login button[type=submit]').click();await visible(p,'Access unavailable');
  assert.equal(await p.locator('#workspace').isVisible(),false);assert.deepEqual(factors,[]);
  await p.close();assert.deepEqual(errors,[]);
 });
@@ -305,11 +316,11 @@ test('wallet throttles tab reads, survives outages and clears private UI after e
  const p=await open('alice',360);
  t.after(()=>p.close());
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();
+ await p.locator('#login button[type=submit]').click();
  await p.locator('#workspace').waitFor();
  if(await p.locator('form[data-act=accept]').isVisible()){
-   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
-   await click(p,'Start playing');
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');
+   await p.locator('#welcome-skip').click();
  }
  await visible(p,'Solo record');
  const calls=[];
@@ -352,10 +363,10 @@ test('puzzles save to the account, resume in another browser and show audited st
  const openPuzzles=async width=>{
   const p=await open('bob',width);t.after(()=>p.close());
   await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
-  await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+  await p.locator('#login button[type=submit]').click();await p.locator('#workspace').waitFor();
   if(await p.locator('form[data-act=accept]').isVisible()){
-   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
-   await click(p,'Start playing');
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');
+   await p.locator('#welcome-skip').click();
   }
   await visible(p,'Solo record');await click(p,'Puzzles');await visible(p,'Your puzzle trail');await viewport(p);
   return p;
@@ -417,10 +428,10 @@ test('guide topics, route isolation and account break reminder controls',async t
  }
  const p=await open('bob',360);t.after(()=>p.close());
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ await p.locator('#login button[type=submit]').click();await p.locator('#workspace').waitFor();
  if(await p.locator('form[data-act=accept]').isVisible()){
-   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
-   await click(p,'Start playing');
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');
+   await p.locator('#welcome-skip').click();
  }
  await visible(p,'Solo record');await click(p,'Settings');await click(p,'Remind me every 20 minutes');
  await click(p,'Home');await click(p,'Settings');await click(p,'Turn off break reminders');
@@ -432,9 +443,9 @@ test('coin selection never pays, owner order history, staff finance review, usag
  const {orderFor,proof,openOrder,post,uid}=await import('./payment-fixture.mjs');
  const p=await open('alice',360);t.after(()=>p.close());
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ await p.locator('#login button[type=submit]').click();await p.locator('#workspace').waitFor();
  if(await p.locator('form[data-act=accept]').isVisible()){
-  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');await p.locator('#welcome-skip').click();
  }
  await visible(p,'Solo record');
  const reads=[];
@@ -511,7 +522,7 @@ test('first staff enrollment challenges a provisioned identity and clears setup 
  const p=await open('super',320,true,true);
  const paths=[];p.on('request',r=>{if(r.url().startsWith(STAGING_ORIGIN))paths.push(new URL(r.url()).pathname)});
  await field(p,'email','staff@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await click(p,'Show setup key');await visible(p,'SYNTHETIC-ONLY');
+ await p.locator('#login button[type=submit]').click();await click(p,'Show setup key');await visible(p,'SYNTHETIC-ONLY');
  assert.equal(await p.locator('#workspace').isVisible(),false);
  assert.ok(!paths.includes('/rest/v1/rpc/staff_hub'));
  assert.equal(paths.filter(x=>x.endsWith('/practice_staff_eligible')).length,1);
@@ -526,9 +537,9 @@ test('first staff enrollment challenges a provisioned identity and clears setup 
 test('mobile UTR submission, retry, masked history and staff comparison have no balance effect',async t=>{
  const p=await open('alice',360);t.after(()=>p.close());
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ await p.locator('#login button[type=submit]').click();await p.locator('#workspace').waitFor();
  if(await p.locator('form[data-act=accept]').isVisible()){
-  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');await p.locator('#welcome-skip').click();
  }
  await visible(p,'Solo record');
  const balance=(await pg.hub('alice')).player.coins;
@@ -556,9 +567,9 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
  const {settings,proof,post}=await import('./payment-fixture.mjs');
  const p=await open('alice',320);t.after(()=>p.close());
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ await p.locator('#login button[type=submit]').click();await p.locator('#workspace').waitFor();
  if(await p.locator('form[data-act=accept]').isVisible()){
-  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Continue');await p.locator('#welcome-skip').click();
  }
  await visible(p,'Solo record');
  const before=(await pg.hub('alice')).player;
@@ -602,7 +613,7 @@ test('Direct merchant credit, review and revocation on mobile Wallet and staff P
  const p=await open('bob',360,false,false,pg);
  let s;t.after(async()=>{await p.close();await s?.close();await pg.db.close()});
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
- await p.locator('#login button').click();await visible(p,'Solo record');
+ await p.locator('#login button[type=submit]').click();await visible(p,'Solo record');
  const initial=(await pg.hub('bob')).player.coins;
  await click(p,'Wallet');await click(p,'Payment transaction history');await click(p,'1000 coins');await click(p,'Review UPI order');
  await visible(p,'Coins are provisional');await click(p,'Continue to UPI');
@@ -623,4 +634,80 @@ test('Direct merchant credit, review and revocation on mobile Wallet and staff P
   assert.equal((await pg.hub('bob')).player.coins,initial+(act==='confirm'?1000:0));
  }
  await click(p,'Refresh purchased balance');await visible(p,'Instant credit is disabled');await viewport(p);
+});
+
+// Fresh roles and sessions. Only the Auth transport is simulated, all game RPCs
+// and the daily ledger run against the repository migrations in disposable Postgres.
+test('free release covers six solo games, server credit and two-player finish',async t=>{
+ const isolated=await setup();
+ const a=await open('alice',360,false,false,isolated),b=await open('bob',768,false,false,isolated);
+ t.after(async()=>{await a.close();await b.close();await isolated.db.close()});
+ const trace=async(p,label)=>{
+   const status=(await p.locator('#status').innerText()).slice(0,100);
+   console.log('release step',label,status);
+ };
+ await login(a);await login(b);
+ await click(a,'Settings');await a.locator('.daily-action button').click();
+ await a.locator('[data-daily=open]').waitFor();
+ assert.equal(await a.locator('[data-act=claim]').count(),0);
+ await field(a,'amount','1000');await click(a,'Allocate');
+ await visible(a,'Next eligible reward estimate · 30');
+ assert.equal((await isolated.hub('alice')).player.earned,0);
+ await click(a,'Choose solo game');
+ for(const id of ['wingo','k3','fived','motorace','trx','sum']){
+   await a.locator('[data-game='+id+']').first().click();
+   await a.locator('.arena-'+id).waitFor();
+   if(id==='sum'){
+     await click(a,'New puzzle');
+     await a.locator('#sum-entry').waitFor();
+     const q=(await isolated.hub('alice')).puzzle;
+     for(const digit of String(q.a+q.b))await a.locator('[data-sprint="'+digit+'"]').click();
+     await click(a,'Check answer');
+   }else await click(a,'Play round');
+   await a.locator('.arena-'+id+' .round-end').waitFor();
+   await viewport(a);
+   const snapshot=await isolated.hub('alice');
+   assert.equal(snapshot.games[0].game,id);
+   if(id==='sum')assert.equal(snapshot.games[0].won,true);
+   assert.equal(snapshot.player.earned,3000);
+   await trace(a,id);
+ }
+ await a.locator('.daily-action button').click();
+ await a.locator('[data-daily=credited]').waitFor();
+ assert.equal(await a.locator('[data-act=claim]').count(),0);
+ await click(a,'Friends');await click(b,'Friends');
+ await a.locator('#room-create').click();
+ await a.locator('#room-invite').waitFor();
+ const invite=(await a.locator('#room-invite').innerText()).split(' ').at(-1);
+ await b.locator('#room-join [name=invite]').fill(invite);
+ await b.locator('#room-join button').click();
+ await visible(b,'Friend’s turn');
+ for(const [i,cell] of [1,4,2,5,3].entries()){
+   const current=i%2?b:a;
+   await current.locator('#room-refresh').click();
+   await visible(current,'Your turn');
+   await current.getByRole('button',{name:'Cell '+cell+', empty'}).click();
+   await visible(current,i===4?'You won':'Friend’s turn');
+ }
+ await b.locator('#room-refresh').click();await visible(b,'Your friend won');
+ assert.equal(await b.locator('#room-board button:enabled').count(),0);
+ await viewport(a);await viewport(b);assert.deepEqual(errors,[]);
+});
+
+test('rejected simulated staff factor keeps all staff and reporting screens closed',async t=>{
+ const p=await open('super',390,true);
+ t.after(()=>p.close());
+ const restricted=[];
+ p.on('request',r=>{
+   const path=new URL(r.url()).pathname;
+   if(path.includes('/rest/v1/rpc/')&&!path.endsWith('practice_staff_eligible'))restricted.push(path);
+ });
+ await p.route('**/factors/*/verify',r=>r.fulfill({status:400,json:{message:'TEST ONLY'},headers:{'Access-Control-Allow-Origin':staff}}));
+ await field(p,'email','staff@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button[type=submit]').click();
+ await field(p,'code','000000');await click(p,'Verify');
+ await visible(p,'Invalid or expired authenticator code');
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.equal(await p.locator('#content').innerText(),'');
+ assert.deepEqual(restricted,[]);
 });

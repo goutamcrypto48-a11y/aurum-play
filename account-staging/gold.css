@@ -837,3 +837,25 @@ body.neo-root #workspace .quick-links button:last-child{display:block}
 #workspace .sum-pad button[data-sprint=clear]{font-size:14px;color:#ffd494}
 #workspace .sum-pad button:active {background:#544e7b;transform:translateY(2px)}
 #workspace .sum-pad button:focus-visible {outline:2px solid #ffdf90}
+
+/* Free account games. Keep labels, shapes and marks legible with motion disabled. */
+#content .arena{--edge:#957443;--halo:#70471840}
+#content .arena-sum{--edge:#448a80;--halo:#197c7030}
+#content .arena-motorace{--edge:#ab674d;--halo:#96492338}
+#content .arena-k3{--edge:#8169b9;--halo:#6643a339}
+#content .arena-fived{--edge:#4083ab;--halo:#20599240}
+#content .arena-trx{--edge:#998157;--halo:#9d6c1f35}
+body:not(.light) #content .arena{border:1px solid var(--edge);background:radial-gradient(ellipse at 15% 0,var(--halo),transparent 47%),#1d1d23;box-shadow:inset 0 1px #ffffff12}
+#content .arena .arena-image{overflow:hidden;border-radius:14px;box-shadow:0 5px 16px #0002}
+#content .arena .round-end{border-inline-start:4px solid var(--edge);border-radius:12px;font-variant-numeric:tabular-nums}
+#content .arena .round-end.win{border-inline-start-color:#51d5a5}
+#room-board button[data-mark]:not([data-mark="."]){opacity:1;font-weight:900;font-size:clamp(1.4rem,7vw,2.1rem)}
+#room-board button[data-mark="X"]{color:#9eeedd;background:#123e3b;border-color:#469887}
+#room-board button[data-mark="O"]{color:#ffe1a8;background:#483014;border-color:#bc8d44}
+#room-board button:enabled:focus-visible,.arena button:focus-visible{outline:3px solid #70c7ff;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) #content .arena .round-end>small{animation:round-detail .22s ease-out}
+ body:not(.reduced) #room-board button:enabled{transition:filter .1s,box-shadow .15s}
+ body:not(.reduced) #room-board button:enabled:active{filter:brightness(1.15);box-shadow:inset 0 0 0 2px #9eeedd}
+ @keyframes round-detail{from{opacity:.32;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
