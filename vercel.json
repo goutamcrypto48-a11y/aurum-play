@@ -1,60 +1,6 @@
 {
   "framework": null,
-  "installCommand": "true",
-  "buildCommand": "npm run verify && node scripts/build-site.mjs",
-  "outputDirectory": "output/site",
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store"
-        },
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "no-referrer"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=()"
-        }
-      ]
-    },
-    {
-      "source": "/",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' https://xjhikjtwxucpzewlferh.supabase.co wss://xjhikjtwxucpzewlferh.supabase.co; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-        }
-      ]
-    },
-    {
-      "source": "/index.html",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' https://xjhikjtwxucpzewlferh.supabase.co wss://xjhikjtwxucpzewlferh.supabase.co; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-        }
-      ]
-    },
-    {
-      "source": "/arcade(.*)",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-        }
-      ]
-    }
-  ]
+  "installCommand": "npm --prefix qa ci --ignore-scripts --no-audit --no-fund",
+  "outputDirectory": "output/qa",
+  "buildCommand": "test \"$VERCEL_ENV\" = preview && npm install --prefix /tmp/aurum-browser --ignore-scripts --no-fund --no-audit @sparticuz/chromium@141.0.0 && node -e \"const fs=require('node:fs');fs.writeFileSync('/tmp/al.tar',require('node:zlib').brotliDecompressSync(fs.readFileSync('/tmp/aurum-browser/node_modules/@sparticuz/chromium/bin/al2023.tar.br')))\" && tar xf /tmp/al.tar -C /tmp && export LD_LIBRARY_PATH=/tmp/al2023/lib:/tmp/lib && CHROMIUM_PATH=$(cd /tmp/aurum-browser && node -e \"import('@sparticuz/chromium').then(async m=>console.log(await m.default.executablePath()))\") && test -n \"$CHROMIUM_PATH\" && CHROMIUM_PATH=\"$CHROMIUM_PATH\" export CHROMIUM_PATH && (if [ \"$VERCEL_PROJECT_PRODUCTION_URL\" = aurum-play-admin.vercel.app ]; then node --test --test-concurrency=2 qa/hub.test.mjs qa/live.test.mjs qa/challenges.test.mjs qa/timers.test.mjs qa/cup.test.mjs qa/directory.test.mjs qa/club.test.mjs; else node qa/measure.mjs && node --test --test-concurrency=1 qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs qa/club-games.test.mjs; fi) && mkdir -p output/qa && echo 'Offline QA passed' >output/qa/index.html"
 }
