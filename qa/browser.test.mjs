@@ -439,7 +439,41 @@ test('guide topics, route isolation and account break reminder controls',async t
  await viewport(p);
 });
 
-test('coin selection never pays, owner order history, staff finance review, usage and safe exports',async t=>{
+test('checkout status is read-only, recovers after a bad response and keeps history independent',async t=>{
+ const isolated=await setup();
+ const p=await open('alice',320,false,false,isolated);
+ t.after(async()=>{await p.close();await isolated.db.close()});
+ await login(p);
+ const reads=[],baseline=(await isolated.hub('alice')).player.coins;
+ p.on('request',r=>{
+  if(r.url().endsWith('/practice_upi'))reads.push(r.postDataJSON().act);
+ });
+ const noPayment=async()=>{
+  assert.equal(await p.locator('#coin-count,#upi-open,#upi-review,[data-pack],.qr-buy,a[href^="upi:"],.upi-pay,canvas:visible').count(),0);
+  assert.equal(await p.locator('#pay-refresh,#report-utr').count(),2);
+  assert.equal(await p.locator('.checkout-notice').count(),1);
+  await viewport(p);
+ };
+ await click(p,'Wallet');await click(p,'Payment transaction history');
+ await visible(p,'No payment orders recorded.');
+ await click(p,'Coin usage');await visible(p,'No purchased coins spent.');
+ await click(p,'Orders');await visible(p,'No payment orders recorded.');
+ assert.deepEqual(reads,[]);
+ await click(p,'Back to wallet');await click(p,'Check UPI QR availability');
+ await visible(p,'UPI coin purchases are paused.');await noPayment();
+ for(const width of [360,390,768,1366]){
+  await p.setViewportSize({width,height:830});await noPayment();
+ }
+ await p.route('**/rpc/practice_upi',r=>r.fulfill({
+  json:{enabled:'true',order:null},headers:{'Access-Control-Allow-Origin':player}
+ }),{times:1});
+ await click(p,'Check again');await visible(p,'Couldn’t check UPI availability.');await noPayment();
+ await click(p,'Check again');await visible(p,'UPI coin purchases are paused.');await noPayment();
+ assert.deepEqual(reads,['read','read','read']);
+ assert.equal((await isolated.hub('alice')).player.coins,baseline);
+ assert.equal((await isolated.db.query('select count(*)::int n from aurum.payment_orders')).rows[0].n,0);
+});
+test('read-only owner order history, staff finance review, usage and safe exports',async t=>{
  const {orderFor,proof,openOrder,post,uid}=await import('./payment-fixture.mjs');
  const p=await open('alice',360);t.after(()=>p.close());
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
@@ -450,10 +484,9 @@ test('coin selection never pays, owner order history, staff finance review, usag
  await visible(p,'Solo record');
  const reads=[];
  p.on('request',r=>{if(r.url().endsWith('/practice_payments'))reads.push(r.postDataJSON().act)});
- await click(p,'Wallet');await click(p,'Coin packs and payment history');
+ await click(p,'Wallet');await click(p,'Payment transaction history');
  await visible(p,'No payment orders recorded.');await viewport(p);
- await click(p,'500 coins');assert.equal(await p.locator('#coin-count').inputValue(),'500');await visible(p,'Estimated amount · ₹500');
- for(const n of ['0','199','1.5','100001','1e3']){await p.fill('#coin-count',n);await visible(p,'Enter 200 to 1,00,000 whole coins.')}
+ assert.equal(await p.locator('#coin-count,#upi-review,[data-pack]').count(),0);
  assert.deepEqual(reads,['read']);
  const code=(await pg.hub('alice')).player.code;
  const pending=async()=>{let o=orderFor(code);await openOrder(pg.db,o);return o};
@@ -573,12 +606,16 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
  }
  await visible(p,'Solo record');
  const before=(await pg.hub('alice')).player;
- await click(p,'Wallet');await click(p,'Payment transaction history');
- await click(p,'2000 coins');await click(p,'Review UPI order');
- await visible(p,'Checkout temporarily unavailable internally');await viewport(p);
- assert.equal(await p.locator('a[href^="upi:"],canvas:visible,#upi-open').count(),0);
- await click(p,'Payment history');await visible(p,'Choose a coin pack');
+ await click(p,'Wallet');await click(p,'Check UPI QR availability');
+ await visible(p,'UPI coin purchases are paused.');await viewport(p);
+ assert.equal(await p.locator('a[href^="upi:"],canvas:visible,#upi-open,#upi-review,#coin-count').count(),0);
  await (await fixtureMerchant(pg.db))();
+ await click(p,'Check again');await visible(p,'Choose a coin pack');
+ const calls=[];
+ p.on('request',r=>{if(r.url().endsWith('/practice_upi'))calls.push(r.postDataJSON().act)});
+ await click(p,'500 coins');assert.equal(await p.locator('#coin-count').inputValue(),'500');await visible(p,'Estimated amount · ₹500');
+ for(const n of ['0','199','1.5','100001','1e3']){await p.fill('#coin-count',n);await visible(p,'Enter 200 to 1,00,000 whole coins.')}
+ assert.deepEqual(calls,[]);
  await click(p,'500 coins');await click(p,'Review UPI order');await click(p,'Continue to UPI');
  await p.locator('.upi-pay canvas:visible').waitFor();
  const href=await p.locator('.upi-pay a').getAttribute('href');
@@ -590,7 +627,9 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
  for(const width of [320,360,390,768,1280]){
   await p.setViewportSize({width,height:830});await viewport(p);
  }
- await click(p,'Payment history');await click(p,'Review UPI order');
+ await click(p,'Payment history');await visible(p,'View existing order');
+ assert.equal(await p.locator('#upi-review,#coin-count,a[href^="upi:"]').count(),0);
+ await click(p,'View existing order');
  assert.equal(await p.locator('.upi-pay a').getAttribute('href'),href);
  const utr='000901234568';
  await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'UTR received');
@@ -615,13 +654,13 @@ test('Direct merchant credit, review and revocation on mobile Wallet and staff P
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
  await p.locator('#login button[type=submit]').click();await visible(p,'Solo record');
  const initial=(await pg.hub('bob')).player.coins;
- await click(p,'Wallet');await click(p,'Payment transaction history');await click(p,'1000 coins');await click(p,'Review UPI order');
- await visible(p,'Coins are provisional');await click(p,'Continue to UPI');
+ await click(p,'Wallet');await click(p,'Check UPI QR availability');await click(p,'1000 coins');await click(p,'Review UPI order');
+ await visible(p,'Submitting a UTR does not issue coins');await click(p,'Continue to UPI');
  await p.locator('.upi-pay canvas:visible').waitFor();await viewport(p);
  const utr='790012345677';
- await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'1,000 provisional coins added.');
- await click(p,'Wallet');await visible(p,'Provisional credit');await viewport(p);
- assert.equal((await pg.hub('bob')).player.coins,initial+1000);
+ await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'UTR received. Do not pay again.');
+ await click(p,'Wallet');await click(p,'Refresh purchased balance');await visible(p,'Awaiting review');await viewport(p);
+ assert.equal((await pg.hub('bob')).player.coins,initial);
  s=await open('super',1024,true,false,pg);await login(s,true);
  await click(s,'Payments');await visible(s,'UTR ending 5677');
  for(const act of ['confirm','revoke']){
@@ -631,6 +670,7 @@ test('Direct merchant credit, review and revocation on mobile Wallet and staff P
   await form.locator('[name=reason]').fill(act==='confirm'?'Confirmed on statement':'Disputed reference');
   await form.locator('[type=checkbox]').check();
   await form.locator('button').click();await visible(s,act==='confirm'?'Merchant confirmed receipt':'Payment reversed.');
+  assert.equal((await pg.hub('bob')).player.coins,act==='confirm'?initial+1000:initial);
   assert.equal((await pg.hub('bob')).player.coins,initial+(act==='confirm'?1000:0));
  }
  await click(p,'Refresh purchased balance');await visible(p,'Instant credit is disabled');await viewport(p);

@@ -65,35 +65,33 @@ test('player wallet shows purchased coins and real transaction history without v
  ]};
  const h=render(d,'Wallet');
  assert.match(h,/<small>Purchased coins<\/small><strong>400<\/strong>/);
- assert.match(h,/<button data-tab="Payments"\s*>Buy Coins \(UPI QR\)<\/button>/);
+ assert.match(h,/<button data-tab="Payments">Check UPI QR availability<\/button>/);
  assert.match(h,/Payment transaction history/);
  assert.match(h,/Credited · 600 coins/);
  assert.match(h,/Reversal · -200 coins/);
  assert.match(h,/Original purchase purchase-1/);
  assert.doesNotMatch(h,/Demo|Sandbox|Simulate Top-up|Compound|Available practice points|Virtual wallet|mock-hidden|data-act="(?:topup|convert|allocate|claim|cancel)"/i);
- for(const store_enabled of [undefined,null,1,'true']){
-  const blocked=render({...d,store_enabled},'Wallet');
-  assert.match(blocked,/<button data-tab="Payments" disabled>Buy Coins \(UPI QR\)<\/button>/);
-  assert.match(blocked,/<button class="qr-buy" type="button" disabled/);
-  assert.doesNotMatch(blocked,/lovable\.app|href="upi:/);
+ for(const store_enabled of [undefined,null,1,'true',false,true]){
+  const wallet=render({...d,store_enabled},'Wallet');
+  assert.match(wallet,/Check UPI QR availability/);
+  assert.match(wallet,/id="payment-history"/);
+  assert.doesNotMatch(wallet,/Buy Coins|qr-buy|pending merchant|unavailable internally|lovable\.app|href="upi:|id="upi-open"|data-pack/);
  }
- const external=render({...d,store_enabled:false},'Wallet');
- assert.match(external,/<button class="qr-buy" type="button" disabled/);
- assert.doesNotMatch(external,/<button data-tab="Payments"\s*>Buy Coins/);
- assert.match(external,/Checkout temporarily unavailable internally/);
- assert.doesNotMatch(external,/lovable\.app|href="upi:/);
  const empty=render({...d,player:{coins:0},store:[]},'Wallet');
  assert.match(empty,/<small>Purchased coins<\/small><strong>0<\/strong>/);
  assert.match(empty,/No approved purchased credits/);
  const pending=render({...d,provisional:200},'Wallet');
  assert.match(pending,/<small>Purchased coins<\/small><strong>Pending verification<\/strong>/);
 });
-test('offline internal and external checkout remain disabled without wallet mutation',()=>{
+test('wallet navigation never initiates checkout and remains available in Hindi',()=>{
  const d={settings:{bps:200},player:{practice:100000,promo:100,compound:10000,sandbox:5000,coins:200},store_enabled:false,store:[],requests:[],ledger:[]};
- const h=render(d,'Wallet');assert.match(h,/Purchased coins/);assert.match(h,/>200</);assert.match(h,/Checkout temporarily unavailable internally/);assert.match(h,/Refresh purchased balance/);
- assert.match(h,/Buy Coins via UPI QR/);
- assert.match(h,/pending merchant and payment verification/);
- assert.match(h,/<button class="qr-buy" type="button" disabled/);
+ const h=render(d,'Wallet');
+ assert.match(h,/Purchased coins/);assert.match(h,/>200</);assert.match(h,/Refresh purchased balance/);
+ assert.match(h,/Check UPI QR availability/);
+ assert.doesNotMatch(h,/Buy Coins|qr-buy|id="upi-open"|data-pack/);
+ const hindi=render(d,'Wallet',null,0,null,null,null,null,null,null,'hi');
+ assert.match(hindi,/UPI QR की उपलब्धता जाँचें/);
+ assert.match(hindi,/पेमेंट हिस्ट्री देखें/);
  assert.doesNotMatch(h,/data-act="(?:topup|convert)"|href="upi:|href="https?:\/\//);
  const base={...d,player:{...d.player,coins:0},games:[],stats:{played:0,won:0}};
  const games=render(base,'Games');assert.doesNotMatch(games,/class="qr-buy"/);assert.match(games,/Extended Sum Sprint/);assert.match(games,/fixed cost of 1 purchased coin/);assert.doesNotMatch(games,/data-store="start_skill"/);
@@ -157,13 +155,13 @@ test('catalog search covers every local game without mixing the account-only tit
 });
 
 
-test('unverified external checkout is visible but never exposes a payment link or player ID',()=>{
+test('wallet checkout check never exposes a payment link or player ID',()=>{
  const d={settings:{},player:{coins:200,code:'player & "x" + <tag>'},store_enabled:false,store:[]};
  const before=structuredClone(d);
  for(const patch of [{},{provisional:200},{instant_blocked:true},{store_held:1},{store_shortfall:1},{settings:{maintenance:true}},{player:{...d.player,excluded_until:'2999-01-01T00:00:00Z'}},{player:{...d.player,coins:null}},{store_enabled:undefined},{store_enabled:null},{store_enabled:true}]){
   const html=render({...d,...patch},'Wallet');
-  assert.match(html,/<button class="qr-buy" type="button" disabled[^>]*>Buy Coins via UPI QR<\/button>/);
-  assert.match(html,/pending merchant and payment verification/);
+  assert.equal((html.match(/data-tab="Payments"/g)||[]).length,1);
+  assert.doesNotMatch(html,/pending merchant|unavailable internally|Buy Coins|id="upi-open"|id="upi-review"|qr-buy/);
   assert.doesNotMatch(html,/<a class="qr-buy"|lovable\.app|href="upi:|<tag>|style="/);
  }
  assert.deepEqual(d,before);

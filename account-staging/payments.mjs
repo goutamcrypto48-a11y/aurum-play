@@ -1,5 +1,5 @@
 // Payment inquiries open separately. The pack picker does not initiate payment.
-import { esc, card, metric, when, externalQrCheckout } from './shared.mjs';
+import { esc, card, metric, when, checkoutNotice } from './shared.mjs';
 const states = new Map([
   ['pending', 'Pending verification'],
   ['approved', 'Approved'],
@@ -51,6 +51,32 @@ const orderPicker = () =>
  <details><summary>How credits work</summary><p>Coins give fixed-price access to optional skill content. Purchased coins are issued only after actual payment verification and approval. No transfer, wagering, withdrawal or Compound use.</p></details>`,
   );
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+// Only a fresh player UPI read can describe checkout. History is always read-only.
+export function checkoutState(snapshot) {
+  if (typeof snapshot?.enabled !== 'boolean') return {status:'unknown'};
+  const o=snapshot.order;
+  if (o===null) return {status:snapshot.enabled?'ready':'paused'};
+  if (o?.state!=='pending' || typeof o.received!=='boolean' || !uuid.test(o.id) ||
+      !Number.isSafeInteger(o.coins) || quantity(String(o.coins))!==o.coins)
+    return {status:'unknown'};
+  // Never retain payee data, payment links or references in the picker.
+  return {status:'pending', id:o.id, coins:o.coins};
+}
+export function checkoutView(d,query,history) {
+  return d.staff===false && !history && d.section==='orders' && d.filter==='all' && !query.before;
+}
+function checkoutPanel(checkout,locale) {
+  if (checkout?.status==='ready') return orderPicker();
+  const hi=locale==='hi';
+  if (checkout?.status==='pending') {
+    return card(hi?'मौजूदा UPI ऑर्डर':'Existing UPI order',
+      '<p role="status">'+(hi?'इस ऑर्डर की स्थिति देखें। दोबारा पैसे न भेजें।':'Check this order before starting another. Don’t pay twice.')+
+      '</p><button id="upi-resume" type="button">'+(hi?'ऑर्डर देखें':'View existing order')+'</button>');
+  }
+  return card(hi?'UPI QR से खरीदारी':'UPI QR checkout',
+    checkoutNotice(locale,checkout?.status!=='paused')+
+    '<button type="button" class="secondary" id="upi-recheck">'+(hi?'दोबारा जाँचें':'Check again')+'</button>');
+}
 const refundLabels=new Map([['requested','Refund request received'],['reviewing','Under review'],['declined','Request declined'],['refund_recorded','Refund recorded against original purchase']]);
 export function validRefundRecord(r){
  if(r.refund_eligible!==undefined&&typeof r.refund_eligible!=='boolean')return false;
@@ -168,7 +194,7 @@ function reviewForm(r){
   '<label>Review reason (omit UTR)<input name="reason" required minlength="5" maxlength="220"></label><label class="check"><input type="checkbox" required> I checked this order, amount and receiving statement.</label><button>Record '+act+'</button></form></details>';
  return r.state==='approved'?form('revoke','Revoke credited coins'):form('confirm','Confirm received payment')+form('reject','Reject UTR');
 }
-export function showPayments(root, d, query, navigate, previous, review, audit, refund) {
+export function showPayments(root, d, query, navigate, previous, review, audit, refund, options={}) {
   const { section, filter, staff, summary: s } = d;
   const entries = d.rows.slice(0, 25);
   const buttons = [
@@ -258,9 +284,7 @@ export function showPayments(root, d, query, navigate, previous, review, audit, 
           ? 'No payment orders recorded.'
           : 'No orders with this status.';
   root.innerHTML =
-    (!staff ? card('External UPI QR checkout', externalQrCheckout() +
-      (d.enabled===false?'<p>Checkout temporarily unavailable internally.</p>':'')) : '') +
-    (!staff && section === 'orders' && !query.before ? orderPicker() : '') +
+    (checkoutView(d,query,options.history) ? checkoutPanel(options.checkout,options.locale) : '') +
     card(staff?'UPI inquiries':'Already paid?',
      '<button id="report-utr">'+(staff?'Review UTR reports':'Report UTR')+'</button><p>For older transfers without an order. Submit a new UTR on its own UPI order.</p>') +
     totals +
@@ -312,6 +336,7 @@ export function showPayments(root, d, query, navigate, previous, review, audit, 
     }).catch(()=>{if(page?.isConnected)page.append('Statement comparison unavailable. Refresh to retry.');});
   }
   const el = (id) => root.querySelector('#' + id);
+  if (el('upi-recheck')) el('upi-recheck').onclick = () => navigate(query, 'refresh');
   if (el('coin-count')) {
     const input = el('coin-count'),
       update = () => {
