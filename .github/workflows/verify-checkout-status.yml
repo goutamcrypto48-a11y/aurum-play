@@ -23,3 +23,18 @@ jobs:
           npm run verify
           node --test qa/upi.test.mjs qa/direct.test.mjs
           node --test --test-name-pattern='checkout status|read-only owner order history|Aurum UPI pack review|Direct merchant credit' qa/browser.test.mjs
+      - name: Package both roles offline with the existing synthetic browser fixture
+        env:
+          AURUM_STAGING_PUBLISHABLE_KEY: sb_publishable_mock_01234567890123456789
+        run: |
+          VERCEL_PROJECT_PRODUCTION_URL=aurum-play.vercel.app node scripts/build-site.mjs
+          grep -Fq 'Check UPI QR availability' output/site/panel.mjs
+          grep -Fq 'UPI coin purchases are paused' output/site/shared.mjs
+          test -f output/site/upi.mjs
+          test -f output/site/arcade/index.html
+          if grep -E 'Checkout temporarily unavailable internally|External UPI QR checkout is pending' output/site/*.mjs; then exit 1; fi
+          VERCEL_PROJECT_PRODUCTION_URL=aurum-play-admin.vercel.app AURUM_STAFF_ACCESS=mfa-required node scripts/build-site.mjs
+          test ! -f output/site/upi.mjs
+          test ! -d output/site/arcade
+          test -f output/site/statement.mjs
+          grep -Fq 'data-staff="true"' output/site/index.html
