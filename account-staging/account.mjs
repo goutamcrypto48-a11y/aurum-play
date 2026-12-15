@@ -292,6 +292,7 @@ function signedOut(){
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
   $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
+  if(staff&&$('owner-overview')){$('owner-overview').hidden=true;$('owner-metrics').replaceChildren();$('owner-platform').textContent='';}
   $('intro').hidden=$('access').hidden=false;
   $('access-options').hidden=false;
   const previousAuthMode=guestAuthMode;
@@ -378,6 +379,21 @@ function showFactor(id,secret){
     }
   }
 }
+async function showOwnerOverview(){
+  const snapshot=await api.ownerOverview();
+  const panel=$('owner-overview'),metrics=$('owner-metrics');
+  if(!staff||!panel||!metrics)throw new Error('Owner overview unavailable.');
+  const labels={players:'Registered players',recently_active:'Recently active',completed_rounds:'Completed practice rounds',active_rooms:'Active friends rooms',open_support:'Open support requests'};
+  metrics.replaceChildren(...Object.entries(labels).map(([key,label])=>{
+    const card=document.createElement('div'),name=document.createElement('small'),value=document.createElement('strong');
+    card.className='metric';name.textContent=label;value.textContent=snapshot[key].toLocaleString('en-IN');card.append(name,value);return card;
+  }));
+  $('owner-platform').textContent=(snapshot.maintenance?'Platform in maintenance':'Platform available')+' · Verified account · Read-only';
+  $('factor').hidden=$('setup').hidden=$('workspace').hidden=$('intro').hidden=$('access').hidden=true;
+  $('setup').replaceChildren();panel.hidden=$('exit').hidden=false;
+  $('owner-refresh').onclick=()=>run(async()=>{try{await showOwnerOverview();}catch(error){await api.signOut().catch(()=>{});signedOut();throw error;}});
+  $('owner-heading').focus({preventScroll:true});
+}
 async function load(checkedStaff=false){
   $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
   $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
@@ -448,8 +464,9 @@ bind('factor',async({code})=>{
     return;
   }
   if(staff){
-    try{if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});}
-    catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+    try{
+      if(await api.staffEligible()!==true){await showOwnerOverview();return;}
+    }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
   await load();
 });
