@@ -437,6 +437,14 @@ export const catalog = [
 // Presentation aliases are independent of catalog IDs, account routing and game rules.
 const lobbyOrder=['All','Number','Racing','Brain','Board','Memory','Puzzle','Reflex','Word','Action','Arcade','Skill','Sports','Cards','Fishing'];
 const displayAliases=Object.freeze({memory:'Memory',pattern:'Memory',reaction:'Reflex',target:'Reflex',word:'Word','word-search':'Word',crossword:'Word','word-guess':'Word'});
+// Individually authored, same-origin covers across the complete catalog.
+export function catalogArtPath(game){return '/art/'+game.cover+(game.vector===true?'.svg':'.webp')}
+export function compactNavPlan(sections,active){
+ const all=[...new Set(sections)];
+ const primary=['Home','Games','Friends','Wallet'].filter(name=>all.includes(name));
+ const more=all.filter(name=>!primary.includes(name));
+ return {primary,more,moreActive:more.includes(active)};
+}
 export function lobbyCategory(game){return Object.hasOwn(displayAliases,game.id)?displayAliases[game.id]:game.cat}
 export function lobbyCategories(games){
   const available=new Set(games.map(lobbyCategory));
@@ -494,14 +502,14 @@ const referenceShortcuts=[['Memory','memory'],['Puzzle','merge'],['Board','chess
 export function referenceCategories(games=catalog){
  return referenceShortcuts.flatMap(([label,id])=>{
   const game=games.find(g=>g.id===id&&g.number>7&&lobbyCategory(g)===label);
-  return game?[{label,id,cover:'/art/'+game.cover+(game.vector?'.svg':'.webp')}]:[];
+  return game?[{label,id,cover:catalogArtPath(game)}]:[];
  });
 }
 export function referenceSlides(games=catalog){
  const choices=[['memory','Memory Match','Find the matching pairs.'],['merge','2048 Merge','Combine tiles at your own pace.'],['slide','Tile Shift','Put the numbers back in order.']];
  return choices.flatMap(([id,title,desc])=>{
   const game=games.find(g=>g.id===id&&g.number>7);
-  return game?[{id,title,desc,cover:'/art/'+game.cover+(game.vector?'.svg':'.webp')}]:[];
+  return game?[{id,title,desc,cover:catalogArtPath(game)}]:[];
  });
 }
 export function referenceIndex(index,step,total){

@@ -95,7 +95,10 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
  const a=d.player,stats={won:d.stats?.won??0,played:d.stats?.played??0};
  const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
- if(view==='Wallet')return banner+purchasedAccess(d);
+ if(view==='Wallet')return banner+purchasedAccess(d)+card('Purchased content support',
+  '<p>Report missing access or an incorrect purchased-content ledger entry. Authorized support staff can investigate and reply. Submitting this form does not change your balance or request a cash payout.</p>'+
+  form('ticket','<label>Describe the content-access issue<textarea name="message" minlength="3" maxlength="500" rows="4" required></textarea></label><small>Include the relevant content or ledger entry reference if needed. Never include payment account details, passwords or verification codes.</small>','Send to support')+
+  '<h3>Recent support tickets</h3>'+list((d.tickets||[]).slice(0,5),t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.'));
  if(view==='Compound')return banner+compoundProgress(d);
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);

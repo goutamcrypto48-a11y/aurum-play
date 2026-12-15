@@ -345,7 +345,7 @@ function cards() {
           artPath(g) +
           '"><span>' +
           String(g.number).padStart(2, '0') +
-          '</span></div><div class="card-info"><div><small>' +
+          '</span><span class="cover-category" aria-hidden="true">'+lobbyCategory(g)+'</span></div><div class="card-info"><div><small>' +
           lobbyCategory(g) +
           ' · ' +
           (account ? 'Sign in' : 'Free play') +

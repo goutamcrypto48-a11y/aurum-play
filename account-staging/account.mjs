@@ -241,7 +241,7 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
       card.className='guest-card';card.setAttribute('aria-label',g.name+' · '+(local?'Play free':'Sign in to play'));
       if(local){card.href='/arcade/#game='+g.id;if(member){card.target='_blank';card.rel='noopener';}}
       else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
-      image.src=['memory','merge','slide','connect','pattern','reaction','target','word'].includes(g.id)?'/art/neo-skill.svg#'+g.id:'/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
+      image.src=lobbyPresentation.catalogArtPath(g);image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
       image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
       const cover=document.createElement('span'),number=document.createElement('span'),meta=document.createElement('span'),copy=document.createElement('span'),play=document.createElement('span'),category=document.createElement('span');
       cover.className='neo-cover';number.className='neo-number';number.textContent=String(g.number).padStart(2,'0');number.setAttribute('aria-hidden','true');
@@ -509,24 +509,45 @@ compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
   const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit'||name==='Staff')&&data.role==='super')||(['Requests','Settlements','Payments'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
+  const previous=tabs.contains(document.activeElement)?document.activeElement?.dataset.navSection:null;
+  const mobile=!staff&&compact.matches&&items.length>0&&Boolean(lobbyPresentation);
+  tabs.classList.toggle('mobile-player-nav',mobile);
   const buttons=items.map(name=>{
-    const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
+    const b=document.createElement('button');b.type='button';b.textContent=name;b.className=tab===name?'':'secondary';
+    b.dataset.navSection=name;
     b.setAttribute('aria-current',tab===name?'page':'false');
     b.onclick=()=>{selected=null;message('');go(name);};return b;
   });
-  if(staff||!compact.matches||!items.length){tabs.replaceChildren(...buttons);return;}
-  const primary=buttons.splice(0,2);
-  primary.push(buttons.splice(Math.max(0,buttons.findIndex(b=>b.textContent===tab)),1)[0]);
+  const restore=()=>{
+    if(!previous)return;
+    const next=[...tabs.querySelectorAll('button')].find(b=>b.dataset.navSection===previous&&!b.closest('[hidden]'))||
+      tabs.querySelector('[data-nav-section="__more"]');
+    next?.focus({preventScroll:true});
+  };
+  if(!mobile){tabs.onkeydown=null;tabs.replaceChildren(...buttons);restore();return;}
+  const plan=lobbyPresentation.compactNavPlan(items,tab);
+  const icons={Home:'home',Games:'grid',Friends:'discover',Wallet:'account'};
+  const byName=new Map(buttons.map(b=>[b.dataset.navSection,b]));
+  const primary=plan.primary.map(name=>{
+    const b=byName.get(name),icon=document.createElement('span');
+    icon.className='mobile-nav-icon';icon.setAttribute('aria-hidden','true');icon.innerHTML=lobbyPresentation.referenceIcon(icons[name]);
+    const label=document.createElement('span');label.textContent=name;b.replaceChildren(icon,label);return b;
+  });
   const more=document.createElement('button'),menu=document.createElement('div');
-  more.className='secondary';more.setAttribute('aria-controls','more-sections');
-  menu.id='more-sections';menu.replaceChildren(...buttons);
+  more.type='button';more.className='secondary';more.dataset.navSection='__more';
+  more.dataset.active=String(plan.moreActive);more.setAttribute('aria-controls','more-sections');
+  const symbol=document.createElement('span'),label=document.createElement('span');
+  symbol.className='mobile-nav-icon mobile-nav-more';symbol.setAttribute('aria-hidden','true');symbol.textContent='···';
+  more.append(symbol,label);
+  menu.id='more-sections';menu.setAttribute('role','group');menu.setAttribute('aria-label','More account sections');
+  menu.replaceChildren(...plan.more.map(name=>byName.get(name)));
   function expand(open){
-    menu.hidden=!open;more.textContent=open?'Close':'More';
+    menu.hidden=!open;label.textContent=open?'Close':'More';
     more.setAttribute('aria-expanded',String(open));
   }
   expand(false);more.onclick=()=>expand(menu.hidden);
   tabs.onkeydown=e=>{if(!menu.hidden&&e.key==='Escape'){expand(false);more.focus();}};
-  tabs.replaceChildren(...primary,more,menu);
+  tabs.replaceChildren(...primary,more,menu);restore();
 }
 function draw(){
   puzzleView=null;

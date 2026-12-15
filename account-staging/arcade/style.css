@@ -476,3 +476,52 @@ body.reference-arcade.in-game .reef-scene .reef-swimmer{width:clamp(53px,18vw,84
 .reef-swimmer.reef-left svg{transform:none}
 @media(prefers-reduced-motion:reduce){body.reference-arcade.in-game .mine-board .mine-just-open{animation:none}}
 @media(max-width:360px){body.reference-arcade.in-game .stage-minesweeper{padding:5px}body.reference-arcade.in-game .mine-board{padding:4px;gap:3px}body.reference-arcade.in-game .mine-board button{border-radius:5px}}
+
+
+/* Handheld arcade layout: individual cover art, safe-area navigation, readable
+   labels and larger controls. Dense game grids retain their actual geometry. */
+body.reference-arcade .top :is(button,a),body.reference-arcade #filters button,
+body.reference-arcade .hero .actions :is(button,a),
+body.reference-arcade :is(.reference-view-all,.reference-clear,.reference-carousel-arrow,.reference-dot,.reference-notice-link),
+body.reference-arcade #game :is(.game-top button,#controls button,.dock button),
+body.reference-arcade .classic-banner a{min-height:48px;touch-action:manipulation}
+body.reference-arcade .search input{min-height:48px;font-size:16px}
+body.reference-arcade .reference-bottom{padding-bottom:max(7px,env(safe-area-inset-bottom))!important}
+body.reference-arcade .reference-bottom .reference-nav-item{min-height:58px;font-size:.7rem}
+body.reference-arcade .reference-category{min-height:104px}
+body.reference-arcade .reference-category span{font-size:.79rem;padding:12px 5px 10px}
+body.reference-arcade .reference-carousel-arrow,body.reference-arcade .reference-dot{width:48px;min-height:48px}
+body.reference-arcade:not(.in-game) .game-card{min-height:48px;isolation:isolate;border-radius:15px;overflow:hidden;touch-action:manipulation}
+body.reference-arcade:not(.in-game) .cover{aspect-ratio:8/5;background:radial-gradient(ellipse at top,#463755,#171520);isolation:isolate}
+body.reference-arcade:not(.in-game) .cover img{width:100%;height:100%;object-fit:cover;display:block}
+body.reference-arcade:not(.in-game) .cover::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#05040a33,transparent 28%,transparent 64%,#05040a45)}
+body.reference-arcade:not(.in-game) .cover>span:not(.cover-category){top:6px;left:6px;right:auto;bottom:auto;z-index:2;padding:5px 7px;border:1px solid #e8c76a80;border-radius:7px;background:#13101de8;color:#fae59f;font-size:.66rem}
+body.reference-arcade:not(.in-game) .cover .cover-category{top:auto;left:auto;right:6px;bottom:6px;max-width:85%;z-index:2;padding:5px 7px;border:1px solid #ffffff55;border-radius:7px;background:#13101de8;color:#fff8e9;font-family:system-ui,sans-serif;font-weight:750;font-size:.64rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.reference-arcade:not(.in-game) .card-info{min-height:70px;padding:11px 10px;gap:7px}
+body.reference-arcade:not(.in-game) .card-info>div{min-width:0}
+body.reference-arcade:not(.in-game) .card-info h3{font-size:clamp(.84rem,2.75vw,1rem);line-height:1.25}
+body.reference-arcade:not(.in-game) .card-info small{font-size:.71rem;line-height:1.35}
+body.reference-arcade:not(.in-game) .card-info .play-icon{display:grid;place-items:center;width:29px;height:29px;flex:0 0 29px;font-size:.69rem}
+body.reference-arcade:not(.in-game) .game-card:focus-visible{outline:3px solid #ffe7a6;outline-offset:2px;box-shadow:0 0 0 3px #e3b85f3a}
+@media(hover:hover){body.reference-arcade:not(.in-game) .game-card:hover{border-color:#e6c477;box-shadow:0 6px 17px #e6c47720;transform:translateY(-2px)}}
+@media(max-width:700px){
+ body.reference-arcade.in-game .game-top{flex-wrap:wrap;gap:7px}
+ body.reference-arcade.in-game .game-top button{flex:1 1 auto;min-width:0;padding:8px}
+ body.reference-arcade.in-game .game-top .eyebrow{order:4;flex-basis:100%}
+ body.reference-arcade.in-game .game-layout{grid-template-columns:minmax(0,1fr)}
+ body.reference-arcade.in-game .play-surface{padding:clamp(10px,3vw,20px)}
+ body.reference-arcade.in-game .game-aside{grid-template-columns:minmax(0,1fr)}
+ body.reference-arcade.in-game #controls{gap:8px}
+ body.reference-arcade.in-game #controls :is(input,select){font-size:16px;min-height:48px}
+}
+@media(max-width:480px){
+ body.reference-arcade:not(.in-game) .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ body.reference-arcade:not(.in-game)>main{padding-inline:12px;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+ body.reference-arcade:not(.in-game) .reference-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body.reference-arcade:not(.in-game) .reference-category:nth-last-child(-n+2){grid-column:span 2}
+ body.reference-arcade .reference-bottom .reference-nav-item{font-size:.66rem;min-width:0}
+ body.reference-arcade:not(.in-game) .collection{scroll-margin-top:165px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.reference-arcade:not(.in-game) .game-card{transition:none!important;transform:none!important}
+}
