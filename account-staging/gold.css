@@ -780,3 +780,60 @@ body.neo-root #workspace .quick-links button:last-child{display:block}
  body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card{transition:none!important;transform:none!important}
  body.neo-root #tabs.mobile-player-nav button{transition:none!important;transform:none!important}
 }
+
+/* Member practice task. Keep it visually separate from access credits. */
+#workspace .daily-card {
+  --task-ink:#faf6ec; --task-sub:#d4cfdf; --task-accent:#ffd580;
+  background:radial-gradient(ellipse at top left,#392953,transparent 62%),linear-gradient(118deg,#1f192f,#11121e);
+  color:var(--task-ink); border:1px solid #51445f; border-radius:22px; padding:clamp(16px,3vw,26px);
+  display:grid; grid-template-columns:72px minmax(0,1fr) minmax(145px,auto); align-items:center;
+  gap:clamp(12px,2.5vw,24px); margin:0 0 18px; text-align:left; font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere; scroll-margin:85px;
+}
+#workspace .daily-card:is([data-daily="credited"],[data-daily="ready"]) {--task-accent:#87f1d2}
+#workspace .daily-card[data-daily="paused"] {--task-accent:#d0cdde}
+#workspace .daily-mark {color:var(--task-accent);line-height:0}
+#workspace .daily-mark svg {width:100%;height:auto;filter:drop-shadow(0 4px 12px #0b071d70)}
+#workspace .daily-card h2 {color:var(--task-ink);font:700 clamp(19px,2.5vw,26px)/1.35 system-ui,sans-serif;letter-spacing:-.02em;margin:8px 0}
+#workspace .daily-top,#workspace .daily-track {display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center}
+#workspace .daily-top {color:var(--task-accent);font-size:14px}
+#workspace .daily-top span {border:1px solid #ffffff40;padding:3px 9px;border-radius:14px;font-size:12px;font-weight:600}
+#workspace .daily-track progress {flex:1;min-width:60px;height:9px;max-width:325px;appearance:none;border:0;background:#50465f;accent-color:var(--task-accent);border-radius:20px;overflow:hidden}
+#workspace .daily-track progress::-webkit-progress-bar {background:#50465f}
+#workspace .daily-track progress::-webkit-progress-value {background:var(--task-accent);border-radius:20px}
+#workspace .daily-track progress::-moz-progress-bar {background:var(--task-accent)}
+#workspace .daily-track b {font-size:13px;color:var(--task-accent)}
+#workspace .daily-card p {font-size:14px;line-height:1.5;color:var(--task-ink);margin:8px 0 2px}
+#workspace .daily-card small {font-size:13px;color:var(--task-sub);line-height:1.5;display:block;letter-spacing:normal}
+#workspace .daily-action {display:grid;gap:8px;justify-items:stretch;text-align:center}
+#workspace .daily-action form {display:block;margin:0;padding:0}
+#workspace .daily-action :is(button,a) {border:0;background:var(--task-accent);color:#221b2a;font-weight:750;max-width:100%;min-height:48px;display:flex;width:100%;justify-content:center;align-items:center;padding:10px 16px;border-radius:14px;text-decoration:none}
+#workspace .daily-action :is(button,a):focus-visible {outline:3px solid white;outline-offset:3px}
+#workspace .daily-action button:disabled {opacity:.6}
+#workspace #daily-allocation {scroll-margin-top:100px}
+#workspace .compound-hero {overflow-wrap:anywhere}
+#workspace .compound-hero > div {min-width:0}
+#workspace .compound-hero h1 {font-size:clamp(26px,5vw,50px)}
+@media(max-width:760px){
+ #workspace .daily-card {grid-template-columns:48px minmax(0,1fr);align-items:start;gap:12px}
+ #workspace .daily-mark {padding-top:4px}
+ #workspace .daily-action {grid-column:1/-1}
+ #workspace .daily-top span {font-size:12px}
+ #workspace .daily-card h2 {margin:6px 0}
+}
+@media(max-width:370px){
+ #workspace .daily-card {display:block}
+ #workspace .daily-mark {float:right;width:38px;margin:0 0 4px 6px}
+ #workspace .daily-action {margin-top:12px}
+}
+#workspace .sum-deck {display:grid;gap:12px;padding:16px;border-radius:18px;background:radial-gradient(ellipse at top,#3d396b,#171631 67%);border:1px solid #544c7b}
+#workspace .sum-deck label {text-align:center;color:#fff7e4;font-size:14px}
+#workspace .sum-equation {display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:clamp(21px,4vw,32px);margin-bottom:8px;color:#fff}
+#workspace .sum-equation strong {min-width:1.95em;padding:.24em;border-radius:.4em;color:#171631;font-weight:800;background:linear-gradient(140deg,#fff8cf,#f8c45a);box-shadow:0 4px 0 #82522b}
+#workspace .sum-equation strong+strong {background:linear-gradient(140deg,#c7fff2,#50d5c8);box-shadow:0 4px 0 #12645e}
+#workspace #sum-entry {width:100%;min-width:0;text-align:center;font:700 28px/1.1 system-ui;color:#fff;background:#0e0e21;border:1px solid #79739f}
+#workspace .sum-pad {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#workspace .sum-pad button {min-height:48px;min-width:0;padding:6px;border-radius:12px;background:#332f51;color:#fff;border:1px solid #544e7b;font-size:20px;box-shadow:0 2px 0 #0e0d21}
+#workspace .sum-pad button[data-sprint=clear]{font-size:14px;color:#ffd494}
+#workspace .sum-pad button:active {background:#544e7b;transform:translateY(2px)}
+#workspace .sum-pad button:focus-visible {outline:2px solid #ffdf90}

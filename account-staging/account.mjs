@@ -15,7 +15,7 @@ let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=f
 let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
-let level='easy',pick,practice;
+let level='easy',pick,practice,playerLocale='en';
 let retry=null,selected=null,page=0,activity=null,reminder;
 let lastStoreRead=0,foreground=0,refreshing=null;
 function reviewPage(before){
@@ -172,7 +172,7 @@ function go(name){
     run(async()=>{cup=await api.hub('read',{},undefined,'cup');tab=name;draw();});return;
   }
   if(name==='Games'){style=0;selected=null;pick=undefined;}
-  if(!staff&&name==='Compound'&&Date.parse(data.reset)<=Date.now()){
+  if(!staff&&name==='Compound'&&Date.parse(data.reset)<=api.serverTime()){
     run(async()=>{data=await api.hub('read');tab=name;draw();});return;
   }
   challengeEpoch++;
@@ -328,7 +328,7 @@ function mode(name){
 }
 function fill(row){
   profile.reset();const el=profile.elements;
-  el.display_name.value=row?.display_name||'';el.locale.value=row?.locale||'en';
+  el.display_name.value=row?.display_name||'';el.locale.value=row?.locale||'en';playerLocale=el.locale.value;
   el.reduced_motion.checked=row?.reduced_motion??false;el.sound_enabled.checked=row?.sound_enabled??true;
   document.body.classList.toggle('reduced',el.reduced_motion.checked);
 }
@@ -468,6 +468,7 @@ bind('factor',async({code})=>{
 });
 bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
+  if(!staff&&tab==='Settings')draw();
   message('Preferences saved.');
 });
 for(const id of ['signup','reset'])bind(id,async({email,password,display_name,accepted})=>{
@@ -556,7 +557,7 @@ function draw(){
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
   updateNetwork(live);
-  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
+  el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):render(data,tab,selected,page,activity,duel,level,pick,style,cup,playerLocale,api.serverTime());
   if(!staff&&!data.needsAcceptance&&tab==='Games'&&!selected&&arcadeLaunch){
     const game=guestCatalog.find(g=>g.id===arcadeLaunch);
     if(game){
@@ -592,7 +593,12 @@ function draw(){
     el.querySelectorAll('[data-view]').forEach(t=>t.hidden=t.dataset.view!==b.dataset.recap);
   });
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
-  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+  if(!staff&&tab==='Games'&&selected==='sum')practice.wireSprint(el);
+  el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+    const fromTask=b.closest('.daily-card');
+    go(b.dataset.tab);
+    if(fromTask)el.scrollIntoView({block:'start'});
+  });
   if(!staff&&$('payment-history'))$('payment-history').onclick=()=>paymentPage({},[],null,true);
   if(staff)el.querySelectorAll('[data-monitor]').forEach(b=>b.onclick=()=>monitorPlayer(b.dataset.monitor));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
@@ -626,6 +632,9 @@ function draw(){
     if(action==='play'&&Number(fields.seconds)>0)action='timer_start';
     else if(action==='play')delete fields.seconds;
     run(async()=>{
+      if(!staff&&['claim','allocate'].includes(action)&&Date.parse(data.reset)<=api.serverTime()){
+        data=await api.hub('read');draw();message('The task day changed. Review today’s progress.');return;
+      }
       if(fields.amount!==undefined){
         if(!/^\d{1,11}(\.\d{1,2})?$/.test(fields.amount))throw new Error('Use up to two decimal places.');
         fields.amount=hundredths(fields.amount);
@@ -653,7 +662,11 @@ function draw(){
       }else{data=next;page=Number(fields.page||0);}
       if(action==='invite'&&tab==='Activity')tab='Friends';
       if(action==='accept'){await load();$('welcome')?.showModal();return;}
-      draw();message(action==='read'?'Updated.':action==='play'||action==='puzzle'||action==='start'?'':'Saved.');
+      draw();
+      if(!staff&&action==='claim'&&data.today?.paid_at){
+        message(playerLocale==='hi'?'आज के गेम पॉइंट मिल गए।':'Daily game points credited.');return;
+      }
+      message(action==='read'?'Updated.':action==='play'||action==='puzzle'||action==='start'?'':'Saved.');
       if(action==='timer_start')el.querySelector('.timer-panel')?.scrollIntoView({block:'nearest'});
       if(tab==='Games'&&['play','timer_end'].includes(action)){
         el.querySelector('.round-end')?.scrollIntoView({block:'nearest'});
@@ -788,8 +801,14 @@ function countdown(){
   if(room?.status==='active')clock($('turn-time'),room.expires_at,'#room-board button');
   if(duel?.current?.phase==='active')clock($('pick-time'),duel.current.expires,'[data-act=pick] button');
   if(!$('countdown'))return;
-  const t=Math.max(0,Date.parse(data.reset)-Date.now());
-  $('countdown').textContent=t?new Date(t).toISOString().slice(11,19):'Refresh for today';
+  if(!staff&&practice){
+    const now=api.serverTime();
+    $('countdown').textContent=practice.resetText(data.reset,now,playerLocale);
+    if(Date.parse(data.reset)<=now){
+      const submit=document.querySelector('[data-act=claim] button');
+      if(submit)submit.disabled=true;
+    }
+  }
 }
 function nullifyReminder(){clearInterval(reminder);return null;}
 async function refresh(){
@@ -809,7 +828,7 @@ async function refresh(){
 }
 setInterval(()=>{if(!$('exit').hidden&&!api?.isSignedIn()){signedOut();message('Session expired. Sign in again.');}countdown();},1000);
 setInterval(()=>{
-  if(!document.hidden&&!staff&&data?.reset&&Date.parse(data.reset)<=Date.now()&&['Home','Compound'].includes(tab))refresh();
+  if(!document.hidden&&!staff&&data?.reset&&Date.parse(data.reset)<=api.serverTime()&&['Home','Compound'].includes(tab))refresh();
 },30000);
 window.addEventListener('online',()=>{refresh();if(room)roomRun('get',{roomId:room.id});});
 const roomPanel=document.querySelector('#online-room'),roomDetail=document.querySelector('#room-detail'),roomBoard=document.querySelector('#room-board'),roomError=document.querySelector('#room-error');

@@ -1,3 +1,4 @@
+export {resetText} from './daily.mjs';
 import {catalog} from './catalog.mjs';
 import {hundredths} from './shared.mjs';
 export {hundredths};
@@ -70,7 +71,7 @@ function outcome(r){
  return `<div class="round-end ${r.won?'win':''}" role="status"><div aria-hidden="true">${art}</div>
  <b>${r.won?'Correct':'Try again'} · ${esc(r.outcome)}</b><small>Your pick · ${esc(choiceLabel(r))} · ${when(r.at)}</small></div>`;
 }
-export function play(d,id,level='easy',pick,mode=0){
+export function play(d,id,level='easy',pick,mode=0,locale='en'){
  const game=games.find(g=>g[0]===id);
  if(!game)return '';
  const [,title,help,min,max]=game,q=d.puzzle,last=d.games?.find(x=>x.game===id);
@@ -78,8 +79,10 @@ export function play(d,id,level='easy',pick,mode=0){
  const face='<img src="/assets/'+id+'.webp" alt="">';
  let controls,guide=tutorial[id];
  if(id==='sum'){
-   controls=form('puzzle','<label>Difficulty<select name="level">'+['easy','medium','expert'].map(l=>'<option '+(level===l?'selected':'')+'>'+l+'</option>').join('')+'</select></label>','New puzzle');
-   if(q)controls+=form('play',hidden('game',id)+hidden('challenge',q.challenge)+`<label>${Number(q.a)} + ${Number(q.b)} = ?<input type="number" min="2" max="400" name="pick" inputmode="numeric" required></label>`,'Check answer');
+   const hi=locale==='hi';
+   if(hi)guide='पाँच मिनट में जोड़ हल करें। नया सवाल चुनने पर पुराना सवाल हट जाएगा।';
+   controls=form('puzzle','<label>'+(hi?'स्तर':'Difficulty')+'<select name="level">'+['easy','medium','expert'].map((l,i)=>'<option value="'+l+'" '+(level===l?'selected':'')+'>'+(hi?['आसान','मध्यम','कठिन'][i]:l)+'</option>').join('')+'</select></label>',hi?'नया सवाल':'New puzzle');
+   if(q)controls+=form('play',hidden('game',id)+hidden('challenge',q.challenge)+sprintBoard(q,hi),hi?'जवाब जाँचें':'Check answer');
  }else{
    const modes=variants(id),{kind,position,label}=modes[mode]||modes[0];
    const low=kind==='exact'?min:0;
@@ -124,18 +127,19 @@ function chart(days){
    return `<div><svg viewBox="0 0 28 90" aria-hidden="true"><rect x="4" y="2" width="20" height="85" rx="7" fill="currentColor" opacity=".12"/><rect x="4" y="${87-height}" width="20" height="${height}" rx="6" fill="currentColor"/></svg><small>${esc(day.day.slice(-2))}</small></div>`;
  }).join('')+'</div>';
 }
-export function compound(d,task){
+export function compound(d,task,locale='en',now=Date.now()){
+ const hi=locale==='hi';
  const a=d.player,t=d.today||d.settings,limit=Math.min(a.practice,1e12-a.compound);
- const blocked=d.settings.maintenance||Date.parse(a.excluded_until)>Date.now();
+ const blocked=d.settings.paused||d.settings.maintenance||Date.parse(a.excluded_until)>now;
  const rate=t.paid_at?d.settings.bps:t.bps;
  const allocate=blocked?'<p>Allocations are paused.</p>':limit<100?'<p>No earned game points available to allocate.</p>':
-   form('allocate',`<label>Move earned game points permanently<input name="amount" type="number" inputmode="decimal" min="1" max="${limit/100}" step=".01" required></label>
+   form('allocate',`<label>${hi?"गेम पॉइंट स्थायी रूप से जमा करें":"Move earned game points permanently"}<input name="amount" type="number" inputmode="decimal" min="1" max="${limit/100}" step=".01" required></label>
    <div class="shortcuts">${[25,50,100].map(n=>`<button type="button" class="secondary" data-fraction="${n}">${n}%</button>`).join('')}</div>
-   <output id="allocation-estimate" aria-live="polite">Choose how many points to move. You cannot undo this.</output>`,'Allocate');
+   <output id="allocation-estimate" aria-live="polite">Choose how many points to move. You cannot undo this.</output>`,hi?'पॉइंट जमा करें':'Allocate');
  const help=d.settings.paused?'Rewards are paused.':t.paid_at?'Today’s reward has already been credited. New allocations count toward the next eligible day.':'Only a completed task earns points. Missed days earn zero.';
  return `<section class="compound-hero"><div><small>COMPOUND · GAME POINTS ONLY</small><h1>${points(a.compound)}</h1><p>Earned +${points(a.earned)} · ${rate/100}% per eligible day</p></div><div><b>Next eligible reward estimate · ${points(rewardPreview(a.compound,rate))}</b><p>${help}</p><small>Game progression only. No cash value, withdrawal or investment return.</small></div></section>
- <div class="split">${card('Allocate points','<p><b>'+points(a.practice)+'</b> earned game points available. Purchased coins and promotional points are not eligible.</p>'+allocate)}${task}</div>`+
- card('Last 14 active days',chart(d.days)+list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><small>${x.paid_at?'Based on '+points(x.basis)+' points at '+Number(x.bps)/100+'%':'No reward credited'}</small>`))+
+ ${task}<div id="daily-allocation">${card(hi?'मुफ़्त पॉइंट जमा करें':'Allocate points','<p><b>'+points(a.practice)+'</b> earned game points available. Purchased coins and promotional points are not eligible.</p>'+allocate)}</div>`+
+ card(hi?'पिछले 14 सक्रिय दिन':'Last 14 active days',chart(d.days)+list(d.days,x=>`<b>${esc(x.day)} · +${points(x.reward)}</b><small>${x.paid_at?'Based on '+points(x.basis)+' points at '+Number(x.bps)/100+'%':'No reward credited'}</small>`))+
  form('read','','Refresh');
 }
 export function wireAllocation(el,d){
@@ -154,4 +158,31 @@ export function wireAllocation(el,d){
    input.value=(Math.max(100,Math.floor(Math.min(d.player.practice,1e12-d.player.compound)*Number(btn.dataset.fraction)/100))/100).toFixed(2);
    input.oninput();
  });
+}
+
+// A tactile input surface for the existing server-checked solo puzzle.
+export function keypadValue(current,key){
+ const value=/^\d{0,3}$/.test(current)?current:'';
+ if(key==='erase')return value.slice(0,-1);
+ if(key==='clear')return '';
+ if(!/^[0-9]$/.test(key)||value.length===3)return value;
+ return (value+key).replace(/^0+(?=\d)/,'');
+}
+export function wireSprint(root){
+ const field=root.querySelector('#sum-entry');
+ if(!field)return;
+ for(const button of root.querySelectorAll('[data-sprint]')){
+   button.onclick=()=>{
+     field.value=keypadValue(field.value,button.dataset.sprint);
+     field.dispatchEvent(new Event('input',{bubbles:true}));
+   };
+ }
+}
+function sprintBoard(q,hi){
+ const keys=['1','2','3','4','5','6','7','8','9','clear','0','erase'];
+ const clear=hi?'साफ़ करें':'Clear',erase=hi?'एक अंक हटाएँ':'Backspace';
+ const answer=hi?'जवाब':'Answer';
+ return '<div class="sum-deck"><label for="sum-entry"><span class="sum-equation"><strong>'+Number(q.a)+'</strong> + <strong>'+Number(q.b)+'</strong> = ?</span><span>'+answer+'</span></label>'+
+ '<input id="sum-entry" name="pick" type="number" inputmode="numeric" autocomplete="off" required min="2" max="400" step="1" placeholder="?">'+
+ '<div class="sum-pad">'+keys.map(key=>'<button type="button" class="secondary" data-sprint="'+key+'" aria-label="'+(key==='erase'?erase:key==='clear'?clear:key)+'">'+(key==='erase'?'⌫':key==='clear'?clear:key)+'</button>').join('')+'</div></div>';
 }
