@@ -17,7 +17,8 @@ export function routes(staff){
    add('/guide/','guide.html');add('/practice.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
    for(const name of ['emblem','hero-small','hero-wide',...catalog.filter(g=>!g.vector).map(g=>g.cover)])add('/art/'+name+'.webp');
    for(const g of catalog.filter(g=>g.vector))add('/art/'+g.cover+'.svg');
-   for(const file of ['club','engine','table','logic','motion','chess','sports'])add('/arcade/'+file+'.mjs');
+   add('/art/neo-skill.svg');
+   for(const file of ['club','engine','table','logic','motion','chess','sports','neo-motion'])add('/arcade/'+file+'.mjs');
    add('/arcade/','arcade/index.html');
    for(const name of ['style.css','app.mjs','rules.mjs'])add('/arcade/'+name);
    for(const name of ['fived','hero','k3','motorace','rewards','trx','wingo','sum','tictactoe'])add('/assets/'+name+'.webp','../source-import/dist/assets/'+name+'.webp');
