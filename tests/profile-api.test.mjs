@@ -121,3 +121,15 @@ test('email callback origin permits only the public app or local QA',()=>{
  assert.throws(()=>emailRedirectOrigin('https://aurum-play-preview.vercel.app'),/public Aurum Play/);
  assert.throws(()=>emailRedirectOrigin('https://evil.invalid'),/public Aurum Play/);
 });
+
+test('owner overview requires a signed-in session and rejects invalid responses',async()=>{
+ const denied=mock([]);await assert.rejects(denied.api.ownerOverview(),/Sign in again/);
+ const value={players:3,recently_active:1,completed_rounds:2,active_rooms:0,open_support:0,maintenance:false};
+ const {api,calls}=mock([[200,auth],[200,verified],[200,value],[200,{...value,players:-1}],[403,{}]]);
+ await api.signIn('test@example.invalid','fixture');
+ assert.deepEqual(await api.ownerOverview(),value);
+ assert.equal(calls[2].url,STAGING_ORIGIN+'/rest/v1/rpc/owner_practice_overview');
+ assert.equal(calls[2].headers.Authorization,'Bearer mock-access-token');
+ await assert.rejects(api.ownerOverview(),/Invalid owner overview/);
+ await assert.rejects(api.ownerOverview());
+});
