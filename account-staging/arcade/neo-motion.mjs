@@ -1,4 +1,5 @@
 // Event-driven presentation for free skill games; no scoring or timing changes.
+import {referenceMemorySymbol} from '../catalog.mjs';
 const selectors={memory:'.memory-card',merge:'.merge-cell',slide:'.slide-tile',connect:'.disc',pattern:'.pattern-pad',target:'.target-cell',word:'.word-letters span'};
 export const neoGames=Object.freeze(Object.keys({...selectors,reaction:'.reaction-area'}));
 export function neoArtPath(game){
@@ -14,7 +15,7 @@ export function motionFor(game,before,after){
   if(before.signature===after.signature)return null;
   if(game==='memory'){
     if(after.matched&&!before.matched)return {cue:'neo-match',frames:[{transform:'scale(.97)'},{transform:'scale(1.035)',offset:.55},{transform:'none'}],duration:270,easing:'ease-out'};
-    if(before.revealed!==after.revealed)return {target:'turn',cue:after.revealed?'neo-reveal':null,frames:[{transform:'rotateY('+(before.revealed?180:0)+'deg)'},{transform:'rotateY('+(after.revealed?180:0)+'deg)'}],duration:260,easing:'cubic-bezier(.24,.76,.26,1)'};
+    if(before.revealed!==after.revealed)return {target:'turn',cue:after.revealed?'neo-reveal':null,frames:[{transform:'rotateY('+(before.revealed?180:0)+'deg)'},{transform:'rotateY('+(after.revealed?180:0)+'deg)'}],duration:300,easing:'cubic-bezier(.4,0,.2,1)'};
   }
   if(game==='connect'&&after.occupied&&!before.occupied)return {frames:[{transform:'translateY(-'+Math.max(24,Math.min(240,after.y||24))+'px)',opacity:.35},{transform:'translateY(3px)',offset:.84,opacity:1},{transform:'none',opacity:1}],duration:300,easing:'cubic-bezier(.45,.05,.75,1)'};
   if(game==='merge'&&after.occupied)return {frames:[{transform:'scale(.9)',opacity:.85},{transform:'none',opacity:1}],duration:145,easing:'ease-out'};
@@ -52,7 +53,7 @@ export function playMotion(stage,game,before){
     const closing=game==='memory'&&old?.revealed&&!current.revealed;
     const mark=closing?current.node.querySelector('.card-face>span'):null;
     const label=closing?current.node.querySelector('.card-face>small'):null;
-    if(mark)mark.textContent=old.faceMark||'';if(label)label.textContent=old.faceLabel||'';
+    if(mark)mark.innerHTML=referenceMemorySymbol(old.faceLabel);if(label)label.textContent=old.faceLabel||'';
     const animation=target.animate(effect.frames,{duration:effect.duration,easing:effect.easing});
     animation.finished?.then(()=>{if(mark)mark.textContent='';if(label)label.textContent='';},()=>{if(mark)mark.textContent='';if(label)label.textContent='';});
   }

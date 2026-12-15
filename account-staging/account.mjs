@@ -291,6 +291,7 @@ function initGuestLobby(presentation){
     field.type=field.type==='password'?'text':'password';
     b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
   });
+  presentation.mountReferenceUI(document,catalog,{root:true});
   if(initialReset)openGuestAuth('reset');
   else if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
 }

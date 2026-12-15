@@ -1,4 +1,4 @@
-import { catalog,lobbyCategory,lobbyCategories,lobbyQuery,readArcadeSound,writeArcadeSound } from '../catalog.mjs';
+import { catalog,lobbyCategory,lobbyCategories,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
 import { mount } from './engine.mjs';
 import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
 let dispose;
@@ -519,7 +519,7 @@ function render() {
               i +
               '" aria-label="Card ' +
               (i + 1) +
-              (shown ? ' ' + v : ' hidden') +
+              (shown ? ' ' + referenceMemoryLabel(v) : ' hidden') +
               '" class="memory-card ' +
               (shown ? 'revealed ' : '') +
               (matched ? 'matched' : '') +
@@ -527,10 +527,10 @@ function render() {
               (matched || s.open.includes(i) || s.open.length === 2
                 ? 'disabled'
                 : '') +
-              '><span class="card-turn" aria-hidden="true"><span class="card-side card-back"><span>✧</span><small>AURUM</small></span><span class="card-side card-face"><span>' +
-              (shown ? marks[v] : '') +
+              '><span class="card-turn" aria-hidden="true"><span class="card-side card-back"><span>'+referenceMemoryBack+'</span><small>AURUM</small></span><span class="card-side card-face"><span>' +
+              (shown ? referenceMemorySymbol(v) : '') +
               '</span><small>' +
-              (shown ? v : '') +
+              (shown ? referenceMemoryLabel(v) : '') +
               '</small></span></span></button>'
             );
           })
@@ -1127,3 +1127,4 @@ window.addEventListener('pageshow',event=>{
 });
 paintSoundPreference();
 route();
+mountReferenceUI(document,games);
