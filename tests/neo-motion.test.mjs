@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {motionFor,neoArtPath,neoGames,captureMotion,playMotion} from '../account-staging/arcade/neo-motion.mjs';
-test('neo artwork remains same-origin and covers the eight local skill games',()=>{
+test('neo artwork remains same-origin with individual original covers',()=>{
  assert.equal(neoGames.length,8);
- assert.equal(neoArtPath({id:'memory',cover:'memory-match'}),'/art/neo-skill.svg#memory');
+ assert.equal(neoArtPath({id:'memory',cover:'memory-match'}),'/art/memory-match.webp');
  assert.equal(neoArtPath({id:'wingo',cover:'win-go'}),'/art/win-go.webp');
 });
 test('only changed pieces animate; moved tile returns to rest',()=>{

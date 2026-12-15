@@ -562,9 +562,9 @@ test('Aurum UPI pack review, local QR, pending UTR and verified receipt across v
  }
  await visible(p,'Solo record');
  const before=(await pg.hub('alice')).player;
- await click(p,'Wallet');await click(p,'Buy Coins (UPI QR)');
+ await click(p,'Wallet');await click(p,'Payment transaction history');
  await click(p,'2000 coins');await click(p,'Review UPI order');
- await visible(p,'UPI checkout is unavailable');await viewport(p);
+ await visible(p,'Checkout temporarily unavailable internally');await viewport(p);
  assert.equal(await p.locator('a[href^="upi:"],canvas:visible,#upi-open').count(),0);
  await click(p,'Payment history');await visible(p,'Choose a coin pack');
  await (await fixtureMerchant(pg.db))();
@@ -604,7 +604,7 @@ test('Direct merchant credit, review and revocation on mobile Wallet and staff P
  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
  await p.locator('#login button').click();await visible(p,'Solo record');
  const initial=(await pg.hub('bob')).player.coins;
- await click(p,'Wallet');await click(p,'Buy Coins (UPI QR)');await click(p,'1000 coins');await click(p,'Review UPI order');
+ await click(p,'Wallet');await click(p,'Payment transaction history');await click(p,'1000 coins');await click(p,'Review UPI order');
  await visible(p,'Coins are provisional');await click(p,'Continue to UPI');
  await p.locator('.upi-pay canvas:visible').waitFor();await viewport(p);
  const utr='790012345677';

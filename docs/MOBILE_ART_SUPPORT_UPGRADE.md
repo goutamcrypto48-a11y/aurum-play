@@ -1,0 +1,8 @@
+# Mobile artwork and account support upgrade · 15 December 2026
+
+- Mobile player navigation keeps Home, Games, Friends and Wallet in a fixed safe-area bottom bar. Every other existing authorized section remains in More. Staff navigation is unchanged.
+- Root, member and standalone arcade catalogs use 72 existing individually authored same-origin covers (60 WebP, 12 SVG). The eight original skill titles no longer rely on a shared SVG view fragment for covers. Added readable category overlays, neutral frame treatment and responsive two-column layouts on narrow displays. Existing game engines and playable canvases remain intact.
+- 48px minimum for standard form, navigation and gameplay control targets, larger search fields, wrapping game headers, reserved bottom space, reduced-motion support. Dense grid-based game cells keep their actual geometry rather than overflowing a narrow screen. Existing original account-game gallery artwork is retained.
+- Wallet adds a standard support ticket action for incorrect content-credit records or missing access, using the existing player ticket API and staff Support queue. No withdrawal, payout destination, balance mutation or settlement action is added.
+- Pre-existing external digital-content checkout URL, copy, guards and internal payment controls are not modified. Purchased access is non-wagerable and non-redeemable. No payment processing changes, paid purchase, account data mutation, migration or staff permission change.
+- Tests cover every catalog asset's presence, type and route; primary and secondary navigation; escaped support markup; static responsive rules. Full viewport, device and authenticated end-to-end ticket submission are not established by these tests. No new 72-image batch was generated.

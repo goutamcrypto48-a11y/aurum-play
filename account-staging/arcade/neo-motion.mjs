@@ -1,9 +1,9 @@
 // Event-driven presentation for free skill games; no scoring or timing changes.
-import {referenceMemorySymbol} from '../catalog.mjs';
+import {referenceMemorySymbol,catalogArtPath} from '../catalog.mjs';
 const selectors={memory:'.memory-card',merge:'.merge-cell',slide:'.slide-tile',connect:'.disc',pattern:'.pattern-pad',target:'.target-cell',word:'.word-letters span'};
 export const neoGames=Object.freeze(Object.keys({...selectors,reaction:'.reaction-area'}));
 export function neoArtPath(game){
-  return neoGames.includes(game.id)?'/art/neo-skill.svg#'+game.id:'/art/'+game.cover+(game.vector?'.svg':'.webp');
+  return catalogArtPath(game);
 }
 export function motionFor(game,before,after){
   if(!before||!after)return null;

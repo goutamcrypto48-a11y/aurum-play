@@ -7,6 +7,9 @@ export const form=(act,body,label='')=>`<form data-act="${act}">${body}${label?'
 export const list=(data,item,empty='No entries yet.')=>data?.length?data.map(r=>'<article>'+item(r)+'</article>').join(''):'<p class="note">'+esc(empty)+'</p>';
 export const metric=(name,value)=>`<div class="metric"><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`;
 export const refresh=form('read','','Refresh');
+// External collection is not verified. A visible disabled control is not a payment destination.
+// Enable navigation only after independent merchant, settlement and entitlement verification.
+export const externalQrCheckout=()=>'<div class="qr-buy-wrap"><button class="qr-buy" type="button" disabled aria-describedby="external-qr-note">Buy Coins via UPI QR</button><p class="note" id="external-qr-note" role="status">External UPI QR checkout is pending merchant and payment verification. No payment can be initiated through this button.</p></div>';
 export const ledger=rows=>list(rows,r=>`<b>${esc(r.kind)} · ${when(r.at)}</b><p>${esc(r.reason)}</p>${['practice','promo','sandbox','compound'].filter(k=>r[k]).map(k=>k+' '+(r[k]>0?'+':'')+points(r[k])).join(' · ')}<small>${esc(r.id)}</small>`);
 const names={club_sudoku:'Sudoku · Club',club_jigsaw:'Jigsaw Puzzle · Club','club_word-search':'Word Search · Club',club_crossword:'Crossword · Club',club_slide:'Tile Shift · Club',club_sokoban:'Sokoban · Club',club_nonogram:'Nonogram · Club','club_maze-escape':'Maze Escape · Club',sum:'Sum Sprint',tic:'Tic-tac-toe',motorace:'MotoRace',fived:'5D',k3:'K3',wingo:'Win Go',trx:'Trx Win Go'};
 export function centerPanel(d,staff,code){

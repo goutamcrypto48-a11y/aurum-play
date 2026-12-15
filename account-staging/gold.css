@@ -675,17 +675,108 @@ body.neo-root.neo-lobby-active:not(.light) footer{padding-bottom:18px}
 
 /* External entertainment-content navigation. Use a stylesheet, not an inline
    style attribute, to preserve the existing style-src 'self' policy. */
-body .panel a.qr-buy {
+body .panel .qr-buy {
  display:inline-block;
- padding:12px 24px;
- background:#f3c85e;
- color:#000;
+ padding:14px 28px;
+ background:linear-gradient(135deg,#f3c85e,#d49b28);
+ color:#0c0a12;
+ font-size:16px;
  font-weight:bold;
- border-radius:8px;
+ border-radius:12px;
+ box-shadow:0 4px 15px rgba(243,200,94,.4);
  text-decoration:none;
  margin:12px 0;
  max-width:100%;
  box-sizing:border-box;
  text-align:center;
 }
-body .panel a.qr-buy:focus-visible{outline:2px solid #a16d17;outline-offset:3px}
+body .panel .qr-buy:focus-visible{outline:2px solid #a16d17;outline-offset:3px}
+body .panel .qr-buy-wrap{text-align:center;margin:16px 0}
+body .panel button.qr-buy:disabled{opacity:.78;cursor:not-allowed}
+
+
+/* Mobile-first account and catalog refinement. No financial behavior changes. */
+body.neo-root :is(#guest-actions,#guest-lobby,#intro,#access,#workspace) button{touch-action:manipulation}
+body.neo-root #access :is(button,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select),
+body.neo-root #workspace :is(button,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select){min-height:48px}
+body.neo-root #workspace :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select),
+body.neo-root #access :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select){font-size:16px}
+body.neo-root #workspace .check{min-height:48px}
+body.neo-root #workspace .pick-grid span{min-height:48px}
+body.neo-root #workspace .game-title{min-width:0}
+body.neo-root #workspace .panel{min-width:0;overflow-wrap:anywhere}
+body.neo-root #workspace .gallery button{position:relative;isolation:isolate;min-height:48px;border-radius:14px;border-color:#726446;overflow:hidden;padding-bottom:13px}
+body.neo-root #workspace .gallery button img{width:100%;object-fit:cover;background:#1c1928}
+body.neo-root #workspace .gallery button[data-game]::before,
+body.neo-root #workspace .gallery button[data-tab="Friends"]::before{content:"PRACTICE";position:absolute;left:7px;top:7px;z-index:1;background:#121019e8;border:1px solid #f3c85e75;color:#fff1d2;padding:4px 6px;border-radius:6px;font-size:9px;line-height:1.1;font-weight:800;letter-spacing:.045em;pointer-events:none}
+body.neo-root #workspace .gallery button[data-tab="Friends"]::before{content:"FRIENDS"}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card{border-radius:15px;min-height:48px;overflow:hidden;isolation:isolate;touch-action:manipulation}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-cover{aspect-ratio:8/5;background:radial-gradient(ellipse at 50% 0%,#463755,#171520)}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-cover img{width:100%;height:100%;object-fit:cover;display:block}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-cover::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#05040a33,transparent 28%,transparent 64%,#05040a45)}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-number{z-index:2;border-radius:7px;background:#13101de8;border-color:#e8c76a80;padding:5px 7px;font-size:.66rem}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-category{display:block;z-index:2;top:auto;bottom:7px;right:7px;max-width:85%;padding:5px 7px;border:1px solid #ffffff55;border-radius:7px;color:#fff8e9;background:#13101de8;font-size:.64rem;line-height:1.1}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-card-meta{padding:11px 10px;min-height:70px;gap:7px}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card strong{font-size:clamp(.84rem,2.75vw,1rem);line-height:1.25;font-weight:780}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card small{font-size:.71rem;line-height:1.35}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .neo-play{display:grid;place-items:center;width:29px;height:29px;flex:0 0 29px;font-size:.69rem}
+body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card:focus-visible{outline:3px solid #ffe7a6;outline-offset:2px;box-shadow:0 0 0 3px #e3b85f3a}
+@media(hover:hover){body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card:hover{border-color:#e6c477;box-shadow:0 6px 17px #e6c47720;transform:translateY(-2px)}}
+body.neo-root #guest-actions button,
+body.neo-root #guest-lobby :is(.guest-nav button,.guest-filters button,.reference-view-all,.reference-clear,.reference-carousel-arrow,.reference-dot),
+body.neo-root #intro .welcome-actions :is(button,a),
+body.neo-root #guest-lobby .reference-notice-link{min-height:48px}
+body.neo-root #guest-search,body.neo-root .member-library input[type=search]{min-height:48px;font-size:16px}
+body.neo-root .reference-bottom .reference-nav-item{min-height:58px;font-size:.7rem}
+body.neo-root .reference-bottom{padding-bottom:max(7px,env(safe-area-inset-bottom))!important}
+body.neo-root #guest-lobby .reference-category{min-height:104px}
+body.neo-root #guest-lobby .reference-category span{font-size:.79rem;padding:12px 5px 10px}
+body.neo-root #intro .reference-carousel-arrow{width:48px;min-height:48px}
+body.neo-root #intro .reference-dot{width:48px;min-height:48px}
+body.neo-root #workspace :is(.panel a.arcade-link,.arcade-promo){min-height:48px}
+body.neo-root #workspace .quick-links button:last-child{display:block}
+@media(max-width:1010px){
+ body.neo-root:has(#workspace:not([hidden]) #tabs:not(:empty))>main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+ body.neo-root #tabs.mobile-player-nav:not(:empty){position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:min(100%,760px);max-width:100%;padding:6px max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left));margin:0;border:1px solid #76633e;border-bottom:0;border-radius:18px 18px 0 0;background:#211e26;color:#f5ede0;box-shadow:0 -7px 26px #0007;overflow:visible;align-items:stretch}
+ body.neo-root #tabs.mobile-player-nav>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:58px;margin:0;padding:6px 2px;font-size:clamp(.7rem,2.4vw,.83rem);font-weight:750;line-height:1.2;overflow-wrap:anywhere;color:#f3ead9;background:transparent;border:1px solid transparent;border-radius:10px;box-shadow:none}
+ body.neo-root #tabs.mobile-player-nav>button:is([aria-current=page],[data-active=true],[aria-expanded=true]){background:#f3d68a;color:#1c1710;border-color:#f3d68a}
+ body.neo-root #tabs.mobile-player-nav .mobile-nav-icon{display:grid;place-items:center;width:24px;height:24px;line-height:1}
+ body.neo-root #tabs.mobile-player-nav .mobile-nav-icon svg{width:23px;height:23px}
+ body.neo-root #tabs.mobile-player-nav .mobile-nav-more{font-size:1.6rem;letter-spacing:.02em;font-weight:900}
+ body.neo-root #tabs.mobile-player-nav #more-sections{position:absolute;bottom:calc(100% + 8px);left:7px;right:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:min(55dvh,420px);overflow-y:auto;overscroll-behavior:contain;gap:8px;padding:12px;margin:0;background:#29242d;border:1px solid #76633e;color:#f5ede0;border-radius:16px;box-shadow:0 -6px 25px #0008;animation:none}
+ body.neo-root #tabs.mobile-player-nav #more-sections[hidden]{display:none!important}
+ body.neo-root #tabs.mobile-player-nav #more-sections button{min-height:48px;padding:9px 7px;border:1px solid #76633e;border-radius:10px;font-size:.87rem;background:#3a323f;color:#f3ead9}
+ body.neo-root #tabs.mobile-player-nav #more-sections button[aria-current=page]{background:#f3d68a;color:#1c1710}
+ body.neo-root.light #tabs.mobile-player-nav:not(:empty){background:#fffaf1;color:#33271b;border-color:#d6c6a5;box-shadow:0 -6px 20px #5b451c24}
+ body.neo-root.light #tabs.mobile-player-nav>button{color:#54432b}
+ body.neo-root.light #tabs.mobile-player-nav>button:is([aria-current=page],[data-active=true],[aria-expanded=true]){background:#f3d68a;color:#211a12}
+ body.neo-root.light #tabs.mobile-player-nav #more-sections{background:#fffaf1;color:#33271b;border-color:#d6c6a5}
+ body.neo-root.light #tabs.mobile-player-nav #more-sections button{color:#33271b;background:#f8efdc;border-color:#d6c6a5}
+ body.neo-root.light #tabs.mobile-player-nav #more-sections button[aria-current=page]{background:#f3d68a;color:#211a12}
+ body.neo-root #workspace .panel{padding:clamp(14px,3.5vw,24px)}
+ body.neo-root #workspace .quick-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body.neo-root #workspace .quick-links button:last-child{grid-column:1/-1}
+ body.neo-root #workspace .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body.neo-root #workspace .panel form{gap:13px}
+ body.neo-root #workspace .panel form textarea{min-height:112px;resize:vertical}
+ body.neo-root #workspace .game-heading{gap:8px;flex-wrap:wrap}
+ body.neo-root #workspace .guest-filters button{min-height:48px}
+}
+@media(max-width:480px){
+ body.neo-root.neo-lobby-active:not(.light) #guest-grid,
+ body.neo-root .member-library .guest-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+ body.neo-root.neo-lobby-active:not(.light)>main{padding-inline:12px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+ body.neo-root #workspace .metrics{grid-template-columns:1fr}
+ body.neo-root #workspace .panel h2{font-size:1.32rem}
+ body.neo-root #workspace .gallery:not(.game-rail){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body.neo-root #guest-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}
+ body.neo-root #guest-actions button{padding-inline:9px}
+ body.neo-root #guest-lobby .reference-category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body.neo-root #guest-lobby .reference-category:nth-last-child(-n+2){grid-column:span 2}
+ body.neo-root #guest-lobby .reference-bottom .reference-nav-item{font-size:.66rem;min-width:0}
+ body.neo-root #guest-title{scroll-margin-top:170px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.neo-root :is(#guest-grid,.member-library .guest-grid) .guest-card{transition:none!important;transform:none!important}
+ body.neo-root #tabs.mobile-player-nav button{transition:none!important;transform:none!important}
+}

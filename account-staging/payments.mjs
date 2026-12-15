@@ -1,5 +1,5 @@
 // Payment inquiries open separately. The pack picker does not initiate payment.
-import { esc, card, metric, when } from './shared.mjs';
+import { esc, card, metric, when, externalQrCheckout } from './shared.mjs';
 const states = new Map([
   ['pending', 'Pending verification'],
   ['approved', 'Approved'],
@@ -258,6 +258,8 @@ export function showPayments(root, d, query, navigate, previous, review, audit, 
           ? 'No payment orders recorded.'
           : 'No orders with this status.';
   root.innerHTML =
+    (!staff ? card('External UPI QR checkout', externalQrCheckout() +
+      (d.enabled===false?'<p>Checkout temporarily unavailable internally.</p>':'')) : '') +
     (!staff && section === 'orders' && !query.before ? orderPicker() : '') +
     card(staff?'UPI inquiries':'Already paid?',
      '<button id="report-utr">'+(staff?'Review UTR reports':'Report UTR')+'</button><p>For older transfers without an order. Submit a new UTR on its own UPI order.</p>') +
