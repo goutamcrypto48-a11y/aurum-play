@@ -1,5 +1,6 @@
 import { catalog } from '../catalog.mjs';
 import { mount } from './engine.mjs';
+import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
 let dispose;
 import {
   memoryStart,
@@ -404,7 +405,7 @@ function dock(panel){
 }
 $('recent').onclick=()=>dock('recent');
 $('related').onclick=()=>dock('related');
-const artPath=g=>'/art/'+g.cover+(g.vector?'.svg':'.webp');
+const artPath=neoArtPath;
 function start(id) {
   const next=games.find(g=>g.id===id);
   if(!next){lobby();return;}
@@ -835,7 +836,9 @@ function render() {
   if(summary&&['memory','merge','slide','connect','target'].includes(active.id)){
     controls.insertAdjacentHTML('beforeend',btn('replay','Play again','replay','class="primary"'));
   }
+  const previous=captureMotion(stage,active.id);
   stage.innerHTML = h;
+  playMotion(stage,active.id,previous);
   if (focus) {
     const f = [
       ...stage.querySelectorAll('[data-key]'),
