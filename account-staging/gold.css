@@ -671,3 +671,21 @@ body.neo-root.neo-lobby-active:not(.light) footer{padding-bottom:18px}
 @media(min-width:700px) and (max-width:1023px){body.neo-root.neo-lobby-active:not(.light),body.reference-arcade:not(.in-game){--ref-shell:540px}}
 @media(max-width:360px){body.neo-root.neo-lobby-active:not(.light)>main,body.reference-arcade:not(.in-game)>main{padding-inline:9px}body.neo-root.neo-lobby-active:not(.light)>main>header{margin-inline:-9px}body.neo-root.neo-lobby-active:not(.light) #guest-grid,body.reference-arcade:not(.in-game) .cards{gap:6px}body.neo-root.neo-lobby-active:not(.light) #guest-grid .neo-play,body.reference-arcade:not(.in-game) .play-icon{display:none}.reference-category-grid{gap:6px}.reference-bottom .reference-nav-item{font-size:.59rem!important}}
 @media(prefers-reduced-motion:reduce){body.neo-root.neo-lobby-active:not(.light) #guest-grid .guest-card,body.reference-arcade:not(.in-game) .game-card{transition:none!important;transform:none!important}}
+
+
+/* External entertainment-content navigation. Use a stylesheet, not an inline
+   style attribute, to preserve the existing style-src 'self' policy. */
+body .panel a.qr-buy {
+ display:inline-block;
+ padding:12px 24px;
+ background:#f3c85e;
+ color:#000;
+ font-weight:bold;
+ border-radius:8px;
+ text-decoration:none;
+ margin:12px 0;
+ max-width:100%;
+ box-sizing:border-box;
+ text-align:center;
+}
+body .panel a.qr-buy:focus-visible{outline:2px solid #a16d17;outline-offset:3px}

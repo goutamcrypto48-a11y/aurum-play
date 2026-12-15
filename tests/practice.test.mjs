@@ -71,23 +71,36 @@ test('player wallet shows purchased coins and real transaction history without v
  assert.match(h,/Reversal · -200 coins/);
  assert.match(h,/Original purchase purchase-1/);
  assert.doesNotMatch(h,/Demo|Sandbox|Simulate Top-up|Compound|Available practice points|Virtual wallet|mock-hidden|data-act="(?:topup|convert|allocate|claim|cancel)"/i);
- for(const store_enabled of [false,undefined,null,1,'true']){
+ for(const store_enabled of [undefined,null,1,'true']){
   const blocked=render({...d,store_enabled},'Wallet');
   assert.match(blocked,/<button data-tab="Payments" disabled>Buy Coins \(UPI QR\)<\/button>/);
+  assert.doesNotMatch(blocked,/class="qr-buy"/);
  }
+ const external=render({...d,store_enabled:false},'Wallet');
+ assert.match(external,/class="qr-buy"/);
+ assert.doesNotMatch(external,/<button data-tab="Payments"\s*>Buy Coins/);
+ assert.match(external,/Internal checkout is disabled/);
  const empty=render({...d,player:{coins:0},store:[]},'Wallet');
  assert.match(empty,/<small>Purchased coins<\/small><strong>0<\/strong>/);
  assert.match(empty,/No approved purchased credits/);
  const pending=render({...d,provisional:200},'Wallet');
  assert.match(pending,/<small>Purchased coins<\/small><strong>Pending verification<\/strong>/);
 });
-test('offline wallet offers pack review without a payment destination or reward',()=>{
+test('offline internal checkout stays disabled while external fixed-price content navigation has no wallet mutation',()=>{
  const d={settings:{bps:200},player:{practice:100000,promo:100,compound:10000,sandbox:5000,coins:200},store_enabled:false,store:[],requests:[],ledger:[]};
- const h=render(d,'Wallet');assert.match(h,/Purchased coins/);assert.match(h,/>200</);assert.match(h,/Payment store disconnected/);assert.match(h,/Refresh purchased balance/);
- assert.match(h,/Buy Coins \(UPI QR\)/);
- assert.doesNotMatch(h,/data-act="(?:topup|convert)"|upi:|http[s]?:\/\//);
+ const h=render(d,'Wallet');assert.match(h,/Purchased coins/);assert.match(h,/>200</);assert.match(h,/Internal checkout is disabled/);assert.match(h,/Refresh purchased balance/);
+ assert.match(h,/Get Digital Arcade Credits \(UPI\)/);
+ assert.match(h,/does not confirm payment or automatically add Wallet credits/);
+ assert.doesNotMatch(h,/data-act="(?:topup|convert)"|upi:|<button data-tab="Payments"/);
+ const links=[...h.matchAll(/href="(https?:\/\/[^"]+)"/g)];
+ assert.equal(links.length,1);
+ const external=new URL(links[0][1].replaceAll('&amp;','&'));
+ assert.equal(external.origin,'https://id-preview--2f5ada3a-c73e-4598-a9b6-824bab46b78e.lovable.app');
+ assert.equal(external.searchParams.get('player'),'guest');
+ assert.equal(external.searchParams.get('coins'),'200');
+ assert.match(h,/target="_blank" rel="noopener noreferrer"/);
  const base={...d,player:{...d.player,coins:0},games:[],stats:{played:0,won:0}};
- const games=render(base,'Games');assert.match(games,/Extended Sum Sprint/);assert.match(games,/fixed cost of 1 purchased coin/);assert.doesNotMatch(games,/data-store="start_skill"/);
+ const games=render(base,'Games');assert.doesNotMatch(games,/class="qr-buy"/);assert.match(games,/Extended Sum Sprint/);assert.match(games,/fixed cost of 1 purchased coin/);assert.doesNotMatch(games,/data-store="start_skill"/);
  const funded=render({...base,player:{...base.player,coins:1}},'Games');assert.match(funded,/data-store="start_skill"/);assert.match(funded,/The score does not grant coins/);
 });
 test('payment statuses are explicit without allowing provider markup or inferring a credit',async()=>{
@@ -145,4 +158,26 @@ test('catalog search covers every local game without mixing the account-only tit
  assert.equal(lobbyTarget('#play=chess','',true),null);
  assert.equal(lobbyTarget('#play=../../admin'),null);
  assert.equal(guestDestination(lobbyTarget('#play=not-a-game'),catalog),null);
+});
+
+
+test('external arcade credits URL safely encodes player ID and preserves account and review holds',()=>{
+ const d={settings:{},player:{coins:200,code:'player & "x" + <tag>'},store_enabled:false,store:[]};
+ const before=structuredClone(d);
+ const html=render(d,'Wallet');
+ const href=html.match(/class="qr-buy" href="([^"]+)"/)?.[1];
+ assert.ok(href);
+ const url=new URL(href.replaceAll('&amp;','&'));
+ assert.equal(url.origin,'https://id-preview--2f5ada3a-c73e-4598-a9b6-824bab46b78e.lovable.app');
+ assert.equal(url.pathname,'/');
+ assert.equal(url.searchParams.get('player'),d.player.code);
+ assert.deepEqual([...url.searchParams.keys()],['player','coins']);
+ assert.equal(url.searchParams.get('coins'),'200');
+ assert.doesNotMatch(html,/<tag>|style="/);
+ assert.deepEqual(d,before);
+ for(const patch of [{provisional:200},{instant_blocked:true},{store_held:1},{store_shortfall:1},{settings:{maintenance:true}},{player:{...d.player,excluded_until:'2999-01-01T00:00:00Z'}},{player:{...d.player,coins:null}},{store_enabled:undefined},{store_enabled:null}]){
+  const blocked=render({...d,...patch},'Wallet');
+  assert.doesNotMatch(blocked,/class="qr-buy"/);
+  assert.match(blocked,/<button data-tab="Payments" disabled>/);
+ }
 });

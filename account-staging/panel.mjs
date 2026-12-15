@@ -44,17 +44,30 @@ export function confirmedPurchased(d){
  return Number.isSafeInteger(count)&&count>=0&&provisional===0?count:null;
 }
 const purchasedQuantity=d=>confirmedPurchased(d)?.toLocaleString('en-IN')??(d.provisional>0?'Pending verification':'Unavailable');
+// Navigation only: the external provider does not receive authority to mutate Aurum balances.
+// Purchased content remains fixed-price, non-wagerable and non-redeemable.
+function externalArcadeCreditsLink(d){
+ const query=new URLSearchParams({player:String(d.player?.code||'guest'),coins:'200'});
+ const href='https://id-preview--2f5ada3a-c73e-4598-a9b6-824bab46b78e.lovable.app/?'+query.toString();
+ return '<a class="qr-buy" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">Get Digital Arcade Credits (UPI)</a>'+
+ '<p class="note">External checkout opens in a new tab and shares your player ID with the provider. This link does not confirm payment or automatically add Wallet credits.</p>';
+}
 function purchasedAccess(d,showSkill=false){
  const count=confirmedPurchased(d);
  const known=count!==null;
+ // Preserve the existing fail-closed state for incomplete records, active reviews,
+ // refunds, maintenance and self-exclusion. The external offer is Wallet-only.
+ const offerExternal=!showSkill&&d.store_enabled===false&&known&&!d.instant_blocked&&
+  Number(d.store_held??0)===0&&Number(d.store_shortfall??0)===0&&
+  !d.settings?.maintenance&&!(Date.parse(d.player?.excluded_until)>Date.now());
  const quantity=purchasedQuantity(d);
  const skill=d.store_skill;
  const started=skill&&!skill.completed_at&&Array.isArray(skill.questions)&&skill.questions.length===10;
  const history=list((d.store||[]).filter(e=>['purchase','reversal'].includes(e.kind)),e=>'<b>'+(e.kind==='purchase'?'Credited':'Reversal')+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Entry '+esc(e.id)+'</p>'+(e.original_purchase_id?'<p>Original purchase '+esc(e.original_purchase_id)+'</p>':''),'No approved purchased credits.');
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
  '<p>Non-transferable credits for fixed-price skill content only. No wagers, cash conversion, prizes or financial returns.</p>'+
- (d.store_enabled===true?'':'<p>Payment store disconnected. No new purchases can be made.</p>')+
- (!showSkill?'<button data-tab="Payments" '+(d.store_enabled===true?'':'disabled')+'>Buy Coins (UPI QR)</button> <button id="payment-history" class="secondary">Payment transaction history</button>':'')+
+ (d.store_enabled===true?'':offerExternal?'<p>Internal checkout is disabled. External digital purchases are separate.</p>':'<p>Payment store disconnected. No new purchases can be made.</p>')+
+ (!showSkill?(offerExternal?externalArcadeCreditsLink(d):'<button data-tab="Payments" '+(d.store_enabled===true?'':'disabled')+'>Buy Coins (UPI QR)</button>')+' <button id="payment-history" class="secondary">Payment transaction history</button>':'')+
  (d.provisional>0?'<p role="status">'+esc(d.provisional)+' provisional coins await verification. The confirmed balance is unavailable until review. Invalid transfers are reversed.</p>':'')+
  (d.instant_blocked?'<p>Instant credit is disabled after a rejected payment. New transfers require manual review.</p>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
