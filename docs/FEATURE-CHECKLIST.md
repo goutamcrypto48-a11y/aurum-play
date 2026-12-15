@@ -1,9 +1,11 @@
 # Feature status
 
+> [Latest protected staging and recovery](PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
+
 - Offline V3 and its artwork preserved. Authenticated app has six no-stake quick games, friend tic-tac-toe, history, invitations, reporting and blocking. Offline progress remains separate.
-- Practice only. Four balance buckets, idempotent ledger, simulated purchases, conversion holds and status events, server-computed tasks, UTC resets, 3% default Compound, reward history and pause controls. Promotional and test balances cannot fund requests.
+- Practice only. Four balance buckets, idempotent ledger, retired simulation and conversion endpoints, historical holds and status events, server-computed tasks, UTC resets, 3% default Compound, reward history and pause controls. Promotional and test balances cannot fund requests.
 - Auth and account UI includes registration, email confirmation, recovery, authenticator, session logout, profile, support, self-exclusion and consent. Live acceptance pending.
-- Staff UI includes permission-checked metrics, search, adjustments, suspension, review, tickets, announcements, audit, task settings, controlled demos and CSV metrics. Staff identity setup pending.
+- Staff UI includes permission-checked metrics, search, adjustments, suspension, review, tickets, announcements, audit, task settings, CSV metrics and read-only settlement review. Staff identity setup pending.
 - Open work includes larger tournaments, multiplayer variants, more task types, richer moderation, content and notification management, localization, offline install validation, accessibility review, hosted concurrency and recovery.
 - Real purchases and payouts disabled.
 - Activity and devices implemented. Friend standings cap the score per opponent. Match replay, rematch, badges, streaks, dark theme and session break reminders included.

@@ -1,26 +1,170 @@
-import {createProfileApi} from './profile-api.mjs';
-import {readEmailCallback,hasSignupConsent,matchingPassword} from './auth-input.mjs';
-import {render,sections} from './panel.mjs';
-import {centerPanel} from './shared.mjs';
+import {createProfileApi,ADMIN_ORIGIN,PUBLIC_ORIGIN,emailRedirectOrigin} from './profile-api.mjs';
+import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,lobbyTarget} from './auth-input.mjs';
+let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
-const callback=readEmailCallback(location.search,location.hash,staff);
+sections=[staff?'Overview':'Home'];
+const initialReset=!staff&&!location.search&&location.hash==='#reset-password';
+const initialLobbyTarget=lobbyTarget(location.hash,location.search,staff);
+let requestedWallet=false,requestedGame=null;
+const callback=readEmailCallback(location.search,(initialLobbyTarget||initialReset)?'':location.hash,staff&&location.origin!==ADMIN_ORIGIN);
+let lobbyPresentation;
+let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
-let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0;
+let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0,securityOnly=false;
 let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
 let level='easy',pick,practice;
 let retry=null,selected=null,page=0,activity=null,reminder;
-let lastStoreRead=0;
+let lastStoreRead=0,foreground=0,refreshing=null;
+function reviewPage(before){
+  if(!staff||!['super','finance'].includes(data?.role))return;
+  run(async()=>{
+    const report=await api.hub('read',before?{before}:{},undefined,'review');
+    data={...data,report};tab='Settlements';draw();
+  })
+}
+function monitorPlayer(code,cursors=[null]){
+ if(!staff||!['moderator','super'].includes(data.role))return;
+ run(async()=>{
+   const before=cursors.at(-1),payload=before?{code,before}:{code};
+   const view=await api.hub('games',payload,undefined,'oversight');
+   const root=$('content'), {gameHistory}=await import('./panel.mjs');
+   root.innerHTML=gameHistory(view,cursors.length>1);
+   root.querySelector('[data-users]').onclick=()=>draw();
+   root.querySelector('[data-monitor-refresh]').onclick=()=>monitorPlayer(code);
+   const older=root.querySelector('[data-older]'),newer=root.querySelector('[data-newer]');
+   if(older)older.onclick=()=>monitorPlayer(code,[...cursors,view.rounds[24].id]);
+   if(newer)newer.onclick=()=>monitorPlayer(code,cursors.slice(0,-1));
+   root.scrollIntoView({block:'start'});
+ });
+}
+function inquiryPage(page=null,prior=[],change=null){
+ if(staff&&!['super','finance'].includes(data?.role))return;
+ run(async()=>{
+  const {showInquiries}=await import('./utr.mjs');
+  let notice='';
+  if(change){
+   try{
+    const r=await api.hub(change.act,change.p,undefined,'utr');
+    notice=change.act==='submit'?'Report on file · UTR ending '+r.ending+'. Check the status below.':'Review recorded. No coins issued.';
+   }catch(e){
+    if(e.status===401||e.status===403)throw e;
+    const msg=e.status===409?'Reference unavailable or already reviewed. Refresh reports or contact support.':
+      e.status===422?'The number does not match this report.':
+      e.status===429?'Report limit reached. Try again later.':'Submission not confirmed. Refresh reports before retrying.';
+    const note=$('utr-note');if(note){note.textContent=msg;note.scrollIntoView({block:'nearest'})}
+    message(msg,true);return;
+   }
+  }
+  const snapshot=await api.hub('read',page?{before:page}:{},undefined,'utr').catch(e=>{
+   if(notice&&e.status!==401&&e.status!==403)throw Error(notice+' Refresh reports to reload.');
+   throw e;
+  });
+  showInquiries($('content'),snapshot,staff,inquiryPage,()=>paymentPage(),page,prior,notice);
+  (notice?$('utr-note'):$('utr-back')).scrollIntoView({block:'nearest'});
+ });
+}
+function syncWallet(direct=false){
+ return (direct||data?.direct_history?.length)&&data?.store_enabled===true&&data.player?.code
+  ?api.hub('sync',{player:data.player.code},undefined,'store')
+  :api.hub('read',{},undefined,'store');
+}
+function checkoutPage(selected,act='read',payload={},key,previous=null){
+ if(staff)return;
+ run(async()=>{
+  const {showUpi}=await import('./upi.mjs');
+  let result;
+  try{result=await api.hub(act,payload,key,'upi')}
+  catch(e){
+   if(e.status===409)throw Error('Check your existing order and reference. Do not pay again.');
+   throw e;
+  }
+  if(previous&&act==='read'&&previous!==result.order?.id){
+   const history=await api.hub('read',{},undefined,'payments');
+   const settled=history.rows.find(r=>r.id===previous);
+   if(settled)result={enabled:false,order:{...settled,received:true}};
+   else throw Error('Check payment history for the latest order status.');
+  }
+  if(result.order&&(result.order.audit||['approved','refunded','reversed','rejected'].includes(result.order.state))){
+   data=await syncWallet(result.order.direct===true);lastStoreRead=Date.now();page=0;
+  }
+  showUpi($('content'),result,selected,(a,p,k)=>checkoutPage(selected,a,p,k,result.order?.id),()=>paymentPage());
+ });
+}
+function paymentPage(query={},stack=[],change=null,history=false){
+ if(staff&&!['super','finance'].includes(data?.role))return;
+ run(async()=>{
+   const {showPayments,validateHistory}=await import('./payments.mjs');
+   if(change&&['refund_request','refund_review'].includes(change[0])){
+     const [type,payload,key]=change,action=type==='refund_request'?'request':'review';
+     if((action==='review')!==staff)throw Error('Incorrect refund account scope.');
+     try{await api.hub(action,payload,key,'refund');}
+     catch(e){if(e.status===409)throw Error('This purchase or request has changed. Refresh payment history.');throw e;}
+     message(action==='request'?'Refund request recorded. No money has been sent.':'Review recorded. No money has been sent.');
+   }else if(change){
+     if(!staff)throw Error('Staff access required.');
+     if(['confirm','reject','revoke'].includes(change[0])){
+      try{await api.hub(...change,'audit')}
+      catch(e){
+       if(e.status===422)throw Error('The statement UTR does not match this order.');
+       if(e.status===409)throw Error('Already reviewed. Refresh the order list.');
+       throw e;
+      }
+     }else{
+      if(data.role!=='super')throw Error('Administrator required.');
+      await api.hub(...change,'oversight');
+     }
+   }
+   const snapshot=await api.hub('read',query,undefined,'payments');
+   if(!validateHistory(snapshot,staff,query))throw new Error('Payment history unavailable. Please retry.');
+   puzzleView=null;tab='Payments';navigation();$('settings').hidden=roomPanel.hidden=true;updateNetwork(live);
+   const root=$('content');
+   showPayments(root,snapshot,query,(next,direction)=>{
+     const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
+     paymentPage(next,pages);
+   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null,staff?(...args)=>paymentPage(query,stack,args):null,(action,payload,key)=>paymentPage(query,stack,[action==='request'?'refund_request':'refund_review',payload,key],true));
+   const checkout=root.querySelector('#upi-review');
+   if(!staff)(history?root.querySelector('[data-kind]'):checkout)?.closest('.panel')?.scrollIntoView({block:'start'});
+   if(checkout&&!staff)checkout.onclick=()=>checkoutPage(Number($('coin-count').value));
+   root.querySelector('#report-utr').onclick=()=>inquiryPage();
+   const back=root.querySelector('[data-return]');
+   back.onclick=()=>go(back.dataset.return);
+ });
+}
+let puzzleView;
+window.addEventListener('beforeunload',e=>{
+  if(puzzleView?.dirty()){e.preventDefault();e.returnValue=true}
+});
 function go(name){
+  if(puzzleView&&!puzzleView.guard())return;
+  if(staff&&name==='Staff'){
+    if(data.role!=='super')return;
+    run(async()=>{data.directory=await api.hub('read',{},undefined,'directory');tab=name;draw()});return;
+  }
+  if(name==='Payments'){paymentPage();return}
+  if(name===(staff?'Review':'Puzzles')){
+    if(staff&&!['super','moderator'].includes(data?.role))return;
+    run(async()=>{
+      const {openClub}=await import('./puzzles.mjs');
+      const initial=await api.hub(staff?'review':'read',{},undefined,'club');
+      tab=name;navigation();$('settings').hidden=roomPanel.hidden=true;updateNetwork(live);
+      puzzleView=openClub($('content'),initial,(action,payload,key,apply)=>run(async()=>{
+        try{apply(await api.hub(action,payload,key,'club'))}
+        catch(e){if(e.status===409)apply(null);else throw e}
+      }),message);
+    });
+    return;
+  }
   if(!staff&&name==='Wallet'){
     tab=name;draw();
     if(Number.isSafeInteger(data?.player?.coins)&&Date.now()-lastStoreRead>=30000&&!busy){
-      lastStoreRead=Date.now();run(async()=>{data=await api.hub('read',{},undefined,'store');page=0;draw();});
+      lastStoreRead=Date.now();run(async()=>{data=await syncWallet();page=0;draw();});
     }
     return;
   }
+  if(staff&&name==='Settlements'){reviewPage();return}
   if(staff&&name==='Rooms'){
     run(async()=>{data=await api.hub('read',{monitor:true},undefined,'staff');tab=name;draw();});return;
   }
@@ -43,22 +187,143 @@ function go(name){
   }else{tab=name;draw();}
 }
 function message(text,error=false){status.textContent=text;status.dataset.error=String(error);}
+function showGuestLobby(clear=false){
+  if(staff||api?.isSignedIn())return;
+  if(clear){
+    requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;guestAuthMode=null;
+    for(const id of ['login','signup','reset','confirm','change'])$(id)?.reset();
+    document.querySelectorAll('[data-password-toggle]').forEach(b=>{const field=$(b.dataset.passwordToggle);if(field)field.type='password';b.textContent='Show';b.setAttribute('aria-pressed','false');});
+  }
+  document.body.classList.remove('light');
+  document.body.classList.add('neo-lobby-active');
+  $('intro').hidden=$('guest-lobby').hidden=$('guest-actions').hidden=false;
+  $('access').hidden=true;
+  if(clear){message('');$('guest-title').focus();window.scrollTo({top:0});}
+}
+function openGuestAuth(name='login',destination){
+  if(staff||api?.isSignedIn())return;
+  if(destination){
+    const target=guestDestination(destination,guestCatalog);
+    if(!target)return;
+    requestedWallet=target.section==='Wallet';
+    requestedGame=target.game??null;
+    requestedSection=target.section;
+    requestedArcade=target.arcade??null;
+  }
+  guestAuthMode=name;
+  document.body.classList.remove('light','neo-lobby-active');
+  $('intro').hidden=$('guest-lobby').hidden=true;
+  $('guest-actions').hidden=false;$('access').hidden=false;
+  const game=guestCatalog.find(g=>g.id===(requestedGame||requestedArcade));
+  const label=game?.name||(requestedWallet?'Wallet':requestedSection);
+  const note=$('auth-destination');note.hidden=!label;
+  note.textContent=label?'Sign in to continue to '+label+'.':'';
+  if(api)mode(name);
+  $('screen-title').focus();
+}
+// The account hub and guest lobby use the same catalog, art and local search.
+const memberLibraryState={category:'All',query:''};
+function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:'All',query:''},member=false}){
+  const items=guestCatalog.filter(g=>!arcadeOnly||g.number>7);
+  const categories=lobbyPresentation.lobbyCategories(items);
+  if(!categories.includes(state.category))state.category='All';
+  const buttons=categories.map(category=>{
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;b.dataset.category=category;
+    b.onclick=()=>{state.category=category;paint();};return b;
+  });
+  function paint(){
+    const visible=lobbyPresentation.lobbyQuery(guestCatalog,state.category,state.query,arcadeOnly);
+    for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
+    count.textContent=visible.length+' games';
+    grid.replaceChildren(...visible.map(g=>{
+      const local=member||g.number>7;
+      const card=document.createElement(local?'a':'button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
+      card.className='guest-card';card.setAttribute('aria-label',g.name+' · '+(local?'Play free':'Sign in to play'));
+      if(local){card.href='/arcade/#game='+g.id;if(member){card.target='_blank';card.rel='noopener';}}
+      else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
+      image.src=['memory','merge','slide','connect','pattern','reaction','target','word'].includes(g.id)?'/art/neo-skill.svg#'+g.id:'/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
+      image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
+      const cover=document.createElement('span'),number=document.createElement('span'),meta=document.createElement('span'),copy=document.createElement('span'),play=document.createElement('span'),category=document.createElement('span');
+      cover.className='neo-cover';number.className='neo-number';number.textContent=String(g.number).padStart(2,'0');number.setAttribute('aria-hidden','true');
+      category.className='neo-category';category.textContent=lobbyPresentation.lobbyCategory(g);
+      meta.className='neo-card-meta';copy.className='neo-card-copy';
+      play.className='neo-play';play.textContent='▶';play.setAttribute('aria-hidden','true');
+      name.textContent=g.name;detail.textContent=local?'Play free':'Sign in to play';
+      cover.append(image,number,category);copy.append(name,detail);meta.append(copy,play);card.append(cover,meta);
+      return card;
+    }));
+    if(!visible.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='No matching games. Try another search or category.';grid.append(empty);}
+  }
+  filter.replaceChildren(...buttons);
+  search.value=state.query;
+  search.oninput=()=>{state.query=search.value;paint();};
+  paint();
+  return ()=>{state.category='All';state.query='';search.value='';paint();};
+}
+function mountMemberLibrary(el){
+  if(!guestCatalog.length)return;
+  const section=document.createElement('section'),heading=document.createElement('div'),title=document.createElement('h2'),count=document.createElement('span'),label=document.createElement('label'),search=document.createElement('input'),filters=document.createElement('div'),grid=document.createElement('div');
+  section.className='member-library';section.setAttribute('aria-labelledby','member-library-title');
+  heading.className='guest-heading';title.id='member-library-title';title.textContent='Arcade games';count.setAttribute('aria-live','polite');heading.append(title,count);
+  label.className='library-search';label.textContent='Search arcade games';search.type='search';search.maxLength=80;search.placeholder='Find a game…';label.append(search);
+  filters.className='guest-filters';filters.setAttribute('role','group');filters.setAttribute('aria-label','Arcade game categories');
+  grid.className='guest-grid';section.append(heading,label,filters,grid);
+  const before=el.querySelector('.arcade-promo');if(before)before.before(section);else el.append(section);
+  gameLibrary({filter:filters,grid,count,search,arcadeOnly:true,member:true,state:memberLibraryState});
+}
+function initGuestLobby(presentation){
+  lobbyPresentation=presentation;const {catalog}=presentation;guestCatalog=catalog;
+  const soundButton=$('guest-sound');let sound=presentation.readArcadeSound();
+  const paintSound=()=>{soundButton.textContent=sound?'Sound on':'Sound off';soundButton.setAttribute('aria-pressed',String(sound));};
+  soundButton.onclick=()=>{sound=presentation.writeArcadeSound(!sound);paintSound();};paintSound();
+  window.addEventListener('pageshow',()=>{sound=presentation.readArcadeSound();paintSound();});
+  const reset=gameLibrary({filter:$('guest-filters'),grid:$('guest-grid'),count:$('guest-count'),search:$('guest-search')});
+  $('guest-home').onclick=()=>{reset();window.scrollTo({top:0});};
+  const browse=()=>{$('guest-title').focus();$('guest-lobby').scrollIntoView({block:'start'});};
+  $('browse-games').onclick=browse;$('guest-browse').onclick=browse;
+  $('back-to-lobby').onclick=()=>showGuestLobby(true);
+  document.querySelectorAll('[data-guest-target]').forEach(b=>{
+    if(!b.classList.contains('guest-card'))b.onclick=()=>openGuestAuth('login',b.dataset.guestTarget);
+  });
+  document.querySelectorAll('[data-guest-auth]').forEach(b=>b.onclick=()=>openGuestAuth(b.dataset.guestAuth));
+  document.querySelectorAll('[data-password-toggle]').forEach(b=>b.onclick=()=>{
+    const field=$(b.dataset.passwordToggle);if(!field)return;
+    field.type=field.type==='password'?'text':'password';
+    b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
+  });
+  if(initialReset)openGuestAuth('reset');
+  else if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
+}
+
 function signedOut(){
+  puzzleView=null;
   lastStoreRead=0;
-  confirmEmail=undefined;recovery=false;
-  clearTimeout(signalTimer);cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';clearInterval(reminder);activity=data=factor=retry=selected=null;page=0;tab=sections[0];
-  document.body.classList.remove('night','reduced');roomScreen(false);
+  confirmEmail=undefined;recovery=false;securityOnly=false;
+  clearTimeout(signalTimer);reminder=nullifyReminder();cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';activity=data=factor=retry=selected=null;page=0;tab=sections[0];
+  document.body.classList.remove('night','reduced','light');roomScreen(false);
   for(const el of document.forms)el.reset();
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
   $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
   $('intro').hidden=$('access').hidden=false;
-  $('access-options').hidden=staff;
+  $('access-options').hidden=false;
+  const previousAuthMode=guestAuthMode;
   mode('login');
+  guestAuthMode=previousAuthMode;
+  if(!staff){
+    arcadeLaunch=null;
+    document.querySelectorAll('[data-password-toggle]').forEach(b=>{const field=$(b.dataset.passwordToggle);if(field)field.type='password';b.textContent='Show';b.setAttribute('aria-pressed','false');});
+    if(guestAuthMode||requestedWallet||requestedGame||requestedSection||requestedArcade)openGuestAuth(guestAuthMode||'login');
+    else showGuestLobby();
+  }
 }
 function mode(name){
+  if(name!=='change')api?.cancelRecovery();
+  if(name!=='confirm'){confirmEmail=undefined;recovery=false;}
+  if(name==='login'||name==='reset'||name==='signup')$('change')?.reset();
   for(const id of ['login','signup','reset','confirm','change'])if($(id))$(id).hidden=name!==id;
-  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Check your email',change:'Reset your password'})[name];
-  document.querySelectorAll('[data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
+  $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Enter verification code',change:'Reset your password'})[name];
+  document.querySelectorAll('#access [data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
+  if(!staff)guestAuthMode=name;
 }
 function fill(row){
   profile.reset();const el=profile.elements;
@@ -68,7 +333,7 @@ function fill(row){
 }
 async function run(work){
   if(busy||!api)return;
-  busy=true;document.querySelector('main').inert=true;
+  foreground++;busy=true;document.querySelector('main').inert=true;
   const loading=setTimeout(()=>document.body.classList.add('loading'),180);message('Working…');
   try{await work();if(status.textContent==='Working…')message('');}
   catch(error){
@@ -86,68 +351,162 @@ function bind(id,fn){$(id)?.addEventListener('submit',event=>{
 });}
 function showFactor(id,secret){
   factor=id;$('intro').hidden=$('workspace').hidden=$('access').hidden=true;
+  if(!staff)$('guest-lobby').hidden=$('guest-actions').hidden=true;
   $('factor').hidden=$('exit').hidden=false;
-  $('setup').hidden=!secret;$('setup').textContent=secret?'Enter this setup key in your authenticator app. Keep it private. '+secret:'';
+  const setup=$('setup');setup.hidden=!secret;setup.replaceChildren();
+  if(secret){
+    const show=document.createElement('button'),value=document.createElement('code');
+    show.type='button';show.className='secondary';show.textContent='Show setup key';
+    value.hidden=true;show.setAttribute('aria-expanded','false');
+    show.onclick=()=>{
+      value.hidden=!value.hidden;
+      value.textContent=value.hidden?'':secret;
+      show.textContent=value.hidden?'Show setup key':'Hide setup key';
+      show.setAttribute('aria-expanded',String(!value.hidden));
+    };
+    setup.append('In Google Authenticator, tap + and choose Enter a setup key. Select Time based. Keep this key private. ',show,value);
+    if(staff){
+      const scan=document.createElement('button'),canvas=document.createElement('canvas');
+      scan.type='button';scan.className='secondary';scan.textContent='Show QR code';
+      canvas.hidden=true;canvas.setAttribute('aria-label','Private authenticator setup QR code');
+      scan.onclick=async()=>{
+        if(!canvas.hidden){canvas.hidden=true;canvas.width=0;scan.textContent='Show QR code';return;}
+        scan.disabled=true;
+        try{
+          const {matrix}=await import('./auth-qr.mjs');
+          if(!scan.isConnected||factor!==id)return;
+          const {size,data}=matrix('otpauth://totp/Aurum%20Play:Staff-'+id.slice(0,6)+'?secret='+encodeURIComponent(secret)+'&issuer=Aurum%20Play&digits=6&period=30');
+          const scale=Math.max(3,Math.floor(238/(size+8)));
+          canvas.width=canvas.height=(size+8)*scale;
+          const ctx=canvas.getContext('2d');
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.fillStyle='#000';
+          data.forEach((dark,i)=>{if(dark)ctx.fillRect((i%size+4)*scale,(Math.floor(i/size)+4)*scale,scale,scale);});
+          canvas.hidden=false;scan.textContent='Hide QR code';
+        }catch{message('Use the manual setup key instead.',true);}
+        finally{scan.disabled=false;}
+      };
+      setup.append(' Or scan this QR code on your own phone. ',scan,canvas);
+    }
+  }
 }
-async function load(){
+async function load(checkedStaff=false){
   $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
   $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
+  if(!staff)$('guest-lobby').hidden=$('guest-actions').hidden=true;
   if(staff&&!factor){
     try{
-      if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
+      if(!checkedStaff && await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
       const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);
     }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
-  try{data=await api.hub('read',{},undefined,staff?'staff':'player');}
+  try{
+    const snapshot=await api.hub('read',{},undefined,staff?'staff':'player');
+    if(!render){
+      const [panel,shared,module]=await Promise.all([import('./panel.mjs'),import('./shared.mjs'),staff?null:import('./practice.mjs')]);
+      ({render,sections}=panel);({centerPanel,hundredths}=shared);practice=module;
+    }
+    if(!api.isSignedIn())throw new Error('Session expired. Sign in again.');
+    data=snapshot;
+  }
   catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   if(!staff&&!data.needsAcceptance){
-    fill(await api.readProfile());
+    let row=await api.readProfile();
+    if(!row&&api.initialPreferences()){
+      try{row=await api.saveProfile(api.initialPreferences());}
+      catch{row=api.initialPreferences();}
+    }
+    fill(row);
     if(!data.settings.maintenance&&!(Date.parse(data.player.excluded_until)>Date.now()))data=await api.hub('checkin');
     api.live(signal,updateNetwork);
+    if(requestedSection){
+      const destination=requestedSection;requestedSection=null;
+      if(['Activity','Settings'].includes(destination)){try{activity=await api.activity();tab=destination;}catch{tab='Home';}}
+      else tab=destination;
+    }
+    if(requestedWallet){tab='Wallet';requestedWallet=false;}
+    if(requestedGame){
+      tab=requestedGame==='tictactoe'?'Friends':'Games';
+      selected=tab==='Games'?requestedGame:null;
+      requestedGame=null;
+    }
+    if(requestedArcade){arcadeLaunch=requestedArcade;requestedArcade=null;tab='Games';selected=null;}
+    guestAuthMode=null;
   }
   draw();
 }
-bind('login',async({email,password})=>{
+bind('login',async({email,password,security_only})=>{
   const user=await api.signIn(email,password);
+  securityOnly=staff&&security_only==='yes';
+  if(user.factor)return showFactor(user.factor);
+  if(staff){
+    try{
+      if(securityOnly){
+        const enrollment=await api.enroll();
+        return showFactor(enrollment.id,enrollment.secret);
+      }
+      if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required. Use authenticator-only setup if needed.'),{status:403});
+    }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+  }
+  await load(staff);
+});
+bind('factor',async({code})=>{
+  await api.verifyFactor(factor,code);
+  if(staff&&securityOnly){
+    let eligible=false;
+    try{eligible=await api.staffEligible()===true;}catch{}
+    await api.signOut().catch(()=>{});signedOut();
+    message(eligible?'Authenticator verified. Sign in again to use your authorized staff account.':'Authenticator verified. Staff access remains unavailable until account eligibility is resolved.');
+    return;
+  }
   if(staff){
     try{if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});}
     catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
   }
-  if(user.factor)return showFactor(user.factor);
   await load();
 });
-bind('factor',async({code})=>{await api.verifyFactor(factor,code);await load();});
 bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));
   message('Preferences saved.');
 });
-for(const id of ['signup','reset'])bind(id,async({email,password,accepted})=>{
+for(const id of ['signup','reset'])bind(id,async({email,password,display_name,accepted})=>{
   const isRecovery=id==='reset';
-  if(isRecovery)await api.sendReset(email);else await api.register(email,password,hasSignupConsent(accepted));
+  if(isRecovery)await api.sendReset(email);else await api.register(email,password,hasSignupConsent(accepted),display_name);
   recovery=isRecovery;confirmEmail=email;
-  $('new-password').hidden=!recovery;
-  for(const name of ['password','again']){
-    const input=$('confirm').elements[name];input.disabled=!recovery;input.required=recovery;
-  }
-  mode('confirm');message('If eligible, you’ll receive an email. Open its link in this browser, or enter the code below.');
+  mode('confirm');
+  message('If eligible, check your inbox and spam folder. Enter the email code here. If you receive a link during setup, open it in this browser.');
 });
-bind('change',async({password,again})=>{
-  await api.finishRecovery(matchingPassword(password,again));mode('login');message('Password updated. Sign in again.');
+async function resetForm(){
+  const required=await api.prepareRecovery();
+  const input=$('change').elements.authenticator;
+  input.disabled=!required;input.required=required;input.closest('label').hidden=!required;
+  mode('change');message('Choose a new password within ten minutes.'+(required?' Enter your current Google Authenticator code too.':''));
+}
+bind('change',async({password,again,authenticator})=>{
+  await api.finishRecovery(matchingPassword(password,again),authenticator);
+  mode('login');message('Password updated. Sign in again.'+(staff?' Staff authorization and Google Authenticator are still required.':''));
 });
-bind('confirm',async({code,password,again})=>{
+bind('confirm',async({code})=>{
   if(!confirmEmail)throw new Error('Request a new email before entering a code.');
-  await api.confirmCode(confirmEmail,code,recovery?matchingPassword(password,again):undefined);
+  if(recovery){
+    await api.beginRecoveryCode(confirmEmail,code);
+    return resetForm();
+  }
+  if(staff)throw new Error('Use the player site to register.');
+  const user=await api.confirmCode(confirmEmail,code);
   confirmEmail=undefined;recovery=false;
-  mode('login');message('Email verified. Sign in with your password.');
+  if(user.factor){showFactor(user.factor);return;}
+  await load();
+  message('Account verified. Welcome to Aurum Play.');
 });
-document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
+document.querySelectorAll('#access [data-mode]').forEach(el=>el.onclick=()=>{mode(el.dataset.mode);message('');});
 $('others').onclick=()=>run(async()=>{await api.signOutOthers();message('Signed out other devices.');});
 $('enroll').onclick=()=>run(async()=>{const f=await api.enroll();showFactor(f.id,f.secret);});
-$('exit').onclick=$('signout').onclick=()=>run(async()=>{try{await api.signOut();}finally{signedOut();}});
+$('exit').onclick=$('signout').onclick=()=>run(async()=>{if(puzzleView&&!puzzleView.guard())return;try{await api.signOut();}finally{guestAuthMode=null;requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;signedOut();}});
 const compact=matchMedia('(max-width: 1010px)');
 compact.addEventListener('change',()=>{if(data)navigation();});
 function navigation(){
-  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(name==='Rooms'&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit')&&data.role==='super')||(name==='Requests'&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
+  const items=data.needsAcceptance?[]:sections.filter(name=>!staff||name==='Overview'||name==='Customers'||(['Rooms','Review'].includes(name)&&['super','moderator'].includes(data.role))||((name==='Control'||name==='Rules'||name==='Audit'||name==='Staff')&&data.role==='super')||(['Requests','Settlements','Payments'].includes(name)&&['super','finance'].includes(data.role))||(name==='Support'&&['super','moderator','support'].includes(data.role)));
   const tabs=$('tabs');
   const buttons=items.map(name=>{
     const b=document.createElement('button');b.textContent=name;b.className=tab===name?'':'secondary';
@@ -169,23 +528,51 @@ function navigation(){
   tabs.replaceChildren(...primary,more,menu);
 }
 function draw(){
+  puzzleView=null;
   $('workspace').hidden=false;
   navigation();
   $('settings').hidden=tab!=='Settings';roomPanel.hidden=tab!=='Friends';
   const el=$('content');
   updateNetwork(live);
   el.innerHTML=['Inbox','Control'].includes(tab)?centerPanel(center,staff,data.player?.code):render(data,tab,selected,page,activity,duel,level,pick,style,cup);
-  if($('play-style'))$('play-style').onchange=e=>{
-    style=Number(e.target.value);pick=undefined;draw();$('play-style').focus({preventScroll:true});
-  };
+  if(!staff&&!data.needsAcceptance&&tab==='Games'&&!selected&&arcadeLaunch){
+    const game=guestCatalog.find(g=>g.id===arcadeLaunch);
+    if(game){
+      const panel=document.createElement('section'),title=document.createElement('h2'),link=document.createElement('a');
+      panel.className='panel arcade-ready';title.textContent='Ready to play '+game.name;
+      link.href='/arcade/#game='+game.id;link.target='_blank';link.rel='noopener';link.className='arcade-link';link.textContent='Open '+game.name;
+      panel.append(title,link);el.prepend(panel);
+    }
+  }
+  if(!staff&&!data.needsAcceptance&&tab==='Games'&&!selected)mountMemberLibrary(el);
   const duration=el.querySelector('select[name=seconds]');
-  if(duration)duration.onchange=()=>{
-    const timed=Number(duration.value)>0;
-    duration.form.querySelector('button').textContent=timed?'Lock timed pick':'Play round';
+  function setPace(value){
+    if(!duration)return;
+    duration.value=value;
+    const timed=Number(value)>0;
+    duration.form.querySelector('button:not([type])').textContent=timed?'Lock timed pick':'Play round';
     $('timer-hint').hidden=!timed;
-  };
+    el.querySelectorAll('[data-pace]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pace===value));
+  }
+  if(duration)duration.onchange=()=>setPace(duration.value);
+  el.querySelectorAll('[data-pace]').forEach(b=>b.onclick=()=>setPace(b.dataset.pace));
+  function switchStyle(value){
+    const seconds=duration?.value;
+    style=Number(value);pick=undefined;draw();
+    const current=el.querySelector('select[name=seconds]');
+    if(current&&seconds){current.value=seconds;current.onchange()}
+    el.querySelector('.choice-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+  }
+  if($('play-style'))$('play-style').onchange=e=>switchStyle(e.target.value);
+  el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>switchStyle(b.dataset.mode));
+  el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{
+    el.querySelectorAll('[data-recap]').forEach(t=>t.setAttribute('aria-pressed',t===b));
+    el.querySelectorAll('[data-view]').forEach(t=>t.hidden=t.dataset.view!==b.dataset.recap);
+  });
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   el.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+  if(!staff&&$('payment-history'))$('payment-history').onclick=()=>paymentPage({},[],null,true);
+  if(staff)el.querySelectorAll('[data-monitor]').forEach(b=>b.onclick=()=>monitorPlayer(b.dataset.monitor));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
     style=0;selected=b.dataset.game;pick=undefined;tab='Games';draw();
     el.querySelector('.arena')?.scrollIntoView({block:'start'});
@@ -206,7 +593,7 @@ function draw(){
       }else if(action!=='read')throw new Error('Invalid command.');
       const fingerprint=JSON.stringify(['store',action,payload]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
-      data=await api.hub(action,payload,retry.key,'store');retry=null;lastStoreRead=Date.now();page=0;
+      data=action==='read'?await syncWallet():await api.hub(action,payload,retry.key,'store');retry=null;lastStoreRead=Date.now();page=0;
       draw();message(action==='read'?'Purchased balance refreshed.':'Saved.');
     });
   });
@@ -219,7 +606,7 @@ function draw(){
     run(async()=>{
       if(fields.amount!==undefined){
         if(!/^\d{1,11}(\.\d{1,2})?$/.test(fields.amount))throw new Error('Use up to two decimal places.');
-        fields.amount=staff?Math.round(Number(fields.amount)*100):practice.hundredths(fields.amount);
+        fields.amount=hundredths(fields.amount);
         if(!staff&&action==='allocate'&&(fields.amount>data.player.practice||fields.amount+data.player.compound>1e12))
           throw new Error('Not enough available practice points.');
       }
@@ -228,7 +615,7 @@ function draw(){
       if(action==='rules'){fields.paused=!!fields.paused;fields.maintenance=!!fields.maintenance;}
       if(action==='review')fields.status=e.submitter.dataset.status;
       if(action==='toggle')fields.enabled=fields.enabled==='true';
-      const scope=tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':staff?'staff':'player';
+      const scope=staff&&tab==='Staff'?'directory':tab==='Daily Cup'?'cup':['Control','Inbox'].includes(tab)?'center':tab==='Challenges'?'challenge':staff?'staff':'player';
       const fingerprint=JSON.stringify([scope,action,fields]);
       if(retry?.fingerprint!==fingerprint)retry={fingerprint,key:crypto.randomUUID()};
       const next=await api.hub(action,fields,retry.key,scope);
@@ -236,7 +623,8 @@ function draw(){
       if(action==='timer_end'){
         selected=data.timer.selection.game;style=0;pick=undefined;
       }
-      if(scope==='cup')cup=next;
+      if(scope==='directory')data.directory=next;
+      else if(scope==='cup')cup=next;
       else if(scope==='center')center=next;
       else if(scope==='challenge'){
         challengeEpoch++;duel=next;watchKey=action==='watch'?fields.viewer:null;
@@ -253,6 +641,23 @@ function draw(){
   });
   $('welcome-skip')?.addEventListener('click',()=>$('welcome').close());
   $('welcome-add')?.addEventListener('click',()=>go('Wallet'));
+  if(staff&&tab==='Settlements'&&data.report){
+    const rows=data.report.rows.slice(0,25);
+    $('latest-settlements').onclick=()=>reviewPage();
+    if($('older-settlements'))$('older-settlements').onclick=()=>reviewPage(rows.at(-1).id);
+    if($('export-settlements'))$('export-settlements').onclick=()=>{
+      const columns=['id','kind','code','coins','settlement_id','approved_at','original_purchase_id'];
+      const csv=[columns.join(','),...rows.map(r=>columns.map(k=>{
+        const value=String(r[k]??'');
+        if(k==='coins')return String(Number(r[k]));
+        return /^[a-zA-Z0-9][a-zA-Z0-9:.+_-]*$/.test(value)?value:'';
+      }).join(','))].join('\n');
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+      link.download='approved-entitlements.csv';link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+  }
   $('export-games')?.addEventListener('click',()=>{
     const lines=['game,players,rounds,wins',...(center.report||[]).filter(r=>/^[a-z0-9]+$/.test(r.game)).map(r=>[r.game,+r.players,+r.rounds,+r.wins].join(','))];
     const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));
@@ -263,11 +668,19 @@ function draw(){
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
     a.download='practice-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
-  if($('theme'))$('theme').onclick=()=>document.body.classList.toggle('night');
-  if($('remind'))$('remind').onclick=()=>{
-    clearInterval(reminder);reminder=setInterval(()=>message('You’ve played another 20 minutes. Take a break and stretch.'),1200000);
-    message('Break reminders are on for this session.');
-  };
+  if($('theme'))$('theme').onclick=()=>document.body.classList.toggle('light');
+  const remind=$('remind');
+  if(remind){
+    const label=()=>{
+      remind.setAttribute('aria-pressed',String(!!reminder));
+      remind.textContent=reminder?'Turn off break reminders':'Remind me every 20 minutes';
+    };
+    label();
+    remind.onclick=()=>{
+      reminder=reminder?nullifyReminder():setInterval(()=>message('You’ve played another 20 minutes. Take a break and stretch.'),1200000);
+      label();message(reminder?'Break reminders are on for this session.':'Break reminders are off.');
+    };
+  }
   countdown();
 }
 async function pollChallenge(){
@@ -356,17 +769,21 @@ function countdown(){
   const t=Math.max(0,Date.parse(data.reset)-Date.now());
   $('countdown').textContent=t?new Date(t).toISOString().slice(11,19):'Refresh for today';
 }
+function nullifyReminder(){clearInterval(reminder);return null;}
 async function refresh(){
-  const current=epoch;
-  if(!api?.isSignedIn()||!data||busy||data.needsAcceptance)return;
+  const current=epoch,sequence=foreground,view=tab;
+  if(!api?.isSignedIn()||!data||busy||data.needsAcceptance||staff||!['Home','Friends','Wallet','Compound'].includes(view))return;
+  if(refreshing?.epoch===epoch&&refreshing.foreground===foreground)return;
+  const request=refreshing={epoch,foreground};
   try{
     const next=await api.hub('read',{page,...(staff&&tab==='Rooms'?{monitor:true}:{})},undefined,staff?'staff':'player');
-    if(current===epoch&&!busy){
+    if(current===epoch&&sequence===foreground&&tab===view&&!busy){
       if($('content').contains(document.activeElement)&&document.activeElement.matches('input,select,textarea'))return;
       data=next;
       if(!staff&&['Home','Friends','Wallet','Compound'].includes(tab))draw();
     }
-  }catch{if(!api.isSignedIn())signedOut();}
+  }catch{if(current===epoch&&!api.isSignedIn())signedOut();}
+  finally{if(refreshing===request)refreshing=null;}
 }
 setInterval(()=>{if(!$('exit').hidden&&!api?.isSignedIn()){signedOut();message('Session expired. Sign in again.');}countdown();},1000);
 setInterval(()=>{
@@ -385,7 +802,7 @@ function renderRoom(){
   document.querySelector('#room-invite').textContent=room.invite?'Invitation code: '+room.invite:'';
   document.querySelector('#room-state').textContent=room.status==='waiting'?'Waiting for your friend. You are X.':room.status==='active'?(turn?'Your turn ('+room.mark+')':'Friend’s turn. You are '+room.mark):room.status==='finished'?(room.winner==='draw'?'Draw.':room.winner===room.mark?'You won.':'Your friend won.'):'Room closed.';
   document.querySelector('#room-cancel').disabled=roomBusy||!open;
-  roomBoard.replaceChildren(...Array.from(room.board,(mark,index)=>{const b=document.createElement('button');b.type='button';b.textContent=mark==='.'?'—':mark;b.setAttribute('aria-label','Cell '+(index+1)+(mark==='.'?', empty':', '+mark));b.disabled=roomBusy||!turn||mark!=='.';b.addEventListener('click',()=>roomRun('move',{roomId:room.id,cell:index+1,revision:room.revision}));return b;}));
+  roomBoard.replaceChildren(...Array.from(room.board,(mark,index)=>{const b=document.createElement('button');b.type='button';b.dataset.mark=mark;b.textContent=mark==='.'?'—':mark;b.setAttribute('aria-label','Cell '+(index+1)+(mark==='.'?', empty':', '+mark));b.disabled=roomBusy||!turn||mark!=='.';b.addEventListener('click',()=>roomRun('move',{roomId:room.id,cell:index+1,revision:room.revision}));return b;}));
   countdown();
 }
 async function roomRun(action,args={},quiet=false){
@@ -400,16 +817,21 @@ for(const [id,action,field] of [['room-join','join','invite'],['room-reopen','ge
 document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomRun('get',{roomId:room.id}));
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
 setInterval(()=>{if(!live&&!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
+if(!staff){
+  try{initGuestLobby(await import('./catalog.mjs'));}
+  catch{$('guest-count').textContent='Game catalog unavailable. Refresh to retry.';}
+}
 try{
-  if(!staff)practice=await import('./practice.mjs');
   const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
   if(!response.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
-  if(callback.invalid)message('Invalid or expired email link. Request a new email from this browser.',true);
-  if(callback.code)await run(async()=>{
+  if(!staff){try{emailRedirectOrigin(location.origin);}catch{$('public-auth-note').hidden=false;}}
+  if(callback.invalid){if(!staff)openGuestAuth('login');message('Invalid or expired email link. Request a new email from this browser.',true);}
+  if(callback.code){if(!staff)openGuestAuth('login');await run(async()=>{
     const kind=await api.exchangeEmailLink(callback.code);
-    mode(kind==='recover'?'change':'login');
-    message(kind==='recover'?'Choose a new password within ten minutes.':'Email verified. Sign in with your password.');
-  });
-}catch{$('configuration-note').textContent='Online practice is unavailable. Sign-in is disabled until configuration is verified.';}
+    if(kind==='recover')return resetForm();
+    mode('login');
+    message('Email verified. Sign in with your password.');
+  });}
+}catch{$('configuration-note').textContent='Online account services are unavailable. Sign-in is disabled until configuration is verified.';message('Account services are temporarily unavailable.',true);}
 if(!staff&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});

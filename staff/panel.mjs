@@ -1,5 +1,5 @@
 import {esc,when,points,card,list,metric,form,hidden,refresh,ledger} from './shared.mjs';
-export const sections=['Overview','Customers','Rooms','Requests','Support','Control','Rules','Audit'];
+export const sections=['Overview','Customers','Rooms','Review','Requests','Settlements','Payments','Support','Control','Rules','Staff','Audit'];
 const roles={super:'Administrator',finance:'Virtual points reviewer',moderator:'Moderator',support:'Support agent'};
 const gameNames={sum:'Sum Sprint',tic:'Tic-Tac-Toe',motorace:'MotoRace',fived:'5D',k3:'K3 Dice',wingo:'Win Go',trx:'TRX Win Go'};
 const reason='<label>Reason or reply<input name="reason" required minlength="3" maxlength="240"></label>';
@@ -10,16 +10,39 @@ const chart=(entries,label)=>{const max=Math.max(1,...entries.map(([,n])=>Number
 export function render(d,tab){
  const root=d.role==='super',finance=root||d.role==='finance',mod=root||d.role==='moderator',support=root||mod||d.role==='support',s=d.settings||{},m=d.metrics||{};
  const heading=(name,desc)=>title(name,desc,d.role);
+ if(tab==='Staff'){
+  if(!root)return restricted;
+  return heading('Staff access','Administrator and MFA required. Only existing staff identities are listed.')+
+    card('Team permissions','<p>Support handles tickets. Moderators also review player safety and rooms. Finance reviews points and payment records. Administrator access is protected.</p>'+refresh+
+    list(d.directory?.members,x=>{
+      const edit=x.role!=='super'&&x.active;
+      const choose=['support','moderator','finance'].filter(v=>v!==x.role).map(v=>'<option value="'+v+'">'+esc(roles[v])+'</option>').join('');
+      return '<div class="staff-record"><div><b>'+esc(x.email||x.id)+'</b><small>'+esc(roles[x.role])+' · '+(x.mfa?'MFA enrolled':'MFA enrollment pending')+'</small></div><span>'+(x.active?'Verified':'Unavailable')+'</span></div>'+
+        (edit?'<details><summary>Change role</summary>'+form('assign',hidden('target',x.id)+hidden('revision',x.revision)+hidden('previous',x.role)+'<label>New role<select required name="role"><option value="">Select a role</option>'+choose+'</select></label>'+reason,'Confirm role change')+'</details>':'')
+    },'No staff identities found.'));
+ }
  if(tab==='Overview')return heading('Overview','Verified database activity · virtual practice only',d.role)+
  '<div class="staff-kpis">'+[['Registered players',plain(m.players)],['Recently active',plain(m.online)],['Active today',plain(m.active)],['New today',plain(m.new)],['Active rooms',plain(d.rooms)],['Rewards credited today',plain(d.rewards)],['Practice points',points(m.practice)],['Compound practice points',points(m.compound)]].map(([k,v])=>metric(k,v)).join('')+'</div>'+
  '<div class="staff-summary"><div><small>REWARD STATUS</small><b>'+ (s.paused?'Paused':'Enabled')+'</b></div><div><small>PLATFORM MODE</small><b>'+(s.maintenance?'Maintenance':'Available')+'</b></div><div><small>ACCESS</small><b>Staff · MFA required</b></div></div>'+
  '<div class="staff-columns">'+card('Game activity',chart(Object.entries(d.popularity||{}),k=>gameNames[k]||k))+card('Practice request status',chart(Object.entries(d.queue||{}),k=>k.replaceAll('_',' ')))+'</div>'+
  card('Operations report','<p>Counts come from the practice database. Unconnected local arcade scores and real payment records are not included.</p><div class="row">'+refresh+'<button id="export">Export metrics CSV</button></div>');
+ if(tab==='Settlements'){
+   if(!finance)return restricted;
+   const rows=d.report?.rows;
+   if(!Array.isArray(rows)||d.report.enabled!==false)return card('Report unavailable','Reopen Settlements to refresh.');
+   return heading('Purchased coins','Provider receipts and reversals. Review direct UPI orders in Payments.')+
+    card('Settlements','<div class="row"><button id="latest-settlements">Latest entries</button>'+
+    (rows.length?'<button id="export-settlements">Export this page</button>':'')+'</div>'+
+    list(rows.slice(0,25),r=>'<b>'+esc(r.kind==='purchase'?'Approved credit':'Linked reversal')+' · '+esc(r.coins)+' coins</b><p>Player '+esc(r.code)+'</p><small>Approved '+when(r.approved_at)+'</small><p>Entry '+esc(r.id)+'</p><p>Settlement '+esc(r.settlement_id)+'</p>'+(r.original_purchase_id?'<p>Original '+esc(r.original_purchase_id)+'</p>':''),'No settled purchases or reversals.')+
+    (rows.length>25?'<button id="older-settlements">Older entries</button>':'')+
+    '<p>Gateway reconciliation is offline.</p><button data-tab="Payments">Orders and duplicate alerts</button>')
+ }
  if(tab==='Customers')return heading('Players','Find registered players and review permitted account actions.')+card('Player search',form('read','<label>Name, player ID or authorized exact email<input name="search" maxlength="80" placeholder="Search players"></label>','Search')+
  list(d.customers,c=>{
    const code=hidden('code',c.code);
    const status=c.closed_at?'Closed':c.suspended?'Suspended':'Active';
    return '<div class="staff-record"><div><b>'+esc(c.display_name||'Player')+'</b><small>'+esc(c.email||'')+'</small><small>'+esc(c.code)+'</small></div><span class="staff-state '+(c.suspended?'off':'on')+'">'+status+'</span></div>'+
+   (mod?'<button class="secondary" data-monitor="'+esc(c.code)+'">Game history</button>':'')+
    (finance?form('read',code,'View activity'):'')+
    (mod&&!c.closed_at?'<details><summary>'+ (c.suspended?'Reactivate account':'Suspend account')+'</summary>'+form(c.suspended?'resume':'suspend',code+reason,'Confirm '+(c.suspended?'reactivation':'suspension'))+'</details>':'')+
    (root?'<details><summary>'+(c.closed_at?'Reopen closed account':'Close account')+'</summary><p>'+(c.closed_at?'Administrator-only reopening restores account access.':'Closing blocks access and preserves ledger, activity and audit records. This is not permanent deletion.')+'</p>'+form(c.closed_at?'reopen_account':'close_account',code+reason,c.closed_at?'Confirm reopen':'Confirm closure')+'</details>':'')+
@@ -59,4 +82,24 @@ export function render(d,tab){
  '<label>Announcement<input name="announcement" maxlength="240" value="'+esc(s.announcement)+'"></label>'+
  '<label class="check"><input name="paused" type="checkbox" '+(s.paused?'checked':'')+'>Pause rewards</label>'+
  '<label class="check"><input name="maintenance" type="checkbox" '+(s.maintenance?'checked':'')+'>Maintenance mode</label>'+reason,'Save rules')):restricted;
+}
+
+export function gameHistory(view,previous) {
+  const names={...gameNames,slide:'Tile Shift',nonogram:'Nonogram',sokoban:'Sokoban','maze-escape':'Maze Escape',sudoku:'Sudoku',crossword:'Crossword',jigsaw:'Jigsaw Puzzle','word-search':'Word Search'};
+  const name=id=>esc(names[id]||id);
+  const rows=view.rounds.slice(0,25);
+  const pick=r=>{
+    const v=({parity:['Even','Odd'],color:['Red','Green','Violet'],size:['Small','Big']})[r.variant]?.[r.pick]??r.pick;
+    return esc((r.game==='fived'?(r.position?'Digit '+r.position:'Total')+' · ':'')+v);
+  };
+  return '<button data-users>Back to players</button>'+card('Game history',
+    '<p>Player · '+esc(view.code)+'</p><p>Account activity only. This view is recorded in the audit log. Local arcade rounds stay on the player’s device.</p>'+
+    (view.timer?'<p>Timed round · '+name(view.timer.game)+' · Ready '+when(view.timer.ready)+'</p>':'')+
+    '<button data-monitor-refresh>Refresh history</button>')+
+    card('Completed solo rounds',list(rows,r=>'<b>'+name(r.game)+' · '+(r.won?'Won':'Missed')+'</b><p>Pick '+pick(r)+' · Result '+esc(r.outcome)+'</p><small>'+when(r.at)+'</small>','No completed rounds.')+
+     (previous?'<button data-newer>Newer rounds</button>':'')+
+     (view.rounds.length>25?'<button data-older>Older rounds</button>':''))+
+    card('Recent rooms and challenges',list(view.rooms,r=>'<b>'+name(r.game)+'</b> · '+esc(r.result||r.phase)+' · '+when(r.at)))+
+    card('Saved puzzle levels',list(view.puzzles,r=>name(r.game)+' · Level '+esc(r.level)+' · '+esc(r.moves)+' moves · '+(r.complete?'Solved':'In progress')+' · '+when(r.at)))+
+    card('Daily Cup',list(view.cups,r=>esc(r.day)+' · '+(r.score!==null?esc(r.score)+' / 50':Date.parse(r.deadline)>Date.now()?'Active':'Expired')));
 }

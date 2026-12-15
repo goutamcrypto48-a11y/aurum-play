@@ -1,5 +1,7 @@
 # Arcade Club · system design note
 
+> [Latest protected staging and recovery](PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
+
 ## Intent
 Make Aurum Play feel like a real arcade rather than a form-based dashboard. Keep the established ivory/champagne shell, use distinct game worlds, maintain a clear path back to accounts and classic games.
 

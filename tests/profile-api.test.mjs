@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProfileApi,normalizePreferences,STAGING_ORIGIN} from '../account-staging/profile-api.mjs';
+import {createProfileApi,normalizePreferences,STAGING_ORIGIN,PUBLIC_ORIGIN,emailRedirectOrigin} from '../account-staging/profile-api.mjs';
 const uid='6b729dd2-ea61-4ea7-9951-a2960ac4f5e9', other='d07f2f0e-5256-402a-a65a-47276f156747';
 const key='sb_publishable_mock_only_0123456789';
 const prefs={display_name:'Player One',locale:'en',reduced_motion:false,sound_enabled:true};
@@ -64,4 +64,60 @@ test('skill entitlement adapter has no gateway sync or credit-issuing command',a
  for(const act of ['sync','purchase','credit','topup','convert'])await assert.rejects(api.hub(act,{},uid,'store'),/Invalid command/);
  assert.equal(calls.length,prior);
  await assert.rejects(api.hub('read',{},uid,'store'),/Invalid service response/);
+});
+test('a revoked player or staff workspace clears that session on a denied read',async()=>{
+ for(const scope of ['player','staff']){
+  const {api}=mock([[200,auth],[200,verified],[403,{}]]);
+  await api.signIn('test@example.invalid','mock-password');
+  await assert.rejects(api.hub('read',{},uid,scope),e=>e.status===403);
+  assert.equal(api.isSignedIn(),false);
+ }
+});
+test('an unrelated role restriction does not invalidate a player session',async()=>{
+ const {api}=mock([[200,auth],[200,verified],[403,{}]]);
+ await api.signIn('test@example.invalid','mock-password');
+ await assert.rejects(api.hub('review',{},uid,'club'),e=>e.status===403);
+ assert.equal(api.isSignedIn(),true);
+});
+test('no player or staff client command can submit a receipt, approve, synchronize or refund',async()=>{
+ const {api,calls}=mock([[200,auth],[200,verified]]);
+ await api.signIn('test@example.invalid','mock-password');
+ for(const scope of ['payments','store','review']){
+  for(const action of ['approve','sync','post','submit','order','refund','credit','purchase','settle','reconcile','reverse']){
+   await assert.rejects(api.hub(action,{},uid,scope),/Invalid command/);
+  }
+ }
+ assert.equal(calls.length,2);
+});
+
+test('native store refresh accepts the empty in-app destination and rejects a redirected wallet',async()=>{
+ const value={player:{code:uid,coins:500},store_enabled:true,store_url:''};
+ const {api}=mock([[200,auth],[200,verified],[200,value],[200,{...value,store_url:'https://example.invalid'}]]);
+ await api.signIn('user@example.invalid','fixture');
+ assert.deepEqual(await api.hub('read',{},uid,'store'),value);
+ await assert.rejects(api.hub('read',{},uid,'store'),/Invalid service response/);
+});
+
+test('signup name is normalized without accepting any user-selected role',async()=>{
+ const {api,calls}=mock([[200,{}]]);
+ await assert.rejects(api.register('p@example.invalid','secure password',true,' '),/name/);
+ assert.equal(calls.length,0);
+ await api.register('p@example.invalid','secure password',true,'  Player One  ');
+ assert.deepEqual(JSON.parse(calls[0].body),{email:'p@example.invalid',password:'secure password',data:{display_name:'Player One'}});
+});
+test('signup OTP signs in only after server identity verification',async()=>{
+ const {api,calls}=mock([[200,auth],[200,{...verified,user_metadata:{display_name:'Player One',role:'super'}}]]);
+ assert.deepEqual(await api.confirmCode('p@example.invalid','123456'),{id:uid});
+ assert.equal(api.isSignedIn(),true);
+ assert.deepEqual(api.initialPreferences(),prefs);
+ assert.equal(calls.length,2);
+ const unverified=mock([[200,auth],[200,{...verified,email_confirmed_at:null}]]);
+ await assert.rejects(unverified.api.confirmCode('p@example.invalid','123456'),/verified/);
+ assert.equal(unverified.api.isSignedIn(),false);
+});
+test('email callback origin permits only the public app or local QA',()=>{
+ assert.equal(emailRedirectOrigin(PUBLIC_ORIGIN),'https://aurum-play.vercel.app');
+ assert.equal(emailRedirectOrigin('http://127.0.0.1:8080'),'http://127.0.0.1:8080');
+ assert.throws(()=>emailRedirectOrigin('https://aurum-play-preview.vercel.app'),/public Aurum Play/);
+ assert.throws(()=>emailRedirectOrigin('https://evil.invalid'),/public Aurum Play/);
 });

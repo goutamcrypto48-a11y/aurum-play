@@ -20,3 +20,11 @@ test('closed account and reversal controls remain administrator-only and preserv
  const h=render({...d,customers:[customer],focus},'Customers');assert.match(h,/Reopen closed account/);assert.match(h,/data-act="reverse_credit"/);assert.match(h,/value="credit-1"/);assert.doesNotMatch(h,/Confirm reactivation/);
  for(const role of ['moderator','finance','support']){const t=render({...d,role,customers:[customer],focus},'Customers');assert.doesNotMatch(t,/data-act="reverse_credit"|Reopen closed account|Confirm reactivation/);}
 });
+test('only administrator and finance see paged entitlement reports',()=>{
+ const report={enabled:false,rows:[]};
+ for(const role of ['support','moderator'])assert.match(render({...d,role,report},'Settlements'),/Restricted/);
+ for(const role of ['super','finance'])assert.match(render({...d,role,report},'Settlements'),/No settled purchases/);
+ const r={kind:'reversal',coins:-200,code:'<img>',id:'1',original_purchase_id:'2',approved_at:'2026-12-14T00:00:00Z'};
+ const h=render({...d,report:{enabled:false,rows:Array(26).fill(r)}},'Settlements');
+ assert.match(h,/Older entries/);assert.equal(h.match(/Linked reversal/g).length,25);assert.doesNotMatch(h,/<img>/)
+})

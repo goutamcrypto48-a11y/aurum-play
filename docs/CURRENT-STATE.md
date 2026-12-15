@@ -1,6 +1,8 @@
 # Aurum Play checkpoint • 13 December 2026
 
-Use main. PR #1 is merged, the old branch is behind 09e8e99. Check remote head first. See WORK_PROGRESS.md for changes, docs/TEST-RESULTS.md for evidence and docs/REMAINING-WORK.md for next steps.
+> [Latest protected staging and recovery](PAYMENT-AUDIT-2026-12-14.md) · 15 migrations, protected payment history and offline reconciliation tests. Production and live payment processing remain on hold. Earlier versions and counts below are historical.
+
+Historical baseline after PR #1. See WORK_PROGRESS.md for changes, docs/TEST-RESULTS.md for evidence and docs/REMAINING-WORK.md for next steps.
 
 The original runtime contains five game families with 17 durations. Online tic-tac-toe is separate. The seven WebPs include two non-game images. The hub migration adds a seventh game, Sum Sprint, plus server-validated practice choices for all five local families. No real payments, payout, stakes or investment services.
 

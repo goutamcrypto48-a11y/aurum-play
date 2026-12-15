@@ -10,7 +10,7 @@ test('transactional smoke scenarios roll back all identity and ledger fixtures',
  const {readFile}=await import('node:fs/promises');
  const counts=async()=> (await db.query('select (select count(*) from auth.users) users,(select count(*) from aurum.ledger) entries')).rows;
  const before=await counts();
- for(const name of ['hub_smoke','multiplayer_review','read_batch','staff_expansion','legacy_credit_guard','approved_skill_store']){
+ for(const name of ['hub_smoke','multiplayer_review','read_batch','staff_expansion','legacy_credit_guard','approved_skill_store','payment_evidence']){
    await db.exec(await readFile(new URL('../supabase/tests/'+name+'.sql',import.meta.url),'utf8'));
    assert.deepEqual(await counts(),before);
  }

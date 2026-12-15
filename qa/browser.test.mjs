@@ -29,11 +29,11 @@ async function click(p,t){
  await p.getByRole('button',{name:t,exact:true}).first().click();
 }
 const visible=(p,t)=>p.getByText(t,{exact:false}).filter({visible:true}).first().waitFor({state:'visible'});
-const field=(p,name,value)=>p.locator('input[name="'+name+'"]:visible').first().fill(String(value));
+const field=(p,name,value)=>p.locator(':is(input, textarea)[name="'+name+'"]:visible').first().fill(String(value));
 async function viewport(p){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 }
-async function open(name,width,isStaff=false){
+async function open(name,width,isStaff=false,firstFactor=false,fixture=pg){
  const p=await browser.newPage({viewport:{width,height:850}});p.setDefaultTimeout(3500);
  p.on('pageerror',e=>errors.push(e.message));
  p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,120));});
@@ -55,24 +55,34 @@ async function open(name,width,isStaff=false){
    const body=req.postDataJSON()||{};
    const reply=(json,status=200)=>route.fulfill({status,json,headers:{'Access-Control-Allow-Origin':isStaff?staff:player}});
    try{
+     if(firstFactor && path==='/auth/v1/factors')return reply({id:factor,totp:{secret:'SYNTHETIC-ONLY'}});
      if(path==='/auth/v1/token'||path.endsWith('/verify'))return reply({access_token:'fixture',expires_in:3600});
      if(path.endsWith('/challenge'))return reply({id:crypto.randomUUID()});
-     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
+     if(path==='/auth/v1/user')return reply({id,email_confirmed_at:new Date().toISOString(),is_anonymous:false,factors:isStaff&&!firstFactor&&name!=='eve'?[{id:factor,status:'verified',factor_type:'totp'}]:[]});
      if(path.startsWith('/auth/v1/'))return reply({});
      if(path==='/rest/v1/practice_profiles'){
-       if(req.method()==='GET')return reply(await pg.as(name,'select * from public.practice_profiles'));
+       if(req.method()==='GET')return reply(await fixture.as(name,'select * from public.practice_profiles'));
        const values=[body.user_id||id,body.display_name,body.locale,body.reduced_motion,body.sound_enabled];
-       return reply(await pg.as(name,req.method()==='POST'?
+       return reply(await fixture.as(name,req.method()==='POST'?
         'insert into public.practice_profiles(user_id,display_name,locale,reduced_motion,sound_enabled) values($1,$2,$3,$4,$5) returning *':
         'update public.practice_profiles set display_name=$2,locale=$3,reduced_motion=$4,sound_enabled=$5 where user_id=$1 returning *',values));
      }
-     if(path.endsWith('/practice_cup'))return reply((await pg.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_room_action'))return reply(await pg.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
-     if(path.endsWith('/practice_staff_eligible'))return reply((await pg.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
-     if(path.endsWith('/practice_center'))return reply((await pg.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_challenge'))return reply((await pg.as(name,'select public.practice_challenge($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
-     if(path.endsWith('/practice_activity'))return reply((await pg.as(name,'select public.practice_activity() a'))[0].a);
-     if(path.endsWith('_hub'))return reply(await pg.hub(name,body.act,body.p,body.k,isStaff));
+     if(path.endsWith('/practice_club'))return reply((await fixture.as(name,'select public.practice_club($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_cup'))return reply((await fixture.as(name,'select public.practice_cup($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_store_report'))return reply((await fixture.as(name,'select public.staff_store_report($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_review'))return reply((await fixture.as(name,'select public.staff_review($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/staff_access'))return reply((await fixture.as(name,'select public.staff_access($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_upi'))return reply((await fixture.as(name,'select public.practice_upi($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_utr_inquiry'))return reply((await fixture.as(name,'select public.practice_utr_inquiry($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/review_coin_purchase'))return reply((await fixture.as(name,'select public.review_coin_purchase($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_payments'))return reply((await fixture.as(name,'select public.practice_payments($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_store'))return reply((await fixture.as(name,'select public.practice_store($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_room_action'))return reply(await fixture.room(name,body.p_action,body.p_room_id,body.p_invite,body.p_cell,body.p_revision));
+     if(path.endsWith('/practice_staff_eligible'))return reply((await fixture.as(name,'select public.practice_staff_eligible() ok'))[0].ok);
+     if(path.endsWith('/practice_center'))return reply((await fixture.as(name,'select public.practice_center($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_challenge'))return reply((await fixture.as(name,'select public.practice_challenge($1,$2,$3) r',[body.act,body.k,JSON.stringify(body.p)]))[0].r);
+     if(path.endsWith('/practice_activity'))return reply((await fixture.as(name,'select public.practice_activity() a'))[0].a);
+     if(path.endsWith('_hub'))return reply(await fixture.hub(name,body.act,body.p,body.k,isStaff));
      throw new Error('Unrecognized fixture endpoint');
    }catch(e){console.error(e.message);errors.push(e.message);return reply({},400);}
  });
@@ -106,6 +116,10 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  const a=await open('alice',360),b=await open('bob',768),s=await open('super',1366,true);
  await login(a);await login(b);await login(s,true);
  if(process.env.QA_CAPTURE)for(const [page,label] of [[a,'phone'],[b,'tablet'],[s,'staff']])await page.screenshot({path:'/tmp/aurum-'+label+'.png'});
+ const pictures=await a.locator('.gallery img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{
+   img.loading='eager';await img.decode();return [img.naturalWidth,img.naturalHeight,getComputedStyle(img).objectFit];
+ })));
+ assert.deepEqual(pictures,Array.from({length:7},()=>[416,416,'contain']));
  await click(a,'More');await viewport(a);await a.keyboard.press('Escape');
  assert.equal(await a.locator('#more-sections').isVisible(),false);
  await a.locator('[data-game=k3]').click();
@@ -128,6 +142,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await click(a,'Games');
  for(const id of ['wingo','k3','fived','motorace','trx']){
   await a.locator('[data-game='+id+']').click();if(id==='k3')await a.locator('.pick-grid input[value="12"]').check();
+  assert.equal(await a.locator('.arena-image img').evaluate(async e=>{await e.decode();return e.naturalWidth}),640);
   await click(a,'Play round');await visible(a,'Your pick');
   if(id==='k3'){await visible(a,'Your pick · 12');assert.equal(await a.locator('.die').count(),3);}await viewport(a);
  }
@@ -135,9 +150,9 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
    await a.locator('.orb').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
    await a.screenshot({path:'/tmp/trx-result.png'});
  }
- await a.locator('#play-style').selectOption({label:'Colour'});await a.locator('.pick-grid input[value="2"]').check();
- await click(a,'Play round');await visible(a,'Your pick · Violet');
- await a.locator('[data-game=fived]').click();await a.locator('#play-style').selectOption({label:'Total · Even or odd'});
+ await click(a,'Colour');await a.locator('.pick-grid input[value="2"]').check();
+ await click(a,'Play round');await visible(a,'Your pick · Violet');await click(a,'My chart');await visible(a,'correct out of');await click(a,'Game history');await visible(a,'Violet');
+ await a.locator('[data-game=fived]').click();await click(a,'Σ');await click(a,'Odd / Even');
  await click(a,'Play round');await visible(a,'Your pick · Total · Even');
  await a.locator('[data-game=sum]').click();
  await click(a,'New puzzle');await a.locator('input[name=pick]').waitFor();
@@ -166,9 +181,9 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  assert.equal((await pg.as('alice','select * from public.practice_profiles')).length,0);
  await field(b,'display_name','Blue Jay');await click(b,'Save preferences');await visible(b,'Preferences saved.');
  assert.equal((await pg.as('bob','select display_name from public.practice_profiles'))[0].display_name,'Blue Jay');
- await click(b,'Toggle dark mode');await viewport(b);
+ await click(b,'Switch light / dark');assert.equal(await b.locator('body.light').count(),1);await viewport(b);
  await click(b,'Games');await b.locator('[data-game=wingo]').click();
- await b.locator('[name=seconds]').selectOption('30');await click(b,'Lock timed pick');
+ await click(b,'30s');await click(b,'Colour');await click(b,'Number');assert.equal(await b.locator('[name=seconds]').inputValue(),'30');await click(b,'Lock timed pick');
  await visible(b,'remaining');assert.equal(await b.locator('[data-act=timer_end] button').isDisabled(),true);
  await click(b,'Home');await click(b,'Games');await visible(b,'Cancel timed round');
  await pg.db.query("update aurum.timed_rounds set ready_at=clock_timestamp()-interval '2 seconds' where owner_id=$1",[identities.bob.id]);
@@ -186,14 +201,18 @@ test('authorized grant, rejection notification, hold release and safe support re
  const e=await open('eve',390),s=await open('super',1280,true);
  await login(e);await login(s,true);
  const code=(await pg.hub('eve')).player.code;
+ await click(s,'Settlements');await visible(s,'No settled purchases or reversals.');await click(s,'Latest entries');await visible(s,'Gateway reconciliation is offline.');
  await click(s,'Customers');await field(s,'search',code);await click(s,'Search');await visible(s,'Updated.');
- await s.locator('form[data-act=grant]').first().waitFor();
+ await click(s,'Game history');await visible(s,'Completed solo rounds');
+ await visible(s,'Saved puzzle levels');await click(s,'Back to players');
+ await s.locator('form[data-act=grant]').first().waitFor({state:'attached'});
  const grant=s.locator('form[data-act=grant]').filter({has:s.locator('input[value="'+code+'"]')});
+ await grant.locator('..').locator('summary').click();
  await grant.locator('input[name=reason]').fill('First practice bonus');
  await grant.locator('input[name=amount]').fill('750');
  await grant.locator('button[value=grant]').click();await visible(s,'Saved.');
  assert.equal((await pg.hub('eve')).player.promo,75000);
- await s.locator('form[data-act=grant]').first().waitFor();
+ await s.locator('form[data-act=grant]').first().waitFor({state:'attached'});
  await click(s,'Control');await visible(s,'Seven-day solo report');
  await s.locator('[data-act=notify] input').fill(code);
  await s.locator('[data-act=notify] textarea').fill('Practice <b>hello</b>');
@@ -280,4 +299,328 @@ test('ordinary customer at staff login never starts TOTP enrollment',async()=>{
  await p.locator('#login button').click();await visible(p,'Access unavailable');
  assert.equal(await p.locator('#workspace').isVisible(),false);assert.deepEqual(factors,[]);
  await p.close();assert.deepEqual(errors,[]);
+});
+
+test('wallet throttles tab reads, survives outages and clears private UI after expiry', async t => {
+ const p=await open('alice',360);
+ t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();
+ await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
+   await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const calls=[];
+ let unblock, fault=0;
+ const hold=new Promise(resolve=>{unblock=resolve});
+ t.after(()=>unblock());
+ await p.route('**/rpc/practice_store',async r=>{
+   calls.push(r.request().postDataJSON());
+   if(fault===0){
+     await hold;
+     return r.fallback();
+   }
+   if(fault==='offline')return r.abort('internetdisconnected');
+   return r.fulfill({status:fault,json:{message:'private service details'},headers:{'Access-Control-Allow-Origin':player}});
+ });
+ await click(p,'Wallet');
+ await p.waitForSelector('body.loading');
+ unblock();
+ await p.waitForSelector('main:not([inert])');
+ await click(p,'Home');await click(p,'Wallet');
+ assert.equal(calls.length,1);
+ const control='Refresh purchased balance';
+ for(const [code,msg] of [['offline','service unavailable'],[503,'could not be completed'],[429,'Too many requests'],[0,'Purchased balance refreshed.'],[401,'session expired']]){
+   fault=code;
+   await click(p,control);await visible(p,msg);
+   assert.equal(await p.getByText('private service details').count(),0);
+   if(code!==401)await visible(p,'Virtual wallet');
+ }
+ assert.equal(calls.length,6);
+ assert.ok(calls.every(c=>c.act==='read'));
+ await p.locator('#login').waitFor();
+ assert.equal(await p.locator('#content').innerText(),'');
+ assert.equal(await p.evaluate(()=>localStorage.length),0);
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ // Only the deliberately failed HTTP responses may produce browser diagnostics.
+ assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*?(401|429|503|ERR_INTERNET_DISCONNECTED)/.test(e)),[]);
+});
+
+test('puzzles save to the account, resume in another browser and show audited staff aggregates',async t=>{
+ const openPuzzles=async width=>{
+  const p=await open('bob',width);t.after(()=>p.close());
+  await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+  await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+  if(await p.locator('form[data-act=accept]').isVisible()){
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
+   await click(p,'Start playing');
+  }
+  await visible(p,'Solo record');await click(p,'Puzzles');await visible(p,'Your puzzle trail');await viewport(p);
+  return p;
+ };
+ const a=await openPuzzles(320);
+ if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/club-mobile.png'});
+ const first='button[data-id=slide][data-level="1"]';
+ assert.equal(await a.locator('.club-level').count(),24);
+ await a.locator(first).click();await a.locator('[data-cell="6"]').click();await click(a,'Save progress');
+ await visible(a,'Progress loaded.');await viewport(a);
+ assert.equal(await a.evaluate(()=>localStorage.length),0);
+ const b=await openPuzzles(768);await visible(b,'Resume · 1');await b.locator(first).click();
+ await b.locator('[data-cell="7"]').click();await b.locator('[data-cell="8"]').click();
+ await click(b,'Verify solution');await visible(b,'Solved · Best 3 moves · Rank #1');
+ await click(b,'Next level');await visible(b,'Level 2 / 3');await click(b,'All puzzles');
+ await visible(b,'1 of 24 medals earned');
+ for(const game of ['sokoban','maze-escape','nonogram','sudoku','jigsaw','crossword','word-search']){
+   for(const level of [1,2,3]){
+    await a.locator('[data-tool=back]').click();
+    await a.locator('button[data-id="'+game+'"][data-level="'+level+'"]').click();
+    if(process.env.QA_CAPTURE&&level===3)await a.screenshot({path:'/tmp/club-'+game+'.png',fullPage:true});
+    await viewport(a);
+   }
+ }
+ await a.locator('[data-tool=back]').click();
+ const sudoku='button[data-id="sudoku"][data-level="1"]';
+ await a.locator(sudoku).click();await a.locator('[data-cell="0"]').click();
+ await a.locator('[data-value="1"]').click();await click(a,'Save progress');await visible(a,'Progress loaded.');
+ await click(b,'Home');await click(b,'Puzzles');await b.locator(sudoku).click();
+ assert.equal(await b.locator('[data-cell="0"]').textContent(),'1');
+ for(const [id,idx] of [['word-search',2],['jigsaw',3],['crossword',3]]){
+   await click(a,'All puzzles');await a.locator('button[data-id="'+id+'"][data-level="1"]').click();
+   await a.locator('[data-cell="0"]').click();
+   await a.locator(id==='crossword'?'[data-value="3"]':'[data-cell="'+idx+'"]').click();
+   await visible(a,'Unsaved moves');await viewport(a);
+   await click(a,'Save progress');await visible(a,'Progress loaded.');
+ }
+ const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Review');await visible(s,'Reports for review');await visible(s,'1 solved');
+ const file=s.waitForEvent('download');await click(s,'Export puzzle report');
+ assert.equal((await file).suggestedFilename(),'puzzle-progress.csv');
+ await click(s,'Control');await visible(s,'Nonogram · Club');await viewport(s);
+});
+
+test('guide topics, route isolation and account break reminder controls',async t=>{
+ for(const width of [320,360,768,1366]){
+  const p=await browser.newPage({viewport:{width,height:820}});
+  t.after(()=>p.close());
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(player+'/guide/');
+  for(const topic of ['help','points','terms','privacy','breaks']){
+    await p.locator('nav a[href="#'+topic+'"]').click();
+    assert.equal(new URL(p.url()).hash,'#'+topic);
+    await viewport(p);
+  }
+  assert.deepEqual(errors,[]);
+  assert.equal((await p.request.get(staff+'/guide/')).status(),404);
+  await p.close();
+ }
+ const p=await open('bob',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+   await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');
+   await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');await click(p,'Settings');await click(p,'Remind me every 20 minutes');
+ await click(p,'Home');await click(p,'Settings');await click(p,'Turn off break reminders');
+ assert.equal(await p.locator('#remind').getAttribute('aria-pressed'),'false');
+ await viewport(p);
+});
+
+test('coin selection never pays, owner order history, staff finance review, usage and safe exports',async t=>{
+ const {orderFor,proof,openOrder,post,uid}=await import('./payment-fixture.mjs');
+ const p=await open('alice',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const reads=[];
+ p.on('request',r=>{if(r.url().endsWith('/practice_payments'))reads.push(r.postDataJSON().act)});
+ await click(p,'Wallet');await click(p,'Coin packs and payment history');
+ await visible(p,'No payment orders recorded.');await viewport(p);
+ await click(p,'500 coins');assert.equal(await p.locator('#coin-count').inputValue(),'500');await visible(p,'Estimated amount · ₹500');
+ for(const n of ['0','199','1.5','100001','1e3']){await p.fill('#coin-count',n);await visible(p,'Enter 200 to 1,00,000 whole coins.')}
+ assert.deepEqual(reads,['read']);
+ const code=(await pg.hub('alice')).player.code;
+ const pending=async()=>{let o=orderFor(code);await openOrder(pg.db,o);return o};
+ const paid=await pending(),e=proof(paid);
+ await post(pg.db,e);
+ const dup=await pending();await post(pg.db,{...proof(dup),utr_digest:e.utr_digest});
+ const other=await pending(),purchase=proof(other);
+ await post(pg.db,purchase);await post(pg.db,proof({...other,purchaseId:purchase.id},{kind:'refund',original_id:purchase.id}));
+ for(const state of ['failed','rejected']){
+  const order=await pending(),token=uid();
+  await pg.db.query("update aurum.payment_orders set lease=$1,next_check=now()+interval '30 seconds' where id=$2",[token,order.id]);
+  await pg.db.query('select aurum.payment_wait($1,$2,$3)',[order.id,token,state]);
+ }
+ await click(p,'Refresh history');await p.locator('.payment-line').first().waitFor();
+ assert.equal(await p.locator('.payment-line').count(),5);
+ assert.equal(await p.locator('[data-kind="alerts"]').count(),0);
+ assert.equal(await p.locator('#pay-export').count(),0);
+ await viewport(p);
+ if(process.env.QA_CAPTURE)await p.screenshot({path:'/tmp/payment-mobile.png',fullPage:true});
+ await p.selectOption('#order-state','refunded');
+ await p.waitForFunction(()=>document.querySelectorAll('.payment-line').length===1);
+ await p.locator('.payment-line summary').first().click();await visible(p,purchase.id);
+ await click(p,'Back to wallet');await click(p,'Refresh purchased balance');await visible(p,'Purchased balance refreshed.');
+ await click(p,'Games');await p.locator('form[data-store=start_skill] input').check();await click(p,'Start extended skill session');
+ await p.locator('form[data-store=finish_skill]').waitFor();
+ await click(p,'Payments');await click(p,'Coin usage');await visible(p,'Extended Sum Sprint · fixed access fee');await viewport(p);
+ assert.equal((await pg.hub('alice')).player.coins,199);
+ assert.ok(reads.every(r=>r==='read'));
+ const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Payments');await visible(s,'Order / ledger difference');await viewport(s);
+ await click(s,'Alerts');await visible(s,'Duplicate blocked');
+ if(process.env.QA_CAPTURE)await s.screenshot({path:'/tmp/payment-staff.png',fullPage:true});
+ const file=s.waitForEvent('download');await click(s,'Export current page');assert.equal((await file).suggestedFilename(),'aurum-alerts.csv');
+ await click(s,'Orders');await visible(s,'Compare receiver statement');
+ await s.locator('.statement summary').click();
+ const csv='order_id,utr,amount_inr,direction,status,at\n'+paid.id+',000111222333,200.00,CR,POSTED,'+new Date().toISOString();
+ await s.locator('.statement input').setInputFiles({name:'entry.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+ await visible(s,'Order already processed');await viewport(s);
+ assert.equal(await s.locator('.statement').innerText().then(t=>t.includes('000111222333')),false);
+ await s.locator('summary').filter({hasText:'Hold purchased coins'}).first().click();
+ await s.locator('form[data-order] input').first().fill('Payment review case');
+ await click(s,'Confirm hold');await visible(s,'Under review');
+ assert.equal((await pg.hub('alice')).player.coins,0);
+ await s.locator('summary').filter({hasText:'Release order hold'}).first().click();
+ await s.locator('form[data-order] input').first().fill('Receipt matching confirmed');
+ await click(s,'Confirm release');await visible(s,'Hold purchased coins');
+ assert.equal((await pg.hub('alice')).player.coins,199);
+ await click(s,'Settlement ledger');await visible(s,'Linked reversal');await click(s,'Orders and duplicate alerts');await visible(s,'Reconciliation');
+});
+
+test('super-only staff directory validates role changes and persists a reason',async()=>{
+ const s=await open('super',375,true);
+ await login(s,true);await click(s,'Staff');await visible(s,'Team permissions');await viewport(s);
+ const row=s.locator('article').filter({hasText:'support@example.invalid'});
+ await row.locator('summary').click();
+ await row.locator('select[name=role]').selectOption('moderator');
+ await row.locator('input[name=reason]').fill('Review this support queue');
+ await row.getByRole('button',{name:'Confirm role change'}).click();
+ await row.getByText('Moderator',{exact:false}).waitFor();
+ await click(s,'Refresh');await viewport(s);
+ assert.equal(await s.locator('article').filter({hasText:'super@example.invalid'}).locator('select').count(),0);
+ await s.close();
+});
+
+test('first staff enrollment challenges a provisioned identity and clears setup data',async()=>{
+ const p=await open('super',320,true,true);
+ const paths=[];p.on('request',r=>{if(r.url().startsWith(STAGING_ORIGIN))paths.push(new URL(r.url()).pathname)});
+ await field(p,'email','staff@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await click(p,'Show setup key');await visible(p,'SYNTHETIC-ONLY');
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.ok(!paths.includes('/rest/v1/rpc/staff_hub'));
+ assert.equal(paths.filter(x=>x.endsWith('/practice_staff_eligible')).length,1);
+ await viewport(p);await field(p,'code','123456');await click(p,'Verify');await visible(p,'Export metrics');
+ assert.equal(await p.locator('#setup').textContent(),'');
+ assert.ok(paths.some(path=>path.endsWith('/challenge')));
+ assert.ok(paths.findIndex(path=>path.endsWith('/challenge'))<paths.findIndex(path=>path.endsWith('/verify')));
+ assert.ok(paths.findIndex(path=>path.endsWith('/verify'))<paths.indexOf('/rest/v1/rpc/staff_hub'));
+ await p.close();
+});
+
+test('mobile UTR submission, retry, masked history and staff comparison have no balance effect',async t=>{
+ const p=await open('alice',360);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const balance=(await pg.hub('alice')).player.coins;
+ await click(p,'Payments');await click(p,'Report UTR');await visible(p,'My UTR reports');await viewport(p);
+ const input=p.locator('input[name=utr]'),utr='000032167890';
+ await input.fill('123');await click(p,'Submit UTR');assert.equal(await input.evaluate(e=>e.validity.valid),false);
+ for(let i=0;i<2;i++){
+   await input.fill(utr);await click(p,'Submit UTR');await visible(p,'Awaiting review');
+   await p.waitForFunction(()=>!document.querySelector('main').inert);
+   assert.equal(await input.inputValue(),'');
+ }
+ assert.equal(await p.locator('.payment-line').count(),1);
+ assert(!(await p.locator('body').innerText()).includes(utr));
+ await viewport(p);
+ const s=await open('super',1280,true);t.after(()=>s.close());await login(s,true);
+ await click(s,'Payments');await click(s,'Review UTR reports');await visible(s,'UTR •••• 7890');
+ await s.locator('summary').filter({hasText:'Check receiver statement'}).first().click();
+ await s.locator('input[name=utr]').fill(utr);await click(s,'Compare reference');
+ await visible(s,'Reference matched');await click(p,'Refresh reports');await visible(p,'Reference matched');
+ assert.equal((await pg.hub('alice')).player.coins,balance);
+ await click(p,'Back to payments');await visible(p,'Report UTR');
+});
+test('Aurum UPI pack review, local QR, pending UTR and verified receipt across viewports',async t=>{
+ const {fixtureMerchant}=await import('./upi-fixture.mjs');
+ const {settings,proof,post}=await import('./payment-fixture.mjs');
+ const p=await open('alice',320);t.after(()=>p.close());
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await p.locator('#workspace').waitFor();
+ if(await p.locator('form[data-act=accept]').isVisible()){
+  await p.locator('form[data-act=accept] input[type=checkbox]').check();await click(p,'Enter practice');await click(p,'Start playing');
+ }
+ await visible(p,'Solo record');
+ const before=(await pg.hub('alice')).player;
+ await click(p,'Wallet');await click(p,'Buy Coins (UPI QR)');
+ await click(p,'2000 coins');await click(p,'Review UPI order');
+ await visible(p,'UPI checkout is unavailable');await viewport(p);
+ assert.equal(await p.locator('a[href^="upi:"],canvas:visible,#upi-open').count(),0);
+ await click(p,'Payment history');await visible(p,'Choose a coin pack');
+ await (await fixtureMerchant(pg.db))();
+ await click(p,'500 coins');await click(p,'Review UPI order');await click(p,'Continue to UPI');
+ await p.locator('.upi-pay canvas:visible').waitFor();
+ const href=await p.locator('.upi-pay a').getAttribute('href');
+ const url=new URL(href),id=(await p.locator('.upi-id').textContent()).slice(6);
+ assert.equal(url.searchParams.get('tr'),id.replaceAll('-',''));
+ assert.equal(url.searchParams.get('am'),'500.00');assert.equal(url.searchParams.get('cu'),'INR');
+ assert.equal(url.searchParams.get('pa'),'checkout@invalid');
+ assert.ok(!href.includes(before.code));
+ for(const width of [320,360,390,768,1280]){
+  await p.setViewportSize({width,height:830});await viewport(p);
+ }
+ await click(p,'Payment history');await click(p,'Review UPI order');
+ assert.equal(await p.locator('.upi-pay a').getAttribute('href'),href);
+ const utr='000901234568';
+ await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'UTR received');
+ assert.equal(await p.locator('.upi-pay, input[name=utr]').count(),0);
+ assert.equal((await pg.hub('alice')).player.coins,before.coins);
+ const o={id,coins:500,merchant:settings.merchant,player:before.code,created_at:new Date().toISOString()};
+ await post(pg.db,proof(o,{utr}));
+ await click(p,'Refresh status');await visible(p,'Approved');
+ assert.equal((await pg.hub('alice')).player.coins,before.coins+500);
+ await click(p,'Wallet');await visible(p,'Purchased balance');await click(p,'Refresh purchased balance');await visible(p,'Purchased balance refreshed.');
+});
+test('Direct merchant credit, review and revocation on mobile Wallet and staff Payments',async t=>{
+ // Isolate this reviewer and merchant from other suites' session, rate and gate state.
+ const pg=await setup();
+ const {fixtureMerchant}=await import('./upi-fixture.mjs');
+ await fixtureMerchant(pg.db);
+ await pg.db.exec("insert into auth.mfa_factors(user_id,status) select id,'verified' from aurum.staff where role in ('super','finance')");
+ await pg.db.query('update aurum.upi_merchant set direct_enabled=true');
+ await pg.hub('bob','accept',{version:'practice-v1'});
+ const p=await open('bob',360,false,false,pg);
+ let s;t.after(async()=>{await p.close();await s?.close();await pg.db.close()});
+ await field(p,'email','test@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button').click();await visible(p,'Solo record');
+ const initial=(await pg.hub('bob')).player.coins;
+ await click(p,'Wallet');await click(p,'Buy Coins (UPI QR)');await click(p,'1000 coins');await click(p,'Review UPI order');
+ await visible(p,'Coins are provisional');await click(p,'Continue to UPI');
+ await p.locator('.upi-pay canvas:visible').waitFor();await viewport(p);
+ const utr='790012345677';
+ await field(p,'utr',utr);await click(p,'Submit UTR');await visible(p,'1,000 provisional coins added.');
+ await click(p,'Wallet');await visible(p,'Provisional credit');await viewport(p);
+ assert.equal((await pg.hub('bob')).player.coins,initial+1000);
+ s=await open('super',1024,true,false,pg);await login(s,true);
+ await click(s,'Payments');await visible(s,'UTR ending 5677');
+ for(const act of ['confirm','revoke']){
+  const form=s.locator('form[data-direct='+act+']').first();
+  await form.locator('..').locator('summary').click();
+  if(act==='confirm')await form.locator('[name=utr]').fill(utr);
+  await form.locator('[name=reason]').fill(act==='confirm'?'Confirmed on statement':'Disputed reference');
+  await form.locator('[type=checkbox]').check();
+  await form.locator('button').click();await visible(s,act==='confirm'?'Merchant confirmed receipt':'Payment reversed.');
+  assert.equal((await pg.hub('bob')).player.coins,initial+(act==='confirm'?1000:0));
+ }
+ await click(p,'Refresh purchased balance');await visible(p,'Instant credit is disabled');await viewport(p);
 });
