@@ -1,4 +1,5 @@
 import {rand,range,shuffle} from './engine.mjs';
+import {playLocalReveal} from './neo-motion.mjs';
 const suits=['♠','♥','♦','♣'];
 const rank=c=>c%13+1;
 const label=c=>['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][c%13]+suits[Math.floor(c/13)];
@@ -145,10 +146,12 @@ export function play(n,ctx){
  }
  if(n===68){
   intro('DICE DUEL','Call low (2–6), seven or high (8–12). Seven scores three, a correct range scores one. Six rolls.');
-  const dice=face('⚀ ⚀','duel');update(6);
+  const dice=face('','duel');
+  function showDice(a,b,motion=false){dice.replaceChildren();const first=el('span',dice,String.fromCodePoint(9855+a),'die-face');dice.append(document.createTextNode(' '));const second=el('span',dice,String.fromCodePoint(9855+b),'die-face');dice.setAttribute('aria-label','Dice '+a+' and '+b);if(motion){playLocalReveal(dice,'cup');playLocalReveal(first,'dice',0);playLocalReveal(second,'dice',1);}}
+  showDice(1,1);update(6);
   ['Low','Seven','High'].forEach((t,i)=>button(t,()=>{
    const a=rand(6)+1,b=rand(6)+1,win=Math.sign(a+b-7)===i-1;
-   dice.textContent=String.fromCodePoint(9855+a)+' '+String.fromCodePoint(9855+b);
+   showDice(a,b,true);
    points+=win?(i===1?3:1):0;round++;update(6);msg('Total '+(a+b)+(win?' · Correct':' · Miss'));
    if(round===6)done();
   }));return;
@@ -174,8 +177,9 @@ export function play(n,ctx){
    if(held.has(i))held.delete(i);else if(held.size<2)held.add(i);
    b.setAttribute('aria-pressed',String(held.has(i)));msg(held.size+' reels held');
   },'reel'));
+  const faces=tiles.map((b,i)=>{b.replaceChildren();return el('span',b,symbols[values[i]],'reel-symbol')});
   button('Spin',()=>{
-   tiles.forEach((b,i)=>{if(!held.has(i))values[i]=rand(4);b.textContent=symbols[values[i]]});
+   tiles.forEach((b,i)=>{if(!held.has(i)){values[i]=rand(4);faces[i].textContent=symbols[values[i]];playLocalReveal(faces[i],'reel',i);}});
    round++;
    if(new Set(values).size===1){
     points++;msg('Triple match!');held.clear();tiles.forEach(b=>b.setAttribute('aria-pressed','false'));
@@ -201,6 +205,7 @@ export function play(n,ctx){
     if(pick.has(c))pick.delete(c);else if(pick.size<3)pick.add(c);
     b.setAttribute('aria-pressed',String(pick.has(c)));check.disabled=pick.size!==3;
    },'playing-card '+([1,2].includes(Math.floor(c/13))?'rose':'')));
+   Array.from(field.querySelectorAll('.playing-card')).forEach((card,i)=>playLocalReveal(card,'card',i%3));
   }hand();return;
  }
  if(n===72){

@@ -432,3 +432,25 @@ export const catalog = [
   {"id": "meld-sprint", "cover": "meld-sprint", "name": "Meld Sprint", "cat": "Cards", "number": 71, "vector": true, "desc": "Form runs and sets in a short rummy puzzle."},
   {"id": "twenty-one", "cover": "twenty-one", "name": "Twenty One", "cat": "Cards", "number": 72, "vector": true, "desc": "Draw to 21 and beat the dealer over five hands."},
 ];
+
+
+// Presentation aliases are independent of catalog IDs, account routing and game rules.
+const lobbyOrder=['All','Number','Racing','Brain','Board','Memory','Puzzle','Reflex','Word','Action','Arcade','Skill','Sports','Cards','Fishing'];
+const displayAliases=Object.freeze({memory:'Memory',pattern:'Memory',reaction:'Reflex',target:'Reflex',word:'Word','word-search':'Word',crossword:'Word','word-guess':'Word'});
+export function lobbyCategory(game){return Object.hasOwn(displayAliases,game.id)?displayAliases[game.id]:game.cat}
+export function lobbyCategories(games){
+  const available=new Set(games.map(lobbyCategory));
+  return [...lobbyOrder.filter(c=>c==='All'||available.has(c)),...Array.from(available).filter(c=>!lobbyOrder.includes(c))];
+}
+export function lobbyQuery(games,category='All',query='',arcadeOnly=false){
+  const needle=typeof query==='string'?query.trim().slice(0,80).toLowerCase():'';
+  return games.filter(g=>(!arcadeOnly||g.number>7)&&(category==='All'||lobbyCategory(g)===category)&&[g.name,g.cat,lobbyCategory(g),g.desc||''].join(' ').toLowerCase().includes(needle));
+}
+export const arcadeSoundKey='aurum-free-arcade-sound-v1';
+export function readArcadeSound(storage){
+  try{return (storage??globalThis.sessionStorage)?.getItem(arcadeSoundKey)==='on'}catch{return false}
+}
+export function writeArcadeSound(enabled,storage){
+  try{(storage??globalThis.sessionStorage)?.setItem(arcadeSoundKey,enabled?'on':'off')}catch{}
+  return enabled===true;
+}

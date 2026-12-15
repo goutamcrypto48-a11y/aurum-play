@@ -23,3 +23,15 @@ test('disc drop, memory reveal and new merge value use bounded presentation-only
  assert.equal(motionFor('target',{signature:'off'},{signature:'on'}),null);
  assert.equal(motionFor('memory',undefined,{revealed:true}),null);
 });
+
+
+test('memory turn animates the actual 180 degree face and returns to its CSS rest state',()=>{
+  const reveal=motionFor('memory',{signature:'closed',revealed:false},{signature:'open',revealed:true});
+  assert.equal(reveal.target,'turn');
+  assert.equal(reveal.frames[0].transform,'rotateY(0deg)');
+  assert.equal(reveal.frames.at(-1).transform,'rotateY(180deg)');
+  const close=motionFor('memory',{signature:'open',revealed:true},{signature:'closed',revealed:false});
+  assert.equal(close.frames.at(-1).transform,'rotateY(0deg)');
+  const match=motionFor('memory',{signature:'open',revealed:true,matched:false},{signature:'pair',revealed:true,matched:true});
+  assert.equal(match.cue,'neo-match');assert.equal(match.frames.at(-1).transform,'none');
+});

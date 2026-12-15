@@ -1,5 +1,5 @@
 import {createProfileApi,ADMIN_ORIGIN,PUBLIC_ORIGIN,emailRedirectOrigin} from './profile-api.mjs';
-import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,catalogQuery,lobbyTarget} from './auth-input.mjs';
+import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,lobbyTarget} from './auth-input.mjs';
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 sections=[staff?'Overview':'Home'];
@@ -7,6 +7,7 @@ const initialReset=!staff&&!location.search&&location.hash==='#reset-password';
 const initialLobbyTarget=lobbyTarget(location.hash,location.search,staff);
 let requestedWallet=false,requestedGame=null;
 const callback=readEmailCallback(location.search,(initialLobbyTarget||initialReset)?'':location.hash,staff&&location.origin!==ADMIN_ORIGIN);
+let lobbyPresentation;
 let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
@@ -193,7 +194,8 @@ function showGuestLobby(clear=false){
     for(const id of ['login','signup','reset','confirm','change'])$(id)?.reset();
     document.querySelectorAll('[data-password-toggle]').forEach(b=>{const field=$(b.dataset.passwordToggle);if(field)field.type='password';b.textContent='Show';b.setAttribute('aria-pressed','false');});
   }
-  document.body.classList.add('light');
+  document.body.classList.remove('light');
+  document.body.classList.add('neo-lobby-active');
   $('intro').hidden=$('guest-lobby').hidden=$('guest-actions').hidden=false;
   $('access').hidden=true;
   if(clear){message('');$('guest-title').focus();window.scrollTo({top:0});}
@@ -209,7 +211,7 @@ function openGuestAuth(name='login',destination){
     requestedArcade=target.arcade??null;
   }
   guestAuthMode=name;
-  document.body.classList.add('light');
+  document.body.classList.remove('light','neo-lobby-active');
   $('intro').hidden=$('guest-lobby').hidden=true;
   $('guest-actions').hidden=false;$('access').hidden=false;
   const game=guestCatalog.find(g=>g.id===(requestedGame||requestedArcade));
@@ -223,26 +225,31 @@ function openGuestAuth(name='login',destination){
 const memberLibraryState={category:'All',query:''};
 function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:'All',query:''},member=false}){
   const items=guestCatalog.filter(g=>!arcadeOnly||g.number>7);
-  const categories=['All',...new Set(items.map(g=>g.cat))];
+  const categories=lobbyPresentation.lobbyCategories(items);
   if(!categories.includes(state.category))state.category='All';
   const buttons=categories.map(category=>{
-    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;b.dataset.category=category;
     b.onclick=()=>{state.category=category;paint();};return b;
   });
   function paint(){
-    const visible=catalogQuery(guestCatalog,state.category,state.query,arcadeOnly);
+    const visible=lobbyPresentation.lobbyQuery(guestCatalog,state.category,state.query,arcadeOnly);
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
     count.textContent=visible.length+' games';
     grid.replaceChildren(...visible.map(g=>{
       const local=member||g.number>7;
       const card=document.createElement(local?'a':'button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
-      card.className='guest-card';
+      card.className='guest-card';card.setAttribute('aria-label',g.name+' · '+(local?'Play free':'Sign in to play'));
       if(local){card.href='/arcade/#game='+g.id;if(member){card.target='_blank';card.rel='noopener';}}
       else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
       image.src=['memory','merge','slide','connect','pattern','reaction','target','word'].includes(g.id)?'/art/neo-skill.svg#'+g.id:'/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
       image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
-      name.textContent=g.name;detail.textContent=g.cat+' · '+(local?'Play free':'Sign in to play');
-      card.append(image,name,detail);
+      const cover=document.createElement('span'),number=document.createElement('span'),meta=document.createElement('span'),copy=document.createElement('span'),play=document.createElement('span'),category=document.createElement('span');
+      cover.className='neo-cover';number.className='neo-number';number.textContent=String(g.number).padStart(2,'0');number.setAttribute('aria-hidden','true');
+      category.className='neo-category';category.textContent=lobbyPresentation.lobbyCategory(g);
+      meta.className='neo-card-meta';copy.className='neo-card-copy';
+      play.className='neo-play';play.textContent='▶';play.setAttribute('aria-hidden','true');
+      name.textContent=g.name;detail.textContent=local?'Play free':'Sign in to play';
+      cover.append(image,number,category);copy.append(name,detail);meta.append(copy,play);card.append(cover,meta);
       return card;
     }));
     if(!visible.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='No matching games. Try another search or category.';grid.append(empty);}
@@ -264,8 +271,12 @@ function mountMemberLibrary(el){
   const before=el.querySelector('.arcade-promo');if(before)before.before(section);else el.append(section);
   gameLibrary({filter:filters,grid,count,search,arcadeOnly:true,member:true,state:memberLibraryState});
 }
-function initGuestLobby(catalog){
-  guestCatalog=catalog;
+function initGuestLobby(presentation){
+  lobbyPresentation=presentation;const {catalog}=presentation;guestCatalog=catalog;
+  const soundButton=$('guest-sound');let sound=presentation.readArcadeSound();
+  const paintSound=()=>{soundButton.textContent=sound?'Sound on':'Sound off';soundButton.setAttribute('aria-pressed',String(sound));};
+  soundButton.onclick=()=>{sound=presentation.writeArcadeSound(!sound);paintSound();};paintSound();
+  window.addEventListener('pageshow',()=>{sound=presentation.readArcadeSound();paintSound();});
   const reset=gameLibrary({filter:$('guest-filters'),grid:$('guest-grid'),count:$('guest-count'),search:$('guest-search')});
   $('guest-home').onclick=()=>{reset();window.scrollTo({top:0});};
   const browse=()=>{$('guest-title').focus();$('guest-lobby').scrollIntoView({block:'start'});};
@@ -807,7 +818,7 @@ document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomR
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
 setInterval(()=>{if(!live&&!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
 if(!staff){
-  try{const {catalog}=await import('./catalog.mjs');initGuestLobby(catalog);}
+  try{initGuestLobby(await import('./catalog.mjs'));}
   catch{$('guest-count').textContent='Game catalog unavailable. Refresh to retry.';}
 }
 try{

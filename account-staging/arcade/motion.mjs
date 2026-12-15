@@ -1,4 +1,5 @@
 import { range, rand } from './engine.mjs';
+import {racerTilt,roadPhase} from './neo-motion.mjs';
 const gold = '#f3c85e',
   mint = '#36d6ac',
   red = '#ff637e',
@@ -870,10 +871,32 @@ export function play(n, c) {
       drift = 0;
     const road = (u) =>
       180 + (n === 49 ? 0 : 92 * Math.sin(u / 175) + 24 * Math.cos(u / 71));
-    const car = (x, y, color) => {
-      rect(x - 13, y - 20, 26, 40, color);
-      rect(x - 10, y - 10, 20, 9, ink);
-      rect(x - 10, y + 14, 20, 3, white);
+    const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+    const asphalt=g.createLinearGradient(0,0,0,360);
+    asphalt.addColorStop(0,'#26213c');asphalt.addColorStop(1,'#171522');
+    let raceFinished=false;
+    const finishRace=(score,text)=>{
+      raceFinished=true;finish(score,text);
+      if(!reduced()){
+        const burst=c.el('span',c.stage,'🏁','race-finish-burst');
+        burst.setAttribute('aria-hidden','true');
+        for(let k=0;k<6;k++)c.el('i',burst,'','race-spark');
+      }
+    };
+    const car = (x, y, color, steering=0, player=false) => {
+      g.save();g.translate(x,y);g.rotate(racerTilt(steering,reduced()));
+      // Visual geometry only: existing hit detection remains unchanged.
+      rect(-16,-14,6,12,'#090811');rect(10,-14,6,12,'#090811');
+      rect(-16,8,6,13,'#090811');rect(10,8,6,13,'#090811');
+      rect(-13,-20,26,40,color);
+      rect(-11,-17,22,3,white);
+      rect(-9,-10,18,14,'#17192d');rect(-8,-9,16,4,'#75a9ce');
+      rect(-12,14,7,3,red);rect(5,14,7,3,red);
+      rect(-3,-19,6,36,'#ffffff29');
+      if(player&&!reduced()&&!raceFinished&&a.t>0){
+        rect(-7,22,3,5+(a.t%4)*2,'#f3c85e99');rect(4,22,3,4+(a.t%3)*3,'#58bbff99');
+      }
+      g.restore();
     };
     return {
       step() {
@@ -896,7 +919,7 @@ export function play(n, c) {
         if (n === 50) {
           s = Math.floor(distance / 10);
           if (distance >= 5400 || a.t >= 1830)
-            return finish(s, distance >= 5400 ? 'Race won' : 'Rival finished');
+            return finishRace(s, distance >= 5400 ? 'Race won' : 'Rival finished');
         }
         if (n === 51) {
           if (
@@ -906,7 +929,7 @@ export function play(n, c) {
           )
             drift++;
           s = Math.floor(drift / 3);
-          if (distance >= 5400) return finish(s, 'Three laps complete');
+          if (distance >= 5400) return finishRace(s, 'Three laps complete');
         }
         hud(
           s,
@@ -916,13 +939,29 @@ export function play(n, c) {
         );
       },
       draw() {
+        const calm=reduced();
+        rect(0,0,360,360,'#101b26');
+        // Separate scrolling shoulder and road layers; no random calls in draw().
+        for(let j=0;j<360;j+=12){
+          const mid=road(distance+y-j);
+          if(roadPhase(distance*.48,j,72)<24){
+            rect(mid-116,j,5,10,'#4fb4ff38');rect(mid+111,j,5,10,'#f3c85e38');
+          }
+        }
         for (let j = 0; j < 360; j += 4) {
-          let u = road(distance + y - j);
-          rect(u - 92, j, 184, 4, ink);
-          rect(u - 94, j, 4, 4, red);
-          rect(u + 90, j, 4, 4, white);
-          if ((j - (distance % 40) + 40) % 40 < 18)
-            for (let d of [-30, 30]) rect(u + d, j, 2, 4, white);
+          const u = road(distance + y - j);
+          rect(u - 92, j, 184, 4, asphalt);
+          const curb=roadPhase(distance,j,32)<16?'#f3c85e':'#e7e1ef';
+          rect(u - 94, j, 4, 4, curb);
+          rect(u + 90, j, 4, 4, curb);
+          if (roadPhase(distance,j,40)<18)
+            for (let d of [-30,30]) rect(u+d,j,2,4,'#ded9efb0');
+        }
+        if(!calm&&!raceFinished&&a.t>0){
+          for(let i=0;i<8;i++){
+            const sy=roadPhase(-distance*1.4,i*51,360),mid=road(distance+y-sy),sx=mid+(i%2?1:-1)*(66+i%3*7);
+            line(sx,sy,sx,Math.min(360,sy+13+i%3*4),1,'#b8c5ef30');
+          }
         }
         if (n === 50)
           car(
@@ -931,7 +970,8 @@ export function play(n, c) {
             sky,
           );
         items.forEach((o) => car(o.x, o.y, red));
-        car(x, y, gold);
+        car(x,y,gold,vx,true);
+        if(raceFinished){for(let i=0;i<18;i++)for(let j=0;j<2;j++)rect(18+i*18,24+j*9,18,9,(i+j)%2?'#141120':'#faf8f3');}
       },
     };
   });

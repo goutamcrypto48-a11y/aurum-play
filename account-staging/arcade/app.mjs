@@ -1,4 +1,4 @@
-import { catalog } from '../catalog.mjs';
+import { catalog,lobbyCategory,lobbyCategories,lobbyQuery,readArcadeSound,writeArcadeSound } from '../catalog.mjs';
 import { mount } from './engine.mjs';
 import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
 let dispose;
@@ -121,7 +121,7 @@ const dirs = [
 let active = null,
   s = null,
   filter = 'All',
-  sound = false,
+  sound = readArcadeSound(),
   audio = null,
   epoch = 0,
   scroll = false;
@@ -317,7 +317,7 @@ const covers =
 function cards() {
   covers?.disconnect();
   const q = $('search').value.trim().toLowerCase();
-  const categories = ['All', ...new Set(games.map((g) => g.cat))];
+  const categories = lobbyCategories(games);
   $('filters').innerHTML = categories
     .map(
       (c) =>
@@ -330,11 +330,7 @@ function cards() {
         '</button>',
     )
     .join('');
-  const visible = games.filter(
-    (g) =>
-      (filter === 'All' || g.cat === filter) &&
-      [g.name, g.cat, g.desc || ''].join(' ').toLowerCase().includes(q),
-  );
+  const visible = lobbyQuery(games,filter,q);
   $('cards').innerHTML =
     visible
       .map((g) => {
@@ -350,7 +346,7 @@ function cards() {
           '"><span>' +
           String(g.number).padStart(2, '0') +
           '</span></div><div class="card-info"><div><small>' +
-          g.cat +
+          lobbyCategory(g) +
           ' · ' +
           (account ? 'Sign in' : 'Free play') +
           '</small><h3>' +
@@ -531,11 +527,11 @@ function render() {
               (matched || s.open.includes(i) || s.open.length === 2
                 ? 'disabled'
                 : '') +
-              '><span>' +
-              (shown ? marks[v] : '✧') +
+              '><span class="card-turn" aria-hidden="true"><span class="card-side card-back"><span>✧</span><small>AURUM</small></span><span class="card-side card-face"><span>' +
+              (shown ? marks[v] : '') +
               '</span><small>' +
-              (shown ? v : 'AURUM') +
-              '</small></button>'
+              (shown ? v : '') +
+              '</small></span></span></button>'
             );
           })
           .join('') +
@@ -1032,7 +1028,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (b.id === 'sound') {
-    sound = !sound;
+    sound = writeArcadeSound(!sound);
     b.textContent = sound ? 'Sound on' : 'Sound off';
     b.setAttribute('aria-pressed', String(sound));
     beep();
@@ -1121,10 +1117,13 @@ window.addEventListener('hashchange', route);
 // A cached page may restore its DOM after its timers and input listeners were
 // disposed. Recreate the round instead of presenting a frozen game.
 window.addEventListener('pagehide', cancel);
+function paintSoundPreference(){sound=readArcadeSound();$('sound').textContent=sound?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(sound));}
 window.addEventListener('pageshow',event=>{
+  paintSoundPreference();
   if(!event.persisted)return;
   const id=location.hash.match(/^#game=([a-z0-9-]+)$/)?.[1];
   if(games.some(g=>g.id===id))start(id);
   else lobby();
 });
+paintSoundPreference();
 route();

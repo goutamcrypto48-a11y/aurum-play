@@ -292,3 +292,30 @@ body .skip{background:#110f18;color:#f8dc90}
 body :where(a,button,input):focus-visible{outline-color:#f3c85e}
 @media(prefers-reduced-motion:no-preference){body #game:not([hidden]) .play-surface{animation:neo-entry .22s cubic-bezier(.2,.8,.2,1) both}@keyframes neo-entry{from{opacity:.7;transform:translateY(6px)}to{opacity:1;transform:none}}}
 @media(prefers-reduced-motion:reduce){body *,body *::before,body *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+
+/* Presentation-only 3D card faces and bounded local arcade animations. */
+body .memory-card{position:relative;display:grid;place-items:center;perspective:650px;overflow:visible;isolation:isolate;padding:0;min-width:0;aspect-ratio:.82;background:transparent!important;border:0!important;box-shadow:none!important}
+body .memory-card .card-turn{position:relative;display:block;width:100%;height:100%;min-height:inherit;transform-style:preserve-3d;transform:rotateY(0deg);font-size:inherit}
+body .memory-card.revealed .card-turn{transform:rotateY(180deg)}
+body .memory-card .card-side{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4px;padding:4px;border-radius:11px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid #8b7145;box-shadow:inset 0 0 0 3px #0c0a12b8,0 5px 11px #0005;color:#f8dc90}
+body .memory-card .card-side>span{font-size:clamp(1.5rem,5vw,2.8rem);line-height:1.15;color:inherit}
+body .memory-card .card-side>small{font-size:clamp(.52rem,1.4vw,.72rem);color:inherit;letter-spacing:.08em;line-height:1.25}
+body .memory-card .card-back{background:repeating-linear-gradient(45deg,#f3c85e09 0 1px,transparent 1px 11px),linear-gradient(140deg,#3b2d4c,#171322)}
+body .memory-card .card-face{background:radial-gradient(ellipse at 32% 12%,#62465a,#231e33 65%);transform:rotateY(180deg);border-color:#f3c85e}
+body .memory-card.matched .card-face{background:radial-gradient(ellipse at 35% 5%,#27674e,#153228 75%);border-color:#36d6ac;color:#c6f8d9}
+body .memory-card.neo-reveal .card-face:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 33%,#fff3 50%,transparent 67%);transform:translateX(-110%);animation:neo-sheen .33s ease-out;pointer-events:none}
+body .memory-card.neo-match:after{content:"";position:absolute;inset:1px;border:2px solid #a8f5d8;border-radius:13px;pointer-events:none;animation:neo-pair-ring .35s ease-out both}
+@keyframes neo-sheen{to{transform:translateX(110%)}}
+@keyframes neo-pair-ring{0%{opacity:.85;transform:scale(.94)}100%{opacity:0;transform:scale(1.2)}}
+body .club-field .duel{display:flex;align-items:center;justify-content:center;gap:10px;width:min(94%,300px);padding:16px;border-radius:24px;background:radial-gradient(ellipse at 50% 10%,#59455c,#1b172a 75%);border:1px solid #e7bc684d;perspective:650px}
+body .club-field .die-face{display:grid;place-items:center;width:clamp(70px,20vw,100px);aspect-ratio:1;border-radius:17px;background:linear-gradient(140deg,#fff2d0,#dcbd78);box-shadow:inset 0 2px 0 #fff9,0 6px 0 #91703e,0 8px 13px #0006;color:#332746;font-size:clamp(44px,14vw,66px);transform-style:preserve-3d}
+body .club-field .reel{overflow:hidden;perspective:600px}
+body .club-field .reel-symbol{display:grid;place-items:center;width:100%;height:100%;color:inherit;transform-style:preserve-3d}
+.stage:is(.stage-traffic-racer,.stage-kart-racing,.stage-drift-challenge){position:relative;isolation:isolate;overflow:hidden}
+.race-finish-burst{position:absolute;right:clamp(12px,5%,35px);top:clamp(14px,5%,36px);display:grid;place-items:center;width:50px;height:50px;font-size:25px;border:1px solid #f3c85e;background:#16131f;border-radius:50%;pointer-events:none;animation:neo-finish .4s cubic-bezier(.2,.8,.3,1) both}
+.race-spark{position:absolute;width:5px;height:5px;border-radius:2px;background:#f3c85e;animation:neo-race-spark .45s ease-out both}
+.race-spark:nth-child(1){--dx:32px;--dy:-18px}.race-spark:nth-child(2){--dx:24px;--dy:28px}.race-spark:nth-child(3){--dx:-28px;--dy:-19px}.race-spark:nth-child(4){--dx:-24px;--dy:25px}.race-spark:nth-child(5){--dx:0px;--dy:-38px}.race-spark:nth-child(6){--dx:0px;--dy:38px}
+@keyframes neo-finish{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@keyframes neo-race-spark{from{transform:translate(0,0);opacity:.8}to{transform:translate(var(--dx),var(--dy));opacity:0}}
+@media(prefers-reduced-motion:reduce){body .memory-card.neo-reveal .card-face:after,body .memory-card.neo-match:after,.race-finish-burst,.race-spark{animation:none;display:none}}

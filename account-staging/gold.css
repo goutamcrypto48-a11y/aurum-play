@@ -503,3 +503,72 @@ body:not(.light) .guest-grid .guest-card small{color:#dfc99d}
 /* Shared guest/member catalog: fast, responsive, with full-size tap targets. */
 .library-search{display:flex;flex-direction:column;gap:6px;max-width:100%;font-size:.8rem;font-weight:700;margin:0 0 10px;color:inherit}.library-search input{width:100%;min-width:0;min-height:44px;margin:0;border:1px solid #d6c7ae;border-radius:12px;padding:10px 14px;background:#fffdf8;color:#342716}.member-library{margin:22px 0 28px;min-width:0}.member-library .guest-heading h2{margin:0}.guest-grid a.guest-card{text-decoration:none;cursor:pointer}.guest-grid .guest-card:focus-visible{outline:3px solid #9b782f;outline-offset:3px}.guest-grid .guest-card img.art-fallback{object-fit:contain;background:#f4ebd8}.library-empty{grid-column:1/-1;padding:18px;border:1px dashed #c6ac7b;border-radius:12px}.guest-grid .guest-card{touch-action:manipulation}.guest-grid a.guest-card:hover{border-color:#ad8648}.guest-grid a.guest-card:active{transform:scale(.98)}.guest-grid img{content-visibility:auto}
 @media(max-width:370px){.library-search input{font-size:16px}.member-library .guest-grid{gap:8px}}
+
+
+/* Neo Arcade root lobby: progressive, responsive, original Aurum artwork. */
+html.neo-root-document{background:#0c0a12}
+body.neo-root:not(.light){min-height:100dvh;background:radial-gradient(ellipse at 92% 2%,#30244555,transparent 48%),#0c0a12;color:#f2eee6}
+body.neo-lobby-active>main{max-width:1280px;padding:clamp(14px,3vw,30px) clamp(14px,3vw,30px) 48px}
+.neo-root:not(.light) header{margin:0 0 20px;padding:10px 0;min-width:0;border-bottom:1px solid #30283d}
+.neo-root:not(.light) header img{border-radius:13px}
+.neo-root:not(.light) header strong{color:#f8dc90;letter-spacing:.07em;font-size:clamp(.85rem,2.3vw,1.18rem)}
+.neo-root:not(.light) header small{color:#c3bdcf;letter-spacing:.13em}
+.neo-root #guest-actions{margin-left:auto}
+.neo-root:not(.light) #guest-actions button{border-radius:999px;padding:10px 15px;min-height:44px}
+.neo-root:not(.light) #guest-sound[aria-pressed=true]{border-color:#f3c85e;color:#f8dc90}
+body.neo-root:not(.light) #intro{min-height:clamp(335px,40vw,470px);display:flex;align-items:center;border-radius:28px;border:1px solid #3b354f;padding:clamp(23px,5vw,64px);box-shadow:0 16px 45px #0005;margin-bottom:24px}
+body.neo-root:not(.light) #intro>div{max-width:min(57%,590px);z-index:1}
+body.neo-root:not(.light) #intro img{object-fit:cover;object-position:center 44%;height:100%;width:100%;max-height:none;z-index:-2}
+body.neo-root:not(.light) #intro:before{background:linear-gradient(90deg,#0c0a12fc 4%,#0c0a12e8 36%,#0c0a125a 70%,#0c0a120a)}
+.neo-root .neo-eyebrow{display:flex;align-items:center;gap:7px;font-weight:800;letter-spacing:.19em;color:#f3c85e}
+.neo-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#37d3ad;box-shadow:0 0 9px #37d3ad88}
+body.neo-root:not(.light) #intro h1{font-size:clamp(2.65rem,5.4vw,5.3rem);line-height:.99;letter-spacing:-.06em;margin:16px 0;font-weight:840}
+body.neo-root:not(.light) #intro h1 em{display:block;color:#f8dc90;font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em}
+body.neo-root:not(.light) #intro p:not(.eyebrow){max-width:48ch;color:#ded8e4;font-size:clamp(.95rem,1.5vw,1.1rem)}
+.neo-root .welcome-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+body.neo-root:not(.light) #intro .welcome-actions :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:780}
+body.neo-root:not(.light) #intro a.neo-primary{background:linear-gradient(135deg,#f8dc90,#f3c85e);color:#16131f;border:1px solid #f8dc90}
+body.neo-root:not(.light) #intro .neo-hero-note{display:block;margin-top:16px;color:#c3bdcf;font-size:.8rem}
+body.neo-root:not(.light) .guest-nav{background:#16131f;border:1px solid #342c41;border-radius:20px;box-shadow:none}
+body.neo-root:not(.light) .guest-nav button{background:transparent;color:#c3bdcf;border:1px solid transparent;border-radius:999px}
+body.neo-root:not(.light) .guest-nav button[aria-current=page],body.neo-root:not(.light) .guest-nav button:hover{background:#282136;color:#f8dc90;border-color:#3c324b}
+body.neo-root:not(.light) .guest-nav button[data-guest-target=Wallet]{color:#17121e;background:#f3c85e}
+body.neo-root:not(.light) .guest-heading h2{font-size:clamp(1.6rem,3vw,2.5rem)}
+body.neo-root:not(.light) .guest-heading span{color:#c3bdcf}
+body.neo-root:not(.light) .library-search{color:#c3bdcf;max-width:100%}
+body.neo-root:not(.light) .library-search input{background:#16131f;border:1px solid #3b354f;color:#f2eee6}
+body.neo-root:not(.light) .guest-filters button{background:#16131f;color:#c3bdcf;border:1px solid #3b354f;border-radius:999px;padding-inline:17px;min-height:44px}
+body.neo-root:not(.light) .guest-filters button[aria-pressed=true]{background:#f3c85e;color:#16131f;border-color:#f3c85e}
+.neo-root .guest-grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:15px}
+.neo-root .guest-grid .guest-card{padding:0;min-width:0;border-radius:19px;overflow:hidden;box-shadow:none;text-decoration:none}
+body.neo-root:not(.light) .guest-grid .guest-card{background:linear-gradient(145deg,#201b2d,#16131f);border:1px solid #3b354f;color:#faf8f3;transition:border-color .18s,box-shadow .18s,transform .18s}
+body.neo-root:not(.light) .guest-grid .guest-card:hover{border-color:#f3c85e;box-shadow:0 7px 25px #f3c85e16;transform:translateY(-3px)}
+.neo-root .neo-cover{display:block;position:relative;width:100%;isolation:isolate;aspect-ratio:8/5;overflow:hidden}
+.neo-root .neo-cover img{width:100%;height:100%;aspect-ratio:8/5;object-fit:cover;background:#211a32}
+.neo-root .neo-number,.neo-root .neo-category{position:absolute;top:9px;z-index:1;max-width:66%;padding:5px 8px;border:1px solid #ffffff24;border-radius:999px;background:#0c0a12dd;color:#f8dc90;font-size:.65rem;font-weight:800;line-height:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.neo-root .neo-number{left:9px;min-width:27px;text-align:center;font-variant-numeric:tabular-nums}
+.neo-root .neo-category{right:9px;color:#f2eee6}
+.neo-root .neo-card-meta{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;min-height:66px;padding:11px 12px}
+.neo-root .neo-card-copy{display:grid;min-width:0;gap:3px;flex:1}
+.neo-root .guest-grid .guest-card :is(strong,small){padding:0;margin:0;line-height:1.3}
+body.neo-root:not(.light) .guest-grid .guest-card small{color:#c3bdcf}
+.neo-root .neo-play{flex:0 0 35px;width:35px;height:35px;display:grid;place-items:center;padding-left:2px;border-radius:50%;border:1px solid #f3c85e55;background:#f3c85e16;color:#f3c85e;font-size:.82rem}
+.neo-root .guest-card:hover .neo-play{background:#f3c85e;color:#16131f}
+.neo-root .guest-card:focus-visible,.neo-root .guest-filters button:focus-visible{outline:3px solid #f8dc90;outline-offset:2px}
+@media(max-width:680px){
+ body.neo-root:not(.light) #intro{display:flex;align-items:flex-end;min-height:370px;padding:150px 19px 23px;border-radius:22px}
+ body.neo-root:not(.light) #intro>div{max-width:100%}
+ body.neo-root:not(.light) #intro img{object-position:70% 20%}
+ body.neo-root:not(.light) #intro:before{background:linear-gradient(0deg,#0c0a12 0%,#0c0a12ee 46%,#0c0a1244 76%,#0c0a1211)}
+ body.neo-root:not(.light) #intro h1{font-size:clamp(2.5rem,10vw,3.7rem)}
+ .neo-root header{flex-wrap:wrap}
+ .neo-root #guest-actions{gap:6px}
+ .neo-root:not(.light) #guest-actions button{font-size:.73rem;padding:8px 11px}
+ .neo-root .guest-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .neo-root .neo-card-meta{padding:9px 10px;gap:4px;min-height:62px}
+ .neo-root .neo-play{width:29px;height:29px;flex-basis:29px}
+ .neo-root .neo-number,.neo-root .neo-category{font-size:.59rem;top:6px;padding:4px 6px}
+ .neo-root .neo-number{left:6px}.neo-root .neo-category{right:6px}
+}
+@media(max-width:350px){.neo-root .neo-card-meta{padding:8px}.neo-root .neo-play{width:25px;height:25px;flex-basis:25px}}
+@media(prefers-reduced-motion:reduce){.neo-root .guest-grid .guest-card{transition:none;transform:none!important}}
