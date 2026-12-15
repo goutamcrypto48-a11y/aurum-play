@@ -13,7 +13,7 @@ begin
  v:=public.practice_hub('play',k,'{"game":"k3","pick":10}');
  if v#>>'{player,compound}'<>'1030000' or v#>>'{today,rounds}'<>'1' then raise exception 'Reward check failed'; end if;
  begin perform public.staff_hub('read',null,'{}');raise exception 'Role check failed'; exception when insufficient_privilege then null;end;
- perform public.practice_room_action('create');
+ begin perform public.practice_room_action('create');raise exception 'Under-minimum room allowed';exception when raise_exception then if sqlerrm not like 'Private rooms require 1000%' then raise;end if;end;
  execute 'reset role';
 end $test$;
 select 'hub-ok' as result;

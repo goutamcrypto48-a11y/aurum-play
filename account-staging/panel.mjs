@@ -1,19 +1,18 @@
-import {esc,points,when,card,hidden,form,list,metric,refresh,ledger} from './shared.mjs';
-export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Compound','Friends','Activity','Inbox','Settings','Demo'];
+import {esc,points,when,card,hidden,form,list,metric,refresh} from './shared.mjs';
+export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Payments','Compound','Friends','Puzzles','Activity','Inbox','Settings'];
 import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
 const tab=(name,label)=>`<button data-tab="${name}">${esc(label)}</button>`;
-function task(d,inCompound=false){
- const t=d.today||d.settings,done=t.task==='login'?Number(!!d.today):Number((t.task==='skill'?t.skill:t.rounds)||0);
+function compoundProgress(d){
+ const a=d.player,t=d.today||d.settings||{},rules=d.settings||{};
+ const validRate=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000;
+ if(![a.practice,a.compound,a.earned].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e12)||!validRate(t.bps)||!validRate(rules.bps)||!Number.isSafeInteger(t.required)||t.required<1||!['login','round','skill'].includes(t.task))
+   return card('Compound','<p>Game progression is temporarily unavailable. Refresh to load the current rules.</p>');
+ const done=Math.max(0,Number(t.task==='login'?!!d.today:t.task==='skill'?t.skill||0:t.rounds||0));
  const name={login:'Sign in',round:'Complete a solo round',skill:'Solve a Sum Sprint puzzle'}[t.task];
- return card('Daily task',`<p>${name} · ${done} / ${t.required}</p><progress value="${Math.min(t.required,done)}" max="${t.required}"></progress>
- <p>${Math.min(100,Math.floor(done*100/t.required))}% complete · Resets in <b id="countdown"></b></p>`+
- (t.paid_at?'<b>Credited +'+points(t.reward)+'</b>':d.settings.paused?'<p>Rewards paused</p>':done>=t.required&&d.player.compound?form('claim','','Process reward'):done>=t.required&&inCompound?'<p>Allocate practice points and process today’s reward before the reset.</p>':tab(done>=t.required?'Compound':'Games',done>=t.required?'Allocate points':'Start playing')));
-}
-function requests(d){
- return card('Request updates',refresh+list(d.requests,r=>`<b>${points(r.amount)} · ${esc(r.status.replace('_',' '))}</b><small>${esc(r.id)}</small>`+
- r.events.map(x=>'<p>'+when(x.at)+' · '+esc(x.status)+' · '+esc(x.note)+'</p>').join('')+
- (r.status==='pending'?form('cancel',hidden('id',r.id),'Cancel request'):'')));
+ const task=card('Daily task','<p>'+name+' · '+done+' / '+t.required+'</p><progress value="'+Math.min(t.required,done)+'" max="'+t.required+'"></progress><p>Resets in <b id="countdown"></b></p>'+
+ (t.paid_at?'<p>Game points credited +'+points(t.reward)+'</p>':rules.paused?'<p>Rewards paused.</p>':done>=t.required&&a.compound?form('claim','','Claim game points'):done>=t.required?'<p>Allocate earned game points first.</p>':tab('Games','Complete task')));
+ return compound(d,task);
 }
 function friends(d){
  return card('Your player ID','<p>'+esc(d.player.code)+'</p>'+form('friend','<label>Friend’s player ID<input name="code" required maxlength="36"></label>','Send request')+refresh)+
@@ -24,44 +23,100 @@ function friends(d){
  card('Recent rooms',list(d.rooms,r=>`<button data-room="get" value="${esc(r.id)}">${esc(r.status)} · You are ${esc(r.mark)} · ${esc(r.id.slice(0,8))}</button>`));
 }
 function activityPanel(a,stats){
+ a=a??{};
+ stats={won:stats?.won??0,played:stats?.played??0};
  const table=rows=>list(rows,row=>'<b>'+esc(row.me?'You':row.name)+'</b> · '+Number(row.score)+' points','Finish a match with a friend to enter.');
- const badges=[['First round',stats.played>=1],['Mental maths',a.skill>=1],['Three-day streak',a.streak>=3],['Friendly rivalry',a.matches?.length>0]];
- return card('Achievements','<div class="metrics">'+metric('Level',1+Math.floor(stats.played/10))+metric('Active streak',a.streak+' days')+metric('Sums solved',a.skill)+metric('Wins',stats.won)+'</div>'+badges.map(([name,earned])=>'<p>'+(earned?'★ ':'☆ ')+name+'</p>').join(''))+
+ const badges=[['First round',stats.played>=1],['Mental maths',(a.skill??0)>=1],['Three-day streak',(a.streak??0)>=3],['Friendly rivalry',a.matches?.length>0]];
+ return card('Achievements','<div class="metrics">'+metric('Level',1+Math.floor(stats.played/10))+metric('Active streak',(a.streak??0)+' days')+metric('Sums solved',a.skill??0)+metric('Wins',stats.won)+'</div>'+badges.map(([name,earned])=>'<p>'+(earned?'★ ':'☆ ')+name+'</p>').join(''))+
  '<p>Friends standings · Best result per opponent. Win 3, draw 1, loss 0. Resets at midnight UTC and on Mondays. No prizes.</p>'+
  '<div class="split">'+card('Today',table(a.daily))+card('This week',table(a.weekly))+'</div>'+
  card('Match history',list(a.matches,m=>'<b>'+esc(m.outcome)+'</b> · '+when(m.finished)+
  '<details><summary>See every move</summary><div class="boards">'+m.boards.map(board=>'<div class="mini">'+[...board].map(cell=>'<span>'+esc(cell)+'</span>').join('')+'</div>').join('')+'</div></details>'+
  (m.rematch?form('invite',hidden('code',m.rematch),'Request rematch'):'')));
 }
+
+// Whole purchased coins are a separate server-issued content entitlement, never a stake or reward.
+const paymentLabels=new Map([['pending','Pending verification'],['approved','Approved'],['rejected','Rejected'],['failed','Failed'],['refunded','Refunded'],['reversed','Reversed']]);
+export function paymentState(status){return paymentLabels.get(status)||'Status unavailable'}
+export function confirmedPurchased(d){
+ const count=d.player?.coins, provisional=d.provisional??0;
+ // A pending advance can be included in player.coins; never describe it as settled.
+ return Number.isSafeInteger(count)&&count>=0&&provisional===0?count:null;
+}
+const purchasedQuantity=d=>confirmedPurchased(d)?.toLocaleString('en-IN')??(d.provisional>0?'Pending verification':'Unavailable');
+// Navigation only: the external provider does not receive authority to mutate Aurum balances.
+// Purchased content remains fixed-price, non-wagerable and non-redeemable.
+function externalArcadeCreditsLink(d){
+ const query=new URLSearchParams({player:String(d.player?.code||'guest'),coins:'200'});
+ const href='https://id-preview--2f5ada3a-c73e-4598-a9b6-824bab46b78e.lovable.app/?'+query.toString();
+ return '<a class="qr-buy" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">Get Digital Arcade Credits (UPI)</a>'+
+ '<p class="note">External checkout opens in a new tab and shares your player ID with the provider. This link does not confirm payment or automatically add Wallet credits.</p>';
+}
+function purchasedAccess(d,showSkill=false){
+ const count=confirmedPurchased(d);
+ const known=count!==null;
+ // Preserve the existing fail-closed state for incomplete records, active reviews,
+ // refunds, maintenance and self-exclusion. The external offer is Wallet-only.
+ const offerExternal=!showSkill&&d.store_enabled===false&&known&&!d.instant_blocked&&
+  Number(d.store_held??0)===0&&Number(d.store_shortfall??0)===0&&
+  !d.settings?.maintenance&&!(Date.parse(d.player?.excluded_until)>Date.now());
+ const quantity=purchasedQuantity(d);
+ const skill=d.store_skill;
+ const started=skill&&!skill.completed_at&&Array.isArray(skill.questions)&&skill.questions.length===10;
+ const history=list((d.store||[]).filter(e=>['purchase','reversal'].includes(e.kind)),e=>'<b>'+(e.kind==='purchase'?'Credited':'Reversal')+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Entry '+esc(e.id)+'</p>'+(e.original_purchase_id?'<p>Original purchase '+esc(e.original_purchase_id)+'</p>':''),'No approved purchased credits.');
+ let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
+ '<p>Non-transferable credits for fixed-price skill content only. No wagers, cash conversion, prizes or financial returns.</p>'+
+ (d.store_enabled===true?'':offerExternal?'<p>Internal checkout is disabled. External digital purchases are separate.</p>':'<p>Payment store disconnected. No new purchases can be made.</p>')+
+ (!showSkill?(offerExternal?externalArcadeCreditsLink(d):'<button data-tab="Payments" '+(d.store_enabled===true?'':'disabled')+'>Buy Coins (UPI QR)</button>')+' <button id="payment-history" class="secondary">Payment transaction history</button>':'')+
+ (d.provisional>0?'<p role="status">'+esc(d.provisional)+' provisional coins await verification. The confirmed balance is unavailable until review. Invalid transfers are reversed.</p>':'')+
+ (d.instant_blocked?'<p>Instant credit is disabled after a rejected payment. New transfers require manual review.</p>':'')+
+ (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
+ (Number.isSafeInteger(d.store_held)&&d.store_held>0?'<p role="status">'+d.store_held+' purchased coins under review. The available balance excludes this amount. Check Payments for the original order.</p>':'')+
+ (Number(d.store_shortfall)>0?'<p>Previous refund correction is awaiting review. New paid access is blocked until the purchased balance is sufficient.</p>':'');
+ if(!showSkill){
+  const names={advance:'Provisional credit',deferred:'Awaiting review',confirm:'Payment confirmed',reject:'Payment rejected',revoke:'Credit revoked'};
+  const direct=d.direct_history?.length?'<h3>UPI activity</h3>'+list(d.direct_history,e=>'<b>'+esc(names[e.kind])+' · '+esc(e.coins>0?'+'+e.coins:e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Order '+esc(e.order_id)+'</p>',''):'';
+  return card('Purchased balance',html+'<h3>Payment transaction history</h3>'+direct+history);
+ }
+ html+='<h3>Extended Sum Sprint</h3><p>Ten addition questions · fixed cost of 1 purchased coin per session. The score does not grant coins or affect free-play scores.</p>';
+ if(started){
+  html+='<form data-store="finish_skill">'+hidden('id',skill.id)+skill.questions.map((q,i)=>
+   '<label>'+esc(i+1)+'. '+esc(q.a)+' + '+esc(q.b)+'<input name="answer'+i+'" type="number" inputmode="numeric" min="0" max="999" step="1" required></label>').join('')+
+   '<button>Finish skill session</button></form>';
+ }else{
+  if(skill?.completed_at)html+='<p>Last session score: '+esc(skill.score)+'/10.</p>';
+  html+=known&&count>=1?'<form data-store="start_skill"><label class="check"><input name="consent" type="checkbox" required> I agree to spend one purchased coin for this session.</label><button>Start extended skill session</button></form>':'<button disabled>Purchased access unavailable</button>';
+ }
+ return card('Extended skill access',html);
+}
+
 export function render(d,view,selected,page,activity,duel,level,pick,style,cup){
- if(d.needsAcceptance)return card('Start free practice','<p>Practice terms & privacy · v1</p><p>Use your own account and play fairly. All credits are virtual. We store profile, device sessions, activity and request records to operate practice games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the practice terms and privacy notice.</label>','Enter practice'));
- const a=d.player,t=d.today||d.settings;
- const metrics='<div class="metrics">'+metric('Practice',points(a.practice))+metric('Promotional',points(a.promo))+metric('Test purchases',points(a.sandbox))+metric('Compound',points(a.compound))+'</div>';
- const alert=d.settings.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings.announcement;
+ if(d.needsAcceptance)return card('Start playing','<p>Game terms & privacy · v1</p><p>Use your own account and play fairly. Free-play points have no monetary value. Purchased credits are non-transferable access entitlements. We store profile, device sessions, activity and request records to operate games and investigate reports. Friends see your display name and recent activity. Authorized staff review requests. Contact support in Settings about your data.</p>'+form('accept',hidden('version','practice-v1')+'<label class="check"><input type="checkbox" required>I accept the game terms and privacy notice.</label>','Continue'));
+ const a=d.player,stats={won:d.stats?.won??0,played:d.stats?.played??0};
+ const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
- if(view==='Wallet')return banner+metrics+card('Add coins','<p>Sandbox only · Proposed ₹1 per coin, minimum 100. No charge. Test purchases stay separate.</p>'+form('topup',amount('Test coins',100,'1').replace('min="100"','min="100" max="100000"'),'Simulate top-up'))+
- card('Convert My Coins','<p>Reserves practice points for a sandbox review. Rejection or cancellation returns them. Completion consumes the hold. No payout.</p>'+(d.requests?.some(r=>['pending','approved','under_review'].includes(r.status))?'<p>You already have an open request. See its status below.</p>':a.practice>=100?form('convert',amount('Practice points').replace('min="1"','min="1" max="'+a.practice/100+'"'),'Submit request'):'<p>At least one available practice point is required.</p>'))+requests(d)+
- card('Transaction history',ledger(d.ledger)+(page?form('read',hidden('page',page-1),'Newer'):'')+(d.ledger?.length===20?form('read',hidden('page',page+1),'Older'):''));
- if(view==='Compound')return banner+compound(d,task(d,true));
+ if(view==='Wallet')return banner+purchasedAccess(d);
+ if(view==='Compound')return banner+compoundProgress(d);
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
- if(view==='Games')return banner+timedPanel(d.timer)+(selected?play(d,selected,level,pick,style)+'<h2>Switch game</h2>':'<h2>Choose a game</h2>')+gallery()+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games'&&selected)return banner+timedPanel(d.timer)+play(d,selected,level,pick,style)+'<h2>Switch game</h2>'+gallery();
+ if(view==='Games')return banner+'<button class="secondary" data-tab="Puzzles">Puzzle Club · Save and resume 24 levels</button>'+purchasedAccess(d,true)+timedPanel(d.timer)+'<h2>Choose a game</h2>'+gallery()+'<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
- if(view==='Activity')return banner+activityPanel(activity,d.stats);
- if(view==='Settings')return banner+card('Devices & sessions',list(activity.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Toggle dark mode</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<details><summary>Can I cash out?</summary><p>No. All balances and requests are simulations.</p></details>'+
- form('ticket','<label>Contact support<input name="message" minlength="3" maxlength="500" required></label>','Send ticket')+list(d.tickets,t=>esc(t.message)+' · '+esc(t.reply||'Awaiting reply'))+
- form('exclude','<label class="check"><input type="checkbox" required>Pause games and top-ups for 24 hours. I cannot undo this.</label>','Start break'));
- return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>10,000 free practice points are ready. Optional sandbox top-ups start at 100 test coins at a proposed ₹1 each. No charge or payouts.</p><div class="row"><button id="welcome-add">Explore top-ups</button><button id="welcome-skip">Maybe later</button></div></dialog>
- <section class="lobby-hero"><div><small>AVAILABLE PRACTICE POINTS</small><h1>${points(a.practice)}</h1><p>Virtual only · No cash value</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
- <div class="quick-links"><button data-tab="Compound"><small>Compound</small><strong>${points(a.compound)}</strong><span>Earned +${points(a.earned)}</span></button>
+ if(view==='Activity')return banner+activityPanel(activity,stats);
+ if(view==='Settings')return banner+card('Devices & sessions',list(activity?.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Switch light / dark</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<a href="/guide/" target="_blank" rel="noopener">Help centre, terms and privacy</a><details><summary>Can I cash out?</summary><p>No. Free-play points and purchased access credits cannot be exchanged for cash.</p></details>'+
+ form('ticket','<label>Contact support<textarea name="message" minlength="3" maxlength="500" required rows="3"></textarea></label><small>Leave out passwords, verification codes and payment details.</small>','Send ticket')+'<h3>Recent tickets</h3>'+list(d.tickets,t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.')+
+ form('exclude','<label class="check"><input type="checkbox" required>Pause games for 24 hours. I cannot undo this.</label>','Start break'));
+ return banner+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Purchased coins: ${purchasedQuantity(d)}. Credits are non-transferable and have no cash redemption.</p><div class="row"><button id="welcome-add">Open wallet</button><button id="welcome-skip">Close</button></div></dialog>
+ <section class="lobby-hero"><div><small>PURCHASED COINS</small><h1>${purchasedQuantity(d)}</h1><p>Non-transferable skill access credits</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
+ <div class="quick-links"><button data-tab="Compound"><small>Game progression</small><strong>Compound</strong><span>Daily tasks &amp; earned game points</span></button>
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
- <button data-tab="Wallet"><small>Total virtual coins</small><strong>${points(a.practice+a.promo+a.sandbox)}</strong><span>Includes test &amp; promo</span></button></div>
- <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}`+
- '<div class="split">'+task(d)+card('Solo record','<h2>'+d.stats.won+' wins · '+(d.stats.played-d.stats.won)+' losses</h2><p>'+d.stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>'+requests(d)+'<a href="/classic/" target="_blank" rel="noopener">Open offline arcade · independent local progress ↗</a>';
+ <button data-tab="Wallet"><small>Purchased coins</small><strong>${purchasedQuantity(d)}</strong><span>Wallet and payment history</span></button></div>
+ <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>`+
+ '<div class="split">'+card('Solo record','<h2>'+stats.won+' wins · '+(stats.played-stats.won)+' losses</h2><p>'+stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>';
 }
 function challengePanel(state,friends){
  const c=state.current;
- const title=id=>games.find(g=>g[0]===id)?.[1]||'Practice';
+ const title=id=>games.find(g=>g[0]===id)?.[1]||'Game';
  const options=games.map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('');
  const pickGame='<label>Game<select name="game">'+options+'</select></label>';
  const choices=(friends||[]).filter(f=>f.state==='friends').map(f=>'<option value="'+esc(f.code)+'">'+esc(f.name)+' · '+esc(f.code.slice(0,6))+'</option>').join('');

@@ -1,5 +1,7 @@
 # Aurum Play • White & Champagne
 
+> [UTR reporting and current deployment](WORK_PROGRESS.md) · 19 migrations. Payments → Report UTR records a past payment inquiry only. The staff build is paused. Checkout is disabled.
+
 Free practice only. The original V3 arcade remains byte-identical. The verified player hub and staff console use the isolated staging project's Auth and PostgreSQL functions. No payments, stakes on verified games, bank transfers or cash value.
 
 ## Local development

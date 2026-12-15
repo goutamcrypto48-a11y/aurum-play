@@ -8,16 +8,7 @@ export const list=(data,item,empty='No entries yet.')=>data?.length?data.map(r=>
 export const metric=(name,value)=>`<div class="metric"><small>${esc(name)}</small><strong>${esc(value)}</strong></div>`;
 export const refresh=form('read','','Refresh');
 export const ledger=rows=>list(rows,r=>`<b>${esc(r.kind)} · ${when(r.at)}</b><p>${esc(r.reason)}</p>${['practice','promo','sandbox','compound'].filter(k=>r[k]).map(k=>k+' '+(r[k]>0?'+':'')+points(r[k])).join(' · ')}<small>${esc(r.id)}</small>`);
-export function demoPanel(d,host){
- const intro='<p>Controlled outcomes for consenting players. Stars disappear on reset and never enter a wallet or leaderboard.</p>';
- const join=host?form('create','','Create private demo'):form('join','<label>Private demo code<input name="code" required></label><label class="check"><input type="checkbox" required name="consent" value="controlled-demo-v1">I agree that the host chooses the result.</label>','Enter controlled game');
- if(!d||d.result==='closed')return card('Admin Demo / Fun Mode',intro+join);
- const fields=hidden('code',d.code)+hidden('revision',d.revision);
- const controls=host&&d.joined?form('ready',fields+'<label>Demo stars<input name="stars" type="number" min="0" max="999" value="5" required></label><div class="row"><button value="win">Win</button><button value="loss">Loss</button><button value="draw">Draw</button><button value="ready">Reset</button></div>'):'';
- return card('Admin Demo / Fun Mode',intro+'<small>Private code</small>'+esc(d.code)+'<h2 class="result">'+(d.joined?'Player result · '+esc(d.result)+' · ★ '+Number(d.stars):'Waiting for consent')+'</h2>'+controls+form('read',fields,'Refresh demo')+form('closed',fields,'End demo'));
-}
-
-const names={sum:'Sum Sprint',tic:'Tic-tac-toe',motorace:'MotoRace',fived:'5D',k3:'K3',wingo:'Win Go',trx:'Trx Win Go'};
+const names={club_sudoku:'Sudoku · Club',club_jigsaw:'Jigsaw Puzzle · Club','club_word-search':'Word Search · Club',club_crossword:'Crossword · Club',club_slide:'Tile Shift · Club',club_sokoban:'Sokoban · Club',club_nonogram:'Nonogram · Club','club_maze-escape':'Maze Escape · Club',sum:'Sum Sprint',tic:'Tic-tac-toe',motorace:'MotoRace',fived:'5D',k3:'K3',wingo:'Win Go',trx:'Trx Win Go'};
 export function centerPanel(d,staff,code){
  const summary=card('Game availability','<div class="availability">'+Object.entries(d.controls).map(([id,on])=>
    '<div><b>'+esc(names[id])+'</b> · '+(on?'Open':'Paused')+
@@ -34,4 +25,10 @@ export function centerPanel(d,staff,code){
    card('Private in-app message',form('notify',address+'<label>Message<textarea required name="reason" minlength="3" maxlength="240"></textarea></label>','Send notification'))+
    card('Referral reviews',list(d.queue,r=>'<small>'+when(r.submitted)+'</small><p>New player · '+esc(r.member)+'</p><p>Inviter · '+esc(r.sponsor)+'</p>'+
      form('decline',hidden('code',r.member)+reason()+'<div class="row">'+(r.qualified?'<button value="approve">Approve 25 promo points</button>':'Awaiting skill win')+'<button value="decline">Decline</button></div>')));
+}
+
+export function hundredths(raw){
+ if(typeof raw!=='string'||!/^\d{1,11}(?:\.\d{1,2})?$/.test(raw))throw new Error('Use up to two decimal places.');
+ const [whole,part='']=raw.split('.');
+ return Number(whole)*100+Number(part.padEnd(2,'0'));
 }

@@ -1,0 +1,119 @@
+// No network, account credentials, balance changes or persistent score authority in the arcade.
+export const range = (n) => Array.from({ length: n }, (_, i) => i);
+export const rand = (n) => Math.floor(Math.random() * n);
+export function shuffle(a) {
+  for (let i = a.length - 1; i; i--) {
+    const j = rand(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+export function mount(g, ctx) {
+  const { stage, controls, stats, msg, beep, help, tag } = ctx,
+    life = new AbortController(),
+    { signal } = life;
+  stage.replaceChildren();
+  controls.replaceChildren();
+  stage.classList.add('extended');
+  msg('Loading…');
+  stats();
+  tag.textContent = 'FREE ARCADE';
+  const el = (type, parent, text = '', cl = '') => {
+    let e = document.createElement(type);
+    e.className = cl;
+    e.textContent = text;
+    parent.append(e);
+    return e;
+  };
+  const on = (target, event, fn) =>
+    target.addEventListener(event, fn, { signal });
+  let done = false;
+  function end(text) {
+    if (done || signal.aborted) return;
+    done = true;
+    ctx.logRound?.(text);
+    msg(text);
+    el('div', stage, text, 'result').setAttribute('role', 'status');
+    controls.replaceChildren();
+    const b = el('button', controls, 'Play again', 'primary');
+    b.onclick = () => document.getElementById('restart').click();
+    beep();
+  }
+  function button(title, fn, cl = '') {
+    let b = el('button', controls, title, cl);
+    b.onclick = () => {
+      if (!done && !signal.aborted) {
+        beep();
+        fn(b);
+      }
+    };
+    return b;
+  }
+  function grid(w, items, tap, styles = () => '', parent = stage) {
+    parent.replaceChildren();
+    let board = el('div', parent, '', 'matrix cols' + w);
+    items.forEach((v, i) => {
+      let b = el('button', board, v, styles(i, v));
+      b.setAttribute(
+        'aria-label',
+        'Row ' +
+          (1 + Math.floor(i / w)) +
+          ', column ' +
+          ((i % w) + 1) +
+          ' ' +
+          (v || 'empty'),
+      );
+      b.onclick = () => {
+        if (!done && !signal.aborted) {
+          beep();
+          tap(i);
+        }
+      };
+    });
+    return board;
+  }
+  function intro(t, h) {
+    tag.textContent = t;
+    help.textContent = h;
+    msg(h);
+  }
+  const n = g.number;
+  const pack =
+    n > 60 ? import('./club.mjs') : n === 19 || n >= 53
+      ? import('./sports.mjs')
+      : n <= 25
+        ? import('./table.mjs')
+        : n <= 35 || n === 43 || n === 52
+          ? import('./logic.mjs')
+          : import('./motion.mjs');
+  pack
+    .then((m) => {
+      if (!signal.aborted)
+        return m.play(n, {
+          ...ctx,
+          on,
+          signal,
+          el,
+          button,
+          end,
+          grid,
+          intro,
+          stopped: () => signal.aborted || done,
+        });
+    })
+    .catch(() => {
+      if (!signal.aborted) {
+        // Browsers can cache a failed module import until the next navigation.
+        // The URL fragment restores this game without contacting the account app.
+        stage.replaceChildren();
+        controls.replaceChildren();
+        msg('Game unavailable. Reconnect to reload this game.');
+        const reload = button('Reload game', () => location.reload(), 'primary');
+        const connection = () => { reload.disabled = !navigator.onLine; };
+        on(window, 'online', connection);
+        on(window, 'offline', connection);
+        connection();
+      }
+    });
+  return () => life.abort();
+}

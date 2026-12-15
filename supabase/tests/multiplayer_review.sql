@@ -5,7 +5,7 @@ do $scenario$
 declare
  a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); f uuid:=gen_random_uuid();
  sa uuid:=gen_random_uuid(); sb uuid:=gen_random_uuid(); sf uuid:=gen_random_uuid();
- ca text; cb text; cf text; pa jsonb; pb jsonb; r jsonb; rid uuid; req uuid;
+ ca text; cb text; cf text; pa jsonb; pb jsonb; r jsonb; rid uuid; req uuid; legacy_op uuid:=gen_random_uuid();
  steps int[]:=array[1,4,2,5,3]; start_at timestamptz; challenge_id uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at,is_anonymous)
@@ -44,8 +44,13 @@ begin
  if r#>>'{current,guestPick}' is not null then raise exception 'Revealed early'; end if;
  r:=public.practice_challenge('pick',gen_random_uuid(),jsonb_build_object('id',challenge_id,'pick',9));
  if r#>>'{current,winner}' is distinct from 'draw' then raise exception 'Expected a draw'; end if;
- pa:=public.practice_hub('convert',gen_random_uuid(),'{"amount":10000}');
- req:=(pa#>>'{requests,0,id}')::uuid;
+ -- Historical hold fixture only; this entire transaction rolls back.
+ execute 'reset role';
+ perform aurum.once_only(a,legacy_op,'convert','{"amount":10000}');
+ insert into aurum.requests(owner_id,amount,status) values(a,10000,'pending') returning id into req;
+ insert into aurum.events(request_id,actor,status,note) values(req,a,'pending','Historical fixture');
+ perform aurum.post(a,legacy_op,'hold','Historical fixture',-10000);
+ execute 'set local role authenticated';
  perform set_config('request.jwt.claims',cb,true);
  begin
    perform public.practice_hub('cancel',gen_random_uuid(),jsonb_build_object('id',req));
