@@ -234,13 +234,14 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
     count.textContent=visible.length+' games';
     grid.replaceChildren(...visible.map(g=>{
-      const card=document.createElement(member?'a':'button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
+      const local=member||g.number>7;
+      const card=document.createElement(local?'a':'button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
       card.className='guest-card';
-      if(member){card.href='/arcade/#game='+g.id;card.target='_blank';card.rel='noopener';}
+      if(local){card.href='/arcade/#game='+g.id;if(member){card.target='_blank';card.rel='noopener';}}
       else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
       image.src='/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
       image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
-      name.textContent=g.name;detail.textContent=g.cat+' · '+(member?'Open game':'Sign in to play');
+      name.textContent=g.name;detail.textContent=g.cat+' · '+(local?'Play free':'Sign in to play');
       card.append(image,name,detail);
       return card;
     }));
