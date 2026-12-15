@@ -1,5 +1,5 @@
 import { range, rand } from './engine.mjs';
-import {racerTilt,roadPhase} from './neo-motion.mjs';
+import {racerTilt,roadPhase,impactSpecks,ballTrail} from './neo-motion.mjs';
 const gold = '#f3c85e',
   mint = '#36d6ac',
   red = '#ff637e',
@@ -359,6 +359,18 @@ export function play(n, c) {
         bat = 180,
         ai = 180,
         opp = 0;
+      const calm=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+      const trail=[],impacts=[];
+      const wall=g.createLinearGradient(0,0,0,360);
+      wall.addColorStop(0,'#1b2847');wall.addColorStop(.58,'#112437');wall.addColorStop(1,'#091722');
+      const ballGlow=g.createRadialGradient(-2,-3,0,0,0,9);
+      ballGlow.addColorStop(0,'#ffffff');ballGlow.addColorStop(.57,'#fff1c4');ballGlow.addColorStop(1,'#efba65');
+      const burst=(u,v,color)=>{
+        if(calm())return;
+        impacts.push({x:u,y:v,t:a.t,color});
+        if(impacts.length>8)impacts.shift();
+      };
+      const brickPalette=[['#43d5c4','#11696d'],['#fb9b81','#994656'],['#f5d17e','#a77b32'],['#78bbf5','#365b9b']];
       if (pong) {
         control('↑');
         control('↓');
@@ -368,6 +380,7 @@ export function play(n, c) {
         20 + 21 * Math.floor(i / 8),
       ]);
       const serve = () => {
+        trail.length=0;impacts.length=0;
         x = 180;
         y = 190;
         vx = pong ? -3.4 : 2.1;
@@ -376,6 +389,9 @@ export function play(n, c) {
       serve();
       return {
         step() {
+          if(!calm()){trail.push([x,y]);if(trail.length>5)trail.shift();}
+          else trail.length=0;
+          while(impacts.length&&a.t-impacts[0].t>=18)impacts.shift();
           x += vx;
           y += vy;
           if (pong) {
@@ -388,6 +404,7 @@ export function play(n, c) {
             ) {
               vy = (y - (vx < 0 ? bat : ai)) * 0.12;
               vx *= -1.045;
+              burst(x,y,'#fff1c4');
               beep();
             }
             if (x < 0 || x > 360) {
@@ -405,11 +422,13 @@ export function play(n, c) {
             if (vy > 0 && y > 323 && y < 336 && Math.abs(x - bat) < 41) {
               vy = -Math.abs(vy);
               vx = (x - bat) * 0.11;
+              burst(x,y,'#74e5d4');
             }
             let j = items.findIndex(
               ([u, v]) => x >= u - 4 && x <= u + 45 && y >= v - 6 && y < v + 22,
             );
             if (j >= 0) {
+              burst(items[j][0]+20,items[j][1]+8,brickPalette[Math.floor(items[j][1]/21)]?.[0]||'#f5d17e');
               items.splice(j, 1);
               vy *= -1;
               s += 10;
@@ -424,17 +443,29 @@ export function play(n, c) {
           }
         },
         draw() {
-          if (pong) {
-            line(180, 0, 180, 360, 2, ink);
-            rect(10, bat - 34, 10, 68, mint);
-            rect(340, ai - 34, 10, 68, red);
-          } else {
-            items.forEach(([u, v]) =>
-              rect(u, v, 40, 16, [mint, red, gold, sky][Math.floor(v / 21)]),
-            );
-            rect(bat - 36, 330, 72, 10, mint);
+          rect(0,0,360,360,wall);
+          // Fixed geometry; no animation can alter the existing hit regions.
+          g.save();g.strokeStyle='#a3c8dc24';g.lineWidth=1;g.strokeRect(3,3,354,354);g.restore();
+          if(pong){
+            for(let k=6;k<360;k+=16)line(180,k,180,k+7,1,'#9bbdca54');
+            g.save();g.strokeStyle='#a3c8dc35';g.beginPath();g.arc(180,180,32,0,Math.PI*2);g.stroke();g.restore();
+            rect(10,bat-34,10,68,'#156e76');rect(11,bat-32,8,64,'#74e5d4');
+            rect(340,ai-34,10,68,'#97415c');rect(341,ai-32,8,64,'#ffa18c');
+          }else{
+            items.forEach(([u,v])=>{
+              const [top,base]=brickPalette[Math.floor(v/21)]||brickPalette[0];
+              rect(u,v+2,40,14,base);rect(u+1,v,38,12,top);
+              rect(u+3,v+1,34,2,'#ffffff55');
+              rect(u+3,v+12,34,2,'#00000025');
+            });
+            rect(bat-36,330,72,10,'#11696d');rect(bat-35,330,70,6,'#74e5d4');
+            rect(bat-30,331,60,2,'#e0fff299');
           }
-          circle(x, y, 7, white);
+          g.save();
+          for(const p of ballTrail(trail,calm())){g.globalAlpha=p.alpha;circle(p.x,p.y,p.r,'#fff1c4');}
+          for(const hit of impacts){for(const p of impactSpecks(hit.x,hit.y,a.t-hit.t,calm())){g.globalAlpha=p.alpha;circle(p.x,p.y,p.r,hit.color);}}
+          g.restore();
+          g.save();g.translate(x,y);circle(0,0,7,ballGlow);circle(-2,-3,1.8,'#ffffffc9');g.restore();
         },
       };
     }
@@ -873,7 +904,7 @@ export function play(n, c) {
       180 + (n === 49 ? 0 : 92 * Math.sin(u / 175) + 24 * Math.cos(u / 71));
     const reduced=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
     const asphalt=g.createLinearGradient(0,0,0,360);
-    asphalt.addColorStop(0,'#26213c');asphalt.addColorStop(1,'#171522');
+    asphalt.addColorStop(0,'#343d45');asphalt.addColorStop(1,'#242c34');
     let raceFinished=false;
     const finishRace=(score,text)=>{
       raceFinished=true;finish(score,text);
@@ -940,18 +971,29 @@ export function play(n, c) {
       },
       draw() {
         const calm=reduced();
-        rect(0,0,360,360,'#101b26');
-        // Separate scrolling shoulder and road layers; no random calls in draw().
-        for(let j=0;j<360;j+=12){
+        rect(0,0,360,360,'#193b35');
+        // Independent roadside scenery inspired by the observed pavement/trees.
+        // Scenery positions are derived from distance; no RNG or gameplay changes.
+        for(let j=0;j<360;j+=6){
           const mid=road(distance+y-j);
-          if(roadPhase(distance*.48,j,72)<24){
-            rect(mid-116,j,5,10,'#4fb4ff38');rect(mid+111,j,5,10,'#f3c85e38');
+          rect(mid-110,j,16,6,'#73827e');rect(mid+94,j,16,6,'#73827e');
+          if(roadPhase(distance,j,24)<1.5){
+            rect(mid-110,j,16,1,'#bac5be66');rect(mid+94,j,16,1,'#bac5be66');
+          }
+        }
+        for(let i=0;i<5;i++){
+          const sy=roadPhase(distance*.7,i*76,360),mid=road(distance+y-sy);
+          for(const side of [-1,1]){
+            const u=mid+side*126;
+            circle(u+2,sy+5,11,'#0c2424a6');
+            rect(u-2,sy-4,4,15,'#71593b');
+            circle(u,sy-5,10,'#337a5c');circle(u-3,sy-8,6,'#6cba76');
           }
         }
         for (let j = 0; j < 360; j += 4) {
           const u = road(distance + y - j);
           rect(u - 92, j, 184, 4, asphalt);
-          const curb=roadPhase(distance,j,32)<16?'#f3c85e':'#e7e1ef';
+          const curb=roadPhase(distance,j,32)<16?'#e16b60':'#e7e8df';
           rect(u - 94, j, 4, 4, curb);
           rect(u + 90, j, 4, 4, curb);
           if (roadPhase(distance,j,40)<18)

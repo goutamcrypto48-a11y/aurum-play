@@ -87,3 +87,33 @@ export function roadPhase(distance,y,period=40){
   if(![distance,y,period].every(Number.isFinite)||period<=0)return 0;
   return ((y-distance)%period+period)%period;
 }
+
+
+// Bounded, deterministic visual feedback for existing local skill games.
+// All coordinates are presentation-only; the simulation never reads these.
+export function impactSpecks(x,y,age,reduced=false){
+  if(reduced||![x,y,age].every(Number.isFinite)||age<0||age>=18)return [];
+  const t=age/18,alpha=(1-t)*.85;
+  return Array.from({length:6},(_,i)=>{
+    const angle=i*Math.PI/3+.23;
+    const radius=3+20*(1-(1-t)*(1-t));
+    return {x:x+Math.cos(angle)*radius,y:y+Math.sin(angle)*radius,r:1.2+1.6*(1-t),alpha};
+  });
+}
+export function ballTrail(samples,reduced=false){
+  if(reduced||!Array.isArray(samples))return [];
+  return samples.slice(-5).filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).map(([x,y],i)=>({x,y,r:2.6+i*.64,alpha:.07+i*.055}));
+}
+export function mineCellAppearance(value){
+  if(value==='✹')return 'mine-hit';
+  if(value==='⚑')return 'mine-flag';
+  if(value==='·')return 'mine-clear';
+  return Number.isInteger(value)&&value>=1&&value<=8?'mine-number-'+value:'mine-covered';
+}
+// Original supplied Windward illustration (07_Sprites_And_Game_Assets/objects/tide-choir.svg).
+// SVG geometry only; not a captured reference game asset.
+export const reefFishArt='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path fill="#57e7d6" d="M9 55Q36 7 74 44L97 26 93 71 72 60Q39 93 9 55Z"/><path d="M31 39Q44 57 31 70M47 36Q61 50 45 72M56 38Q72 56 56 68" fill="none" stroke="#125167" stroke-width="5"/><circle cx="21" cy="51" r="4" fill="#0b2435"/><path fill="#ffce79" d="M37 32L63 16 61 36Z"/></svg>';
+export function reefSwimClass(x,dir){
+  const at=Number.isFinite(x)?Math.round(Math.min(100,Math.max(0,x))):0;
+  return 'swim'+at+' reef-swimmer '+(dir<0?'reef-left':'reef-right');
+}

@@ -440,3 +440,39 @@ body .memory-card .card-side>small{font-size:clamp(.48rem,1.4vw,.7rem);letter-sp
 body .memory-card.matched{opacity:1}
 body.reference-arcade.in-game .memory-board{gap:8px;max-width:410px;padding:9px;border-radius:13px;background:#092b35;border:1px solid #74c8bb38}
 @media(max-width:500px){body.reference-arcade.in-game main{padding:12px 10px 24px}body.reference-arcade.in-game .play-surface{padding:12px}body.reference-arcade.in-game .stage-memory{padding:9px;min-height:0}body.reference-arcade.in-game .memory-board{padding:6px;gap:6px}}
+
+
+/* Interior v3: independent skill-game surfaces based on observed grid, road,
+   and underwater visual motifs. All state and collision geometry remain native. */
+body.reference-arcade.in-game .stage:is(.stage-brick-breaker,.stage-pong,.stage-traffic-racer,.stage-kart-racing,.stage-drift-challenge){background:#111c26;border:1px solid #465760;padding:clamp(8px,2.4vw,20px)}
+body.reference-arcade.in-game .stage:is(.stage-brick-breaker,.stage-pong,.stage-traffic-racer,.stage-kart-racing,.stage-drift-challenge) canvas{max-width:520px;width:100%;border:1px solid #90b5be42;border-radius:14px;box-shadow:0 8px 22px #07101680}
+body.reference-arcade.in-game .stage-minesweeper{background:radial-gradient(ellipse at top,#27475c,#112b3e 80%);border:1px solid #587080;padding:clamp(8px,2vw,18px)}
+body.reference-arcade.in-game .mine-board{width:min(100%,440px);gap:clamp(3px,1vw,6px);padding:clamp(6px,1.5vw,12px);background:#0c2031;border:1px solid #7695a45c;border-radius:13px;box-shadow:inset 0 0 0 2px #1d4159}
+body.reference-arcade.in-game .mine-board button{min-height:0;aspect-ratio:1;border-radius:7px;font-size:clamp(.75rem,3.3vw,1.45rem);line-height:1;box-shadow:none}
+body.reference-arcade.in-game .mine-board .mine-covered{background:linear-gradient(145deg,#426984,#26465e);border-color:#91b3c450;box-shadow:inset 0 1px 0 #bfd0d840,0 2px 0 #132a3a}
+body.reference-arcade.in-game .mine-board .mine-covered:before{content:"";display:block;width:34%;height:34%;border-radius:3px;transform:rotate(45deg);margin:auto;border:1px solid #9fbfca52;background:#aec7d319}
+body.reference-arcade.in-game .mine-board .mine-clear{background:#172e3e;color:#7597a4;border-color:#3f5b6a}
+body.reference-arcade.in-game .mine-board [class*="mine-number-"]{background:#172e3e;border-color:#4a6878;color:#f4f1e1}
+body.reference-arcade.in-game .mine-board .mine-number-1{color:#8dddf4}
+body.reference-arcade.in-game .mine-board .mine-number-2{color:#a0e3bb}
+body.reference-arcade.in-game .mine-board .mine-number-3{color:#ffa996}
+body.reference-arcade.in-game .mine-board .mine-number-4{color:#e1c0ff}
+body.reference-arcade.in-game .mine-board .mine-flag{background:#755829;border-color:#efd08a;color:#fff4d4}
+body.reference-arcade.in-game .mine-board .mine-hit{background:#7c3e4b;border-color:#ffb7a9;color:#fff1e5}
+body.reference-arcade.in-game .mine-board button:focus-visible{outline:2px solid #ffdf93;outline-offset:1px;z-index:1}
+body.reference-arcade.in-game .mine-board .mine-just-open{animation:mine-uncover .17s ease-out}
+@keyframes mine-uncover{from{opacity:.7;transform:scale(.94)}to{opacity:1;transform:none}}
+body.reference-arcade.in-game .stage-reef-catch{background:#0a2635;border-color:#4c7b81}
+body.reference-arcade.in-game .game-69{background:linear-gradient(155deg,#133f50,#0c2938);border:1px solid #558a8b6e;max-width:520px;padding:10px}
+body.reference-arcade.in-game .club-field .water.reef-scene{height:clamp(180px,49vw,272px);isolation:isolate;background:radial-gradient(ellipse at 24% 0%,#69c9bf4d,transparent 56%),linear-gradient(180deg,#14576f 0%,#103c53 52%,#0b2b3b 81%,#334e48 82%,#203b37 100%);border:1px solid #6aa8b98c;border-radius:13px;box-shadow:inset 0 0 16px #06243780}
+.reef-scene:before{content:"";position:absolute;inset:0 0 18%;pointer-events:none;background:repeating-linear-gradient(118deg,transparent 0 25%,#b4f5db0b 26% 29%,transparent 30% 45%);z-index:0}
+.reef-gate{position:absolute;left:38%;width:24%;top:11%;bottom:12%;border:2px dashed #ffe19b;border-radius:12px;background:#ffd98a19;box-shadow:0 0 12px #ffe6a522;pointer-events:none;z-index:1}
+.reef-gate:before{content:"TIMING ZONE";position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:clamp(8px,2vw,11px);line-height:1;color:#fff1d2;letter-spacing:.05em;font-weight:800}
+.reef-plant{position:absolute;bottom:3%;width:16%;height:31%;border-radius:70% 15% 70% 15%;background:linear-gradient(90deg,#226651,#61b681);transform-origin:bottom center;z-index:0;opacity:.72;pointer-events:none}
+.reef-plant-0{left:2%;transform:rotate(-22deg)}.reef-plant-1{left:15%;height:20%;transform:rotate(21deg)}.reef-plant-2{right:4%;transform:rotate(16deg)}
+body.reference-arcade.in-game .reef-scene .reef-swimmer{width:clamp(53px,18vw,84px);height:clamp(53px,18vw,84px);top:50%;display:grid;place-items:center;z-index:2;pointer-events:none;transform:translate(-50%,-50%)}
+.reef-swimmer svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 3px #06263899)}
+.reef-swimmer.reef-right svg{transform:scaleX(-1)}
+.reef-swimmer.reef-left svg{transform:none}
+@media(prefers-reduced-motion:reduce){body.reference-arcade.in-game .mine-board .mine-just-open{animation:none}}
+@media(max-width:360px){body.reference-arcade.in-game .stage-minesweeper{padding:5px}body.reference-arcade.in-game .mine-board{padding:4px;gap:3px}body.reference-arcade.in-game .mine-board button{border-radius:5px}}

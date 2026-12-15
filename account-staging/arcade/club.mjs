@@ -1,5 +1,5 @@
 import {rand,range,shuffle} from './engine.mjs';
-import {playLocalReveal} from './neo-motion.mjs';
+import {playLocalReveal,reefFishArt,reefSwimClass} from './neo-motion.mjs';
 const suits=['♠','♥','♦','♣'];
 const rank=c=>c%13+1;
 const label=c=>['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][c%13]+suits[Math.floor(c/13)];
@@ -158,17 +158,27 @@ export function play(n,ctx){
  }
  if(n===69){
   intro('REEF CATCH','Tap Cast while the fish crosses the golden centre gate. Ten casts. The fish gets faster after every catch.');
-  const water=face('','water'),fish=el('span',water,'🐟');let x=0,dir=1,t=0,frame;
+  const water=face('','water reef-scene');
+  water.setAttribute('aria-label','Reef Catch playfield, golden centre is the timing gate');
+  const gate=el('div',water,'','reef-gate');gate.setAttribute('aria-hidden','true');
+  for(let i=0;i<3;i++){const plant=el('i',water,'','reef-plant reef-plant-'+i);plant.setAttribute('aria-hidden','true')}
+  const fish=el('span',water,'','reef-swimmer swim0 reef-right');fish.innerHTML=reefFishArt;fish.setAttribute('aria-hidden','true');
+  let x=0,dir=1,t=0,frame,lastClass=fish.className;
   const swim=now=>{
    if(stopped())return;
    if(!document.hidden)x+=Math.min(48,now-(t||now))*(.048+points*.005)*dir;
    t=now;if(x>=100||x<=0)dir=x>=100?-1:1;
-   x=Math.max(0,Math.min(100,x));fish.className='swim'+Math.round(x);
+   x=Math.max(0,Math.min(100,x));const nextClass=reefSwimClass(x,dir);if(nextClass!==lastClass){fish.className=nextClass;lastClass=nextClass;}
    frame=requestAnimationFrame(swim);
   };
   frame=requestAnimationFrame(swim);signal.addEventListener('abort',()=>cancelAnimationFrame(frame));
   update(10);
-  button('Cast',()=>{const caught=x>=38&&x<=62;round++;if(caught)points++;update(10);msg(caught?'Caught!':'Missed the gate');if(round===10)done()},'primary');return;
+  button('Cast',()=>{const caught=x>=38&&x<=62;round++;if(caught)points++;update(10);msg(caught?'Caught!':'Missed the gate');
+   if(caught&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&typeof gate.animate==='function'){
+    gate.getAnimations?.().forEach(a=>a.cancel());
+    gate.animate([{opacity:1},{opacity:.55},{opacity:1}],{duration:260,easing:'ease-out'});
+   }
+   if(round===10)done()},'primary');return;
  }
  if(n===70){
   intro('REEL MATCH','Tap a reel to hold it. Spin the others. Match three identical gems in eight spins. A match resets all reels.');

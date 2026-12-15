@@ -1,4 +1,5 @@
 import { range, rand, shuffle } from './engine.mjs';
+import {mineCellAppearance} from './neo-motion.mjs';
 export const adjacent = (i, j, w) =>
   Math.abs((i % w) - (j % w)) +
     Math.abs(Math.floor(i / w) - Math.floor(j / w)) ===
@@ -212,6 +213,7 @@ export function play(n, c) {
       flags = new Set(),
       open = new Set(),
       flag = false;
+    let previousOpen=new Set();
     let around = (i) =>
       range(64).filter(
         (j) =>
@@ -226,8 +228,9 @@ export function play(n, c) {
       b.setAttribute('aria-pressed', String(flag));
     });
     function draw(lost = false) {
+      const focused=Array.from(stage.querySelectorAll('.matrix button')).indexOf(document.activeElement);
       stats(['Safe', open.size + '/54'], ['Flags', flags.size]);
-      grid(
+      const board=grid(
         8,
         range(64).map((i) =>
           lost && mines.has(i)
@@ -260,8 +263,17 @@ export function play(n, c) {
           }
           draw();
         },
-        (i) => (open.has(i) ? 'fixed' : flags.has(i) ? 'on' : 'alt'),
+        (i,v) => (open.has(i) ? 'fixed' : flags.has(i) ? 'on' : 'alt')+' '+mineCellAppearance(v)+(open.has(i)&&!previousOpen.has(i)?' mine-just-open':''),
       );
+      board.classList.add('mine-board');
+      board.setAttribute('aria-label','Minesweeper eight by eight puzzle');
+      [...board.children].forEach((cell,i)=>{
+        const v=cell.textContent;
+        const state=v==='✹'?'mine':v==='⚑'?'flagged':v==='·'?'clear':v?v+' adjacent mines':'unexplored';
+        cell.setAttribute('aria-label','Row '+(Math.floor(i/8)+1)+', column '+(i%8+1)+' · '+state);
+      });
+      previousOpen=new Set(open);
+      if(focused>=0&&!lost&&open.size<54)board.children[focused]?.focus({preventScroll:true});
       if (lost || open.size === 54)
         end(
           lost
