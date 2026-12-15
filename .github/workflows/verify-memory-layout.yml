@@ -1,0 +1,24 @@
+name: Verify memory layout
+on:
+  push:
+    branches: [qa/verify-memory-layout-20261215]
+permissions: {}
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out public source without credentials
+        run: |
+          git init -q
+          git fetch --depth=1 --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Install locked QA dependencies
+        run: npm --prefix qa ci --ignore-scripts --no-audit --no-fund
+      - name: Verify the production sources and browser interaction
+        run: |
+          node --version
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          test -n "$CHROMIUM_PATH"
+          node --test qa/surfaces.test.mjs
+          npm run verify
