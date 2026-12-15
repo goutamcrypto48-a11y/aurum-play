@@ -1,3 +1,4 @@
+export {makeCues} from './feedback.mjs';
 export {resetText} from './daily.mjs';
 import {catalog} from './catalog.mjs';
 import {hundredths} from './shared.mjs';

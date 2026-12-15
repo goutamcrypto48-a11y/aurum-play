@@ -222,6 +222,23 @@ function openGuestAuth(name='login',destination){
   $('screen-title').focus();
 }
 // The account hub and guest lobby use the same catalog, art and local search.
+// Keep the two grids independent. Drop old observers on filter changes and
+// member redraws so off-screen artwork never keeps detached cards alive.
+const artObservers=new WeakMap();
+let memberObserver;
+function lazyArt(grid,member){
+ artObservers.get(grid)?.disconnect();
+ if(member)memberObserver?.disconnect();
+ if(!('IntersectionObserver' in window))return null;
+ const watcher=new IntersectionObserver(entries=>{
+   for(const {isIntersecting,target} of entries)if(isIntersecting&&target.isConnected&&grid.contains(target)){
+     watcher.unobserve(target);target.src=target.dataset.src;
+   }
+ },{rootMargin:'160px 0px'});
+ artObservers.set(grid,watcher);
+ if(member)memberObserver=watcher;
+ return watcher;
+}
 const memberLibraryState={category:'All',query:''};
 function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:'All',query:''},member=false}){
   const items=guestCatalog.filter(g=>!arcadeOnly||g.number>7);
@@ -235,13 +252,14 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
     const visible=lobbyPresentation.lobbyQuery(guestCatalog,state.category,state.query,arcadeOnly);
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
     count.textContent=visible.length+' games';
+    const watcher=lazyArt(grid,member);
     grid.replaceChildren(...visible.map(g=>{
       const local=member||g.number>7;
       const card=document.createElement(local?'a':'button'),image=document.createElement('img'),name=document.createElement('strong'),detail=document.createElement('small');
       card.className='guest-card';card.setAttribute('aria-label',g.name+' · '+(local?'Play free':'Sign in to play'));
       if(local){card.href='/arcade/#game='+g.id;if(member){card.target='_blank';card.rel='noopener';}}
       else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
-      image.src=lobbyPresentation.catalogArtPath(g);image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
+      image.dataset.src=lobbyPresentation.catalogArtPath(g);image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
       image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
       const cover=document.createElement('span'),number=document.createElement('span'),meta=document.createElement('span'),copy=document.createElement('span'),play=document.createElement('span'),category=document.createElement('span');
       cover.className='neo-cover';number.className='neo-number';number.textContent=String(g.number).padStart(2,'0');number.setAttribute('aria-hidden','true');
@@ -252,6 +270,9 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
       cover.append(image,number,category);copy.append(name,detail);meta.append(copy,play);card.append(cover,meta);
       return card;
     }));
+    for(const img of grid.querySelectorAll('img[data-src]')){
+      if(watcher)watcher.observe(img);else img.src=img.dataset.src;
+    }
     if(!visible.length){const empty=document.createElement('p');empty.className='library-empty';empty.textContent='No matching games. Try another search or category.';grid.append(empty);}
   }
   filter.replaceChildren(...buttons);
@@ -292,11 +313,20 @@ function initGuestLobby(presentation){
     b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
   });
   presentation.mountReferenceUI(document,catalog,{root:true});
+  window.addEventListener('hashchange',()=>{
+    if(busy||api?.isSignedIn()||$('guest-lobby').hidden)return;
+    const target=lobbyTarget(location.hash,location.search);
+    if(!target||!guestDestination(target,catalog))return;
+    history.replaceState(null,'','/');
+    openGuestAuth('login',target);
+  });
   if(initialReset)openGuestAuth('reset');
   else if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
 }
 
 function signedOut(){
+  memberObserver?.disconnect();memberObserver=null;
+  playerCues?.silence();
   puzzleView=null;
   lastStoreRead=0;
   confirmEmail=undefined;recovery=false;securityOnly=false;
@@ -551,6 +581,7 @@ function navigation(){
   tabs.replaceChildren(...primary,more,menu);restore();
 }
 function draw(){
+  memberObserver?.disconnect();memberObserver=null;
   puzzleView=null;
   $('workspace').hidden=false;
   navigation();
@@ -629,6 +660,7 @@ function draw(){
     e.preventDefault();
     const fields=Object.fromEntries(new FormData(form));
     let action=e.submitter?.value||form.dataset.act;
+    if((action==='play'||action==='timer_end')&&soundReady())(playerCues??=practice.makeCues()).unlock();
     if(action==='play'&&Number(fields.seconds)>0)action='timer_start';
     else if(action==='play')delete fields.seconds;
     run(async()=>{
@@ -768,17 +800,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!staff)si
 setInterval(()=>{if(!live||watchKey)pollChallenge();},6500);
 setInterval(()=>{if(!staff&&['Challenges','Friends','Inbox'].includes(tab))signal();},30000);
 window.addEventListener('online',pollChallenge);
-let audio;
-function playTone(won){
-  try{
-    audio??=new AudioContext();
-    const osc=audio.createOscillator(),volume=audio.createGain(),start=audio.currentTime;
-    osc.type='sine';osc.frequency.value=won?525:330;
-    osc.frequency.setValueAtTime(won?785:294,start+.08);
-    volume.gain.setValueAtTime(.045,start);volume.gain.exponentialRampToValueAtTime(.0001,start+.25);
-    osc.connect(volume).connect(audio.destination);osc.start(start);osc.stop(start+.26);
-  }catch{} // Browser audio policies can prevent playback.
+let playerCues;
+function soundReady(){
+  return !staff&&practice&&profile.elements.sound_enabled.checked&&!document.hidden;
 }
+function playTone(won){
+  if(soundReady())(playerCues??=practice.makeCues()).play(won?'finish':'retry');
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)playerCues?.silence()});
 function clock(el,expires,buttons){
   if(!el)return;
   const seconds=Math.max(0,Math.ceil((Date.parse(expires)-api.serverTime())/1000));
@@ -843,13 +872,31 @@ function renderRoom(){
   document.querySelector('#room-invite').textContent=room.invite?'Invitation code: '+room.invite:'';
   document.querySelector('#room-state').textContent=room.status==='waiting'?'Waiting for your friend. You are X.':room.status==='active'?(turn?'Your turn ('+room.mark+')':'Friend’s turn. You are '+room.mark):room.status==='finished'?(room.winner==='draw'?'Draw.':room.winner===room.mark?'You won.':'Your friend won.'):'Room closed.';
   document.querySelector('#room-cancel').disabled=roomBusy||!open;
+  const old=Array.from(roomBoard.children,b=>b.dataset.mark);
   roomBoard.replaceChildren(...Array.from(room.board,(mark,index)=>{const b=document.createElement('button');b.type='button';b.dataset.mark=mark;b.textContent=mark==='.'?'—':mark;b.setAttribute('aria-label','Cell '+(index+1)+(mark==='.'?', empty':', '+mark));b.disabled=roomBusy||!turn||mark!=='.';b.addEventListener('click',()=>roomRun('move',{roomId:room.id,cell:index+1,revision:room.revision}));return b;}));
+  if(!roomBusy&&old.length===9&&!document.body.classList.contains('reduced')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    Array.from(roomBoard.children).forEach((b,i)=>{
+      if(old[i]==='.'&&b.dataset.mark!=='.')b.animate?.([{transform:'scale(.88)',opacity:.55},{transform:'scale(1.04)',offset:.66},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'});
+    });
+  }
   countdown();
 }
 async function roomRun(action,args={},quiet=false){
   if(roomBusy||!api?.isSignedIn())return;
   const epoch=roomEpoch;roomBusy=true;roomError.textContent='';renderRoom();
-  try{const next=await api.roomAction(action,args);if(epoch===roomEpoch&&api.isSignedIn()){room=next;if(action==='move'||action==='cancel')refresh();}}
+  if(action==='move'&&soundReady())(playerCues??=practice.makeCues()).unlock();
+  try{
+    const next=await api.roomAction(action,args);
+    if(epoch===roomEpoch&&api.isSignedIn()){
+      const prev=room;
+      room=next;
+      if(!roomPanel.hidden&&prev?.id===next.id&&prev.board!==next.board&&soundReady()){
+        const cue=next.status!=='finished'?'tile':next.winner==='draw'?'round':next.winner===next.mark?'finish':'retry';
+        (playerCues??=practice.makeCues()).play(cue,'Board');
+      }
+      if(action==='move'||action==='cancel')refresh();
+    }
+  }
   catch(error){if(epoch===roomEpoch){if(!api.isSignedIn())signedOut();else if(!quiet)roomError.textContent=error.message+' Refresh before retrying.';}}
   finally{roomBusy=false;if(epoch===roomEpoch)renderRoom();}
 }

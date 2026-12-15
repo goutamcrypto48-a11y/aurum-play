@@ -525,3 +525,30 @@ body.reference-arcade:not(.in-game) .game-card:focus-visible{outline:3px solid #
 @media(prefers-reduced-motion:reduce){
  body.reference-arcade:not(.in-game) .game-card{transition:none!important;transform:none!important}
 }
+
+/* Use the category as a visual cue without changing the colors of playable pieces. */
+#game{--glint:#edce83;--tint:#513f2352;--rail:#95743f}
+#game:is([data-category="Board"],[data-category="Puzzle"],[data-category="Memory"]){--glint:#7fe5cf;--tint:#176a6052;--rail:#44887e}
+#game:is([data-category="Skill"],[data-category="Brain"],[data-category="Two player"]){--glint:#c8afff;--tint:#55448b61;--rail:#7865a8}
+#game:is([data-category="Sports"],[data-category="Fishing"]){--glint:#8dd9ff;--tint:#215f925e;--rail:#427aa4}
+#game:is([data-category="Arcade"],[data-category="Racing"],[data-category="Action"]){--glint:#ffab86;--tint:#8e38213d;--rail:#a75f45}
+body.reference-arcade.in-game #game .play-surface{
+ background:radial-gradient(ellipse at 8% 0%,var(--tint),transparent 58%),linear-gradient(162deg,#242430,#1a1a20 75%);
+ border-color:var(--rail);box-shadow:inset 0 1px #ffffff18,0 10px 32px #0003;
+}
+#game #game-kicker,#game #game-tag,#game #stats b{color:var(--glint)}
+#game #stats>div{background:#10131cc4;border:1px solid #ffffff26;box-shadow:inset 0 1px 2px #0002}
+#game #stats b{display:inline-block;font-variant-numeric:tabular-nums}
+#game .game-title img{box-shadow:0 2px 13px #0005;outline:1px solid #ffffff23}
+#game .side-card>img{border-radius:12px;outline:1px solid #ffffff18}
+#game #stage .result{color:var(--glint);background:linear-gradient(115deg,var(--tint),#15161b),#14151a;border:1px solid var(--rail);box-shadow:0 6px 26px #0004}
+#game #controls button:focus-visible,#game #stage button:focus-visible{outline:3px solid var(--glint);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ #game #stage .result{animation:round-arrive .24s cubic-bezier(.16,.75,.26,1)}
+ #game #controls button:not(:disabled),#game .dock button{transition:box-shadow .12s,filter .12s,transform .12s}
+ #game #controls button:not(:disabled):active,#game .dock button:active{transform:scale(.97);filter:brightness(1.12)}
+ #game .matrix button:enabled:active{box-shadow:inset 0 0 0 2px var(--glint)}
+ @keyframes round-arrive{from{opacity:.15;filter:brightness(1.32)}to{opacity:1;filter:brightness(1)}}
+}
+@media(hover:hover){#game #controls button:not(:disabled):hover,#game .dock button:hover{box-shadow:0 0 0 2px var(--rail)}}
+@media(prefers-reduced-motion:reduce){#game *,#game *::before,#game *::after{transition:none!important;animation:none!important}}
