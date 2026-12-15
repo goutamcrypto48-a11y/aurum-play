@@ -1,6 +1,6 @@
 // Adapted from GameCoin Gateway cd4334a (src/lib/coins.ts and src/routes/index.tsx).
 // Never use a device id, query-string payee or client-supplied player.
-import {esc,card} from './shared.mjs';
+import {esc,card,externalQrCheckout} from './shared.mjs';
 import {quantity,paymentState} from './payments.mjs';
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const amount=n=>'₹'+n.toLocaleString('en-IN');
@@ -33,7 +33,7 @@ export function showUpi(root,snapshot,selected,send,back){
  const coins=o?.coins??selected,waiting=o?.state==='pending'&&!o.received;
  const link=waiting&&enabled?buildUpiLink(o):null;
  const policy='Submitting a UTR does not issue coins. Coins appear only after the receiving payment is checked and approved.';
- const note='<p role="status" class="pay-note">UPI checkout is unavailable. Do not send money.</p>';
+ const note='<p role="status" class="pay-note">Checkout temporarily unavailable internally.</p>'+externalQrCheckout();
  let body='<div class="metrics"><div><small>Purchased coins</small><strong>'+coins.toLocaleString('en-IN')+'</strong></div>'+
   '<div><small>Order total</small><strong>'+amount(coins)+'</strong></div></div>';
  if(o)body+='<p class="upi-id">Order '+esc(o.id)+'</p>';
