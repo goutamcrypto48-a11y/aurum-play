@@ -275,7 +275,7 @@ test('signup and recovery links bind to the requesting browser, strip query and 
    }
    if(signup)await field(p,'display_name','Test Player');
    await click(p,signup?'Get verification code':'Get reset code');
-   await visible(p,'Open its link');
+   await visible(p,'Enter the email code here');
    const [redirect,body]=issued.at(-1);
    assert.equal(redirect,player+'/');assert.equal(body.code_challenge_method,'s256');
    const callback=redirect+'?code='+code;
@@ -692,4 +692,22 @@ test('free release covers six solo games, server credit and two-player finish',a
  await b.locator('#room-refresh').click();await visible(b,'Your friend won');
  assert.equal(await b.locator('#room-board button:enabled').count(),0);
  await viewport(a);await viewport(b);assert.deepEqual(errors,[]);
+});
+
+test('rejected simulated staff factor keeps all staff and reporting screens closed',async t=>{
+ const p=await open('super',390,true);
+ t.after(()=>p.close());
+ const restricted=[];
+ p.on('request',r=>{
+   const path=new URL(r.url()).pathname;
+   if(path.includes('/rest/v1/rpc/')&&!path.endsWith('practice_staff_eligible'))restricted.push(path);
+ });
+ await p.route('**/factors/*/verify',r=>r.fulfill({status:400,json:{message:'TEST ONLY'},headers:{'Access-Control-Allow-Origin':staff}}));
+ await field(p,'email','staff@example.invalid');await field(p,'password','synthetic password');
+ await p.locator('#login button[type=submit]').click();
+ await field(p,'code','000000');await click(p,'Verify');
+ await visible(p,'Invalid or expired authenticator code');
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.equal(await p.locator('#content').innerText(),'');
+ assert.deepEqual(restricted,[]);
 });
