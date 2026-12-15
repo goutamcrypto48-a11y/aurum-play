@@ -239,7 +239,7 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
       card.className='guest-card';
       if(local){card.href='/arcade/#game='+g.id;if(member){card.target='_blank';card.rel='noopener';}}
       else {card.type='button';card.dataset.guestTarget='game:'+g.id;card.onclick=()=>openGuestAuth('login',card.dataset.guestTarget);}
-      image.src='/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
+      image.src=['memory','merge','slide','connect','pattern','reaction','target','word'].includes(g.id)?'/art/neo-skill.svg#'+g.id:'/art/'+g.cover+(g.vector?'.svg':'.webp');image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
       image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
       name.textContent=g.name;detail.textContent=g.cat+' · '+(local?'Play free':'Sign in to play');
       card.append(image,name,detail);
