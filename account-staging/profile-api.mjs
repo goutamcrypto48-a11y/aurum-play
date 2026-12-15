@@ -2,7 +2,9 @@
 import {subscribe} from './live.mjs';
 export const STAGING_ORIGIN = 'https://xjhikjtwxucpzewlferh.supabase.co';
 export const PUBLIC_ORIGIN = 'https://aurum-play.vercel.app';
-export function emailRedirectOrigin(origin){
+export const ADMIN_ORIGIN='https://aurum-play-admin.vercel.app';
+export function emailRedirectOrigin(origin,kind='signup'){
+  if(kind==='recover'&&origin===ADMIN_ORIGIN)return origin;
   if(origin===undefined)return null;
   if(origin===PUBLIC_ORIGIN||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))return origin;
   throw new Error('Open the public Aurum Play website to register or reset your password: '+PUBLIC_ORIGIN);
@@ -34,6 +36,9 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     const serverTime=Date.parse(response.headers?.get?.('date'));
     if(Number.isFinite(serverTime))offset=serverTime+500-clock();
     if(response.status===401){throw Object.assign(new Error('Authentication failed or session expired.'),{status:401});}
+    if(!response.ok && response.status!==429 && path.endsWith('/verify')){
+      throw new Error(path.includes('/factors/')?'Invalid or expired authenticator code. Try the current six digits.':'Invalid or expired email code. Use the latest code or request another email.');
+    }
     if(!response.ok){throw Object.assign(new Error(response.status===429?'Too many requests. Please try later.':'Account request could not be completed.'),{status:response.status});}
     if(response.status===204)return null;
     try{return await response.json();}catch{throw new Error('Invalid account service response.');}
@@ -108,7 +113,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     return proof;
   }
   async function emailRequest(kind,body){
-    const origin=emailRedirectOrigin(globalThis.location?.origin);
+    const origin=emailRedirectOrigin(globalThis.location?.origin,kind);
     const path='/auth/v1/'+kind;
     if(!origin){
       return request(path,{method:'POST',body});
@@ -125,7 +130,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   async function exchangeEmailLink(code){
     clear();
     const proof=pendingProof(),attempt=generation;
-    if(!proof||typeof code!=='string'||!/^[-_a-zA-Z0-9.]{16,512}$/.test(code))
+    if(!proof||(globalThis.location?.origin===ADMIN_ORIGIN&&proof.kind!=='recover')||typeof code!=='string'||!/^[-_a-zA-Z0-9.]{16,512}$/.test(code))
       throw new Error('Open the latest email link in the browser where you requested it.');
     const result=await request('/auth/v1/token?grant_type=pkce',{method:'POST',body:{auth_code:code,code_verifier:proof.verifier}});
     if(pendingProof()?.verifier!==proof.verifier||generation!==attempt)throw new Error('Email request changed.');
@@ -140,12 +145,49 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     await request('/auth/v1/logout?scope=local',{method:'POST',token});
     return 'signup';
   }
-  async function finishRecovery(password){
+  // Recovery credentials never enter the player or staff session.
+  async function beginRecoveryCode(email,code){
+    clear();
+    const attempt=generation;
+    const result=await request('/auth/v1/verify',{method:'POST',body:{email:address(email),token:otp(code),type:'recovery'}});
+    if(generation!==attempt||typeof result?.access_token!=='string'||!result.access_token||
+      !Number.isFinite(result.expires_in)||result.expires_in<=0)throw new Error('Request another recovery code.');
+    forgetProof();
+    recoverySession={token:result.access_token,until:clock()+Math.min(600,result.expires_in)*1000};
+  }
+  function currentRecovery(){
+    if(!recoverySession||recoverySession.until<=clock()){
+      recoverySession=null;throw new Error('Recovery expired. Request a new email.');
+    }
+    return recoverySession;
+  }
+  async function prepareRecovery(){
+    const pending=currentRecovery();
+    const user=await request('/auth/v1/user',{token:pending.token});
+    if(pending!==currentRecovery()||!user?.email_confirmed_at||user.is_anonymous!==false||!uuid.test(user.id))
+      throw new Error('Verified account required.');
+    const verified=(user.factors||[]).filter(f=>f.status==='verified');
+    const factor=verified.find(f=>f.factor_type==='totp');
+    if(verified.length&&!uuid.test(factor?.id))throw new Error('An authenticator is required for recovery.');
+    pending.factor=factor?.id;
+    pending.ready=true;
+    return !!pending.factor;
+  }
+  async function finishRecovery(password,authenticatorCode){
     passwordCheck(password);
     if(!recoverySession||recoverySession.until<=clock()){
       recoverySession=null;throw new Error('Reset link expired. Request a new email.');
     }
-    const {token}=recoverySession;
+    const pending=currentRecovery();
+    if(!pending.ready)await prepareRecovery();
+    let token=pending.token;
+    if(pending.factor){
+      const result=await challenge(pending,pending.factor,authenticatorCode,()=>{
+        if(currentRecovery()!==pending)throw new Error('Recovery cancelled.');
+      });
+      token=result.access_token;
+    }
+    if(currentRecovery()!==pending)throw new Error('Recovery cancelled.');
     recoverySession=null;
     try{await request('/auth/v1/user',{method:'PUT',token,body:{password}});}
     finally{await request('/auth/v1/logout?scope=global',{method:'POST',token});}
@@ -175,7 +217,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   }
   async function enroll(){
     return authenticated(async s=>{
-      const data=await request('/auth/v1/factors',{method:'POST',token:s.token,body:{factor_type:'totp',friendly_name:'Aurum '+crypto.randomUUID().slice(0,6)}});
+      const data=await request('/auth/v1/factors',{method:'POST',token:s.token,body:{factor_type:'totp',issuer:'Aurum Play',friendly_name:'Aurum '+crypto.randomUUID().slice(0,6)}});
       if(!uuid.test(data?.id)||!data?.totp?.secret)throw new Error('Unable to enroll this authenticator.');
       return {id:data.id,secret:data.totp.secret};
     });
@@ -183,15 +225,20 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   async function verifyFactor(id,code){
     if(!uuid.test(id)||!/^\d{6}$/.test(code))throw new Error('Enter your six-digit authenticator code.');
     return authenticated(async s=>{
-      const path='/auth/v1/factors/'+id;
-      const c=await request(path+'/challenge',{method:'POST',token:s.token,body:{}});
-      assertCurrent(s);
-      if(!uuid.test(c?.id))throw new Error('Invalid challenge.');
-      const data=await request(path+'/verify',{method:'POST',token:s.token,body:{challenge_id:c.id,code}});
-      assertCurrent(s);
-      if(!data?.access_token||!Number.isFinite(data.expires_in)||data.expires_in<=0)throw new Error('Verification failed.');
+      const data=await challenge(s,id,code,()=>assertCurrent(s));
       s.token=data.access_token;s.expiresAt=clock()+Math.min(data.expires_in,3600)*1000;
     });
+  }
+  async function challenge(s,id,code,check){
+    if(!uuid.test(id)||!/^\d{6}$/.test(code))throw new Error('Enter your six-digit authenticator code.');
+    const path='/auth/v1/factors/'+id;
+    const c=await request(path+'/challenge',{method:'POST',token:s.token,body:{}});
+    check();
+    if(!uuid.test(c?.id))throw new Error('Invalid challenge.');
+    const data=await request(path+'/verify',{method:'POST',token:s.token,body:{challenge_id:c.id,code}});
+    check();
+    if(typeof data?.access_token!=='string'||!data.access_token||!Number.isFinite(data.expires_in)||data.expires_in<=0)throw new Error('Verification failed.');
+    return data;
   }
   async function hub(action='read',payload={},key=crypto.randomUUID(),scope='player'){
     const path=new Map([['audit','review_coin_purchase'],['upi','practice_upi'],['utr','practice_utr_inquiry'],['oversight','staff_review'],['directory','staff_access'],['payments','practice_payments'],['refund','practice_refunds'],['club','practice_club'],['player','practice_hub'],['staff','staff_hub'],['cup','practice_cup'],['center','practice_center'],['challenge','practice_challenge'],['store','practice_store'],['review','staff_store_report']]).get(scope);
@@ -240,5 +287,5 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(typeof WebSocket!=='function')return;
     stop=subscribe({origin,publishableKey,...s},()=>{if(session===s)refresh();},status);
   }
-  return Object.freeze({serverTime:()=>clock()+offset,initialPreferences:()=>requireSession().initialPreferences,staffEligible,live,exchangeEmailLink,finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  return Object.freeze({serverTime:()=>clock()+offset,initialPreferences:()=>requireSession().initialPreferences,staffEligible,live,exchangeEmailLink,beginRecoveryCode,prepareRecovery,cancelRecovery:()=>{recoverySession=null;},finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }

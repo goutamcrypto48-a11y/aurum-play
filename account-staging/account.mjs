@@ -1,11 +1,12 @@
-import {createProfileApi,PUBLIC_ORIGIN,emailRedirectOrigin} from './profile-api.mjs';
+import {createProfileApi,ADMIN_ORIGIN,PUBLIC_ORIGIN,emailRedirectOrigin} from './profile-api.mjs';
 import {readEmailCallback,hasSignupConsent,matchingPassword,guestDestination,catalogQuery,lobbyTarget} from './auth-input.mjs';
 let render,sections,centerPanel,hundredths;
 const $=id=>document.getElementById(id), staff=document.body.dataset.staff==='true';
 sections=[staff?'Overview':'Home'];
+const initialReset=!staff&&!location.search&&location.hash==='#reset-password';
 const initialLobbyTarget=lobbyTarget(location.hash,location.search,staff);
 let requestedWallet=false,requestedGame=null;
-const callback=readEmailCallback(location.search,initialLobbyTarget?'':location.hash,staff);
+const callback=readEmailCallback(location.search,(initialLobbyTarget||initialReset)?'':location.hash,staff&&location.origin!==ADMIN_ORIGIN);
 let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null,guestAuthMode=null;
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
@@ -278,7 +279,8 @@ function initGuestLobby(catalog){
     field.type=field.type==='password'?'text':'password';
     b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
   });
-  if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
+  if(initialReset)openGuestAuth('reset');
+  else if(initialLobbyTarget&&guestDestination(initialLobbyTarget,catalog))openGuestAuth('login',initialLobbyTarget);
 }
 
 function signedOut(){
@@ -291,7 +293,7 @@ function signedOut(){
   $('content').replaceChildren();$('setup').textContent='';$('setup').hidden=true;
   $('workspace').hidden=$('exit').hidden=$('factor').hidden=true;
   $('intro').hidden=$('access').hidden=false;
-  $('access-options').hidden=staff;
+  $('access-options').hidden=false;
   const previousAuthMode=guestAuthMode;
   mode('login');
   guestAuthMode=previousAuthMode;
@@ -303,6 +305,9 @@ function signedOut(){
   }
 }
 function mode(name){
+  if(name!=='change')api?.cancelRecovery();
+  if(name!=='confirm'){confirmEmail=undefined;recovery=false;}
+  if(name==='login'||name==='reset'||name==='signup')$('change')?.reset();
   for(const id of ['login','signup','reset','confirm','change'])if($(id))$(id).hidden=name!==id;
   $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Enter verification code',change:'Reset your password'})[name];
   document.querySelectorAll('#access [data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
@@ -347,7 +352,30 @@ function showFactor(id,secret){
       show.textContent=value.hidden?'Show setup key':'Hide setup key';
       show.setAttribute('aria-expanded',String(!value.hidden));
     };
-    setup.append('Add Aurum Play in your authenticator app. Choose manual entry and a time-based key. Keep this key private. ',show,value);
+    setup.append('In Google Authenticator, tap + and choose Enter a setup key. Select Time based. Keep this key private. ',show,value);
+    if(staff){
+      const scan=document.createElement('button'),canvas=document.createElement('canvas');
+      scan.type='button';scan.className='secondary';scan.textContent='Show QR code';
+      canvas.hidden=true;canvas.setAttribute('aria-label','Private authenticator setup QR code');
+      scan.onclick=async()=>{
+        if(!canvas.hidden){canvas.hidden=true;canvas.width=0;scan.textContent='Show QR code';return;}
+        scan.disabled=true;
+        try{
+          const {matrix}=await import('./auth-qr.mjs');
+          if(!scan.isConnected||factor!==id)return;
+          const {size,data}=matrix('otpauth://totp/Aurum%20Play:Staff-'+id.slice(0,6)+'?secret='+encodeURIComponent(secret)+'&issuer=Aurum%20Play&digits=6&period=30');
+          const scale=Math.max(3,Math.floor(238/(size+8)));
+          canvas.width=canvas.height=(size+8)*scale;
+          const ctx=canvas.getContext('2d');
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.fillStyle='#000';
+          data.forEach((dark,i)=>{if(dark)ctx.fillRect((i%size+4)*scale,(Math.floor(i/size)+4)*scale,scale,scale);});
+          canvas.hidden=false;scan.textContent='Hide QR code';
+        }catch{message('Use the manual setup key instead.',true);}
+        finally{scan.disabled=false;}
+      };
+      setup.append(' Or scan this QR code on your own phone. ',scan,canvas);
+    }
   }
 }
 async function load(checkedStaff=false){
@@ -433,21 +461,28 @@ for(const id of ['signup','reset'])bind(id,async({email,password,display_name,ac
   const isRecovery=id==='reset';
   if(isRecovery)await api.sendReset(email);else await api.register(email,password,hasSignupConsent(accepted),display_name);
   recovery=isRecovery;confirmEmail=email;
-  $('new-password').hidden=!recovery;
-  for(const name of ['password','again']){
-    const input=$('confirm').elements[name];input.disabled=!recovery;input.required=recovery;
-  }
-  mode('confirm');message('Enter the code sent to your email. No Vercel sign-in or confirmation link is needed when using a code.');
+  mode('confirm');
+  message('If eligible, check your inbox and spam folder. Enter the email code here. If you receive a link during setup, open it in this browser.');
 });
-bind('change',async({password,again})=>{
-  await api.finishRecovery(matchingPassword(password,again));mode('login');message('Password updated. Sign in again.');
+async function resetForm(){
+  const required=await api.prepareRecovery();
+  const input=$('change').elements.authenticator;
+  input.disabled=!required;input.required=required;input.closest('label').hidden=!required;
+  mode('change');message('Choose a new password within ten minutes.'+(required?' Enter your current Google Authenticator code too.':''));
+}
+bind('change',async({password,again,authenticator})=>{
+  await api.finishRecovery(matchingPassword(password,again),authenticator);
+  mode('login');message('Password updated. Sign in again.'+(staff?' Staff authorization and Google Authenticator are still required.':''));
 });
-bind('confirm',async({code,password,again})=>{
+bind('confirm',async({code})=>{
   if(!confirmEmail)throw new Error('Request a new email before entering a code.');
-  const isRecovery=recovery;
-  const user=await api.confirmCode(confirmEmail,code,isRecovery?matchingPassword(password,again):undefined);
+  if(recovery){
+    await api.beginRecoveryCode(confirmEmail,code);
+    return resetForm();
+  }
+  if(staff)throw new Error('Use the player site to register.');
+  const user=await api.confirmCode(confirmEmail,code);
   confirmEmail=undefined;recovery=false;
-  if(isRecovery){mode('login');message('Password updated. Sign in with your new password.');return;}
   if(user.factor){showFactor(user.factor);return;}
   await load();
   message('Account verified. Welcome to Aurum Play.');
@@ -782,8 +817,9 @@ try{
   if(callback.invalid){if(!staff)openGuestAuth('login');message('Invalid or expired email link. Request a new email from this browser.',true);}
   if(callback.code){if(!staff)openGuestAuth('login');await run(async()=>{
     const kind=await api.exchangeEmailLink(callback.code);
-    mode(kind==='recover'?'change':'login');
-    message(kind==='recover'?'Choose a new password within ten minutes.':'Email verified. Sign in with your password.');
+    if(kind==='recover')return resetForm();
+    mode('login');
+    message('Email verified. Sign in with your password.');
   });}
 }catch{$('configuration-note').textContent='Online account services are unavailable. Sign-in is disabled until configuration is verified.';message('Account services are temporarily unavailable.',true);}
 if(!staff&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
