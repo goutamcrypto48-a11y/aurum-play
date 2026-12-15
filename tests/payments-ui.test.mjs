@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   showPayments,
+  checkoutState,
+  checkoutView,
   validateHistory,
   downloadRows,
   quantity,
@@ -79,19 +81,76 @@ test('server proof verification and private payment data stay out of both builds
   }
 });
 
-test('external checkout is visible on player payment pages, unavailable until verified and absent for staff',()=>{
- const root=()=>({innerHTML:'',querySelector(s){return s==='#pay-refresh'||s==='#upi-back'?{}:null;},querySelectorAll(){return [];},scrollIntoView(){}});
- const base={section:'orders',filter:'all',staff:false,enabled:false,rows:[],summary:null};
- for(const query of [{},{section:'usage'},{before:'older'}]){
-  const el=root();showPayments(el,{...base,section:query.section||'orders'},query,()=>{});
-  assert.match(el.innerHTML,/<button class="qr-buy" type="button" disabled[^>]*>Buy Coins via UPI QR<\/button>/);
-  assert.match(el.innerHTML,/Checkout temporarily unavailable internally/);
-  assert.doesNotMatch(el.innerHTML,/lovable\.app|href="upi:|<a class="qr-buy"/);
+const paymentRoot=()=>({
+ innerHTML:'',
+ querySelector(s){return ['#pay-refresh','#upi-back','#upi-proof','#upi-status','#upi-cancel','#upi-recheck'].includes(s)?{}:null},
+ querySelectorAll(){return []},scrollIntoView(){}
+});
+const history={section:'orders',filter:'all',staff:false,enabled:false,rows:[],summary:null};
+function draw({query={},d=history,...opts}={}){
+ const el=paymentRoot();
+ showPayments(el,d,query,()=>{},null,null,null,null,opts);
+ return el.innerHTML;
+}
+const paymentControls=/data-pack|id="coin-count"|id="upi-review"|id="upi-open"|href="upi:|<canvas|lovable\.app|qr-buy|pending merchant|unavailable internally/i;
+test('only an explicit fresh checkout read can offer a pack, never history or truthy flags',()=>{
+ assert.ok(validateHistory(history,false,{}));
+ for(const snapshot of [null,history,{},true,{enabled:'true',order:null},{enabled:1,order:null},{enabled:true},{enabled:true,order:{}},{enabled:false,order:false}]){
+   const checkout=checkoutState(snapshot);
+   assert.deepEqual(checkout,{status:'unknown'});
+   const html=draw({checkout});
+   assert.match(html,/Couldn’t check UPI availability/);
+   assert.match(html,/Check again/);
+   assert.doesNotMatch(html,paymentControls);
  }
- const admin=root();showPayments(admin,{...base,staff:true,summary:{pending:0,unresolved:0,approved:0,returns:0,duplicates:0,ledger_net:0,difference:0}}, {},()=>{});
- assert.doesNotMatch(admin.innerHTML,/Buy Coins via UPI QR/);
- const review=root();showUpi(review,{enabled:false,order:null},200,()=>{},()=>{});
- assert.match(review.innerHTML,/Checkout temporarily unavailable internally/);
- assert.match(review.innerHTML,/<button class="qr-buy" type="button" disabled/);
- assert.doesNotMatch(review.innerHTML,/lovable\.app|href="upi:|id="upi-open"|Do not send money/);
+ assert.doesNotMatch(draw(),paymentControls);
+ const ready=draw({checkout:checkoutState({enabled:true,order:null})});
+ assert.match(ready,/id="upi-review"/);
+ assert.doesNotMatch(ready,/href="upi:|<canvas|id="upi-open"|pending merchant|paused|unavailable internally/);
+});
+test('a disabled UPI checkout has one accurate notice, no purchase controls and working history',()=>{
+ for(const locale of ['hi','en']){
+  const checkout=checkoutState({enabled:false,order:null});
+  const html=draw({checkout,locale});
+  const review=paymentRoot();
+  showUpi(review,{enabled:false,order:null},200,assert.fail,assert.fail,locale);
+  for(const output of [html,review.innerHTML]){
+   assert.match(output,locale==='hi'?/अभी UPI से कॉइन नहीं खरीद सकते/:/UPI coin purchases are paused/);
+   assert.equal(output.split('class="checkout-notice"').length,2);
+   assert.doesNotMatch(output,paymentControls);
+  }
+  assert.match(html,/id="pay-refresh"/);
+  assert.match(html,/id="report-utr"/);
+  assert.match(review.innerHTML,/id="upi-back"/);
+ }
+});
+test('staff, history links, pagination, filters and usage do not read checkout or show purchase controls',()=>{
+ const summary={pending:0,unresolved:0,approved:0,returns:0,duplicates:0,ledger_net:0,difference:0};
+ for(const opts of [{history:true},{query:{before:'older'}},{d:{...history,section:'usage'}},{d:{...history,filter:'pending'}},{d:{...history,staff:true,summary}}]){
+  assert.equal(checkoutView(opts.d||history,opts.query||{},opts.history),false);
+  const html=draw({...opts,checkout:{status:'ready'}});
+  assert.doesNotMatch(html,paymentControls);
+  assert.doesNotMatch(html,/upi-recheck|upi-resume|checkout-notice/);
+  assert.match(html,/id="pay-refresh"/);
+ }
+});
+test('pending orders are retained without leaking payee information or offering a second order',()=>{
+ const id=crypto.randomUUID();
+ const order={state:'pending',id,coins:200,received:false,upiId:'example@invalid',payeeName:'Example'};
+ for(const enabled of [true,false]){
+  const checkout=checkoutState({enabled,order});
+  assert.deepEqual(checkout,{status:'pending',id,coins:200});
+  const html=draw({checkout});
+  assert.match(html,/View existing order/);
+  assert.doesNotMatch(html,paymentControls);
+  assert.ok(!html.includes(id)&&!html.includes(order.upiId)&&!html.includes(order.payeeName));
+ }
+ for(const patch of [{id:'bad'},{coins:0},{coins:'200'},{received:'false'},{state:'mystery'}])
+  assert.equal(checkoutState({enabled:true,order:{...order,...patch}}).status,'unknown');
+ const el=paymentRoot();
+ showUpi(el,{enabled:false,order},200,assert.fail,assert.fail);
+ assert.doesNotMatch(el.innerHTML,paymentControls);
+ assert.match(el.innerHTML,/id="upi-proof"/);
+ assert.match(el.innerHTML,/id="upi-cancel"/);
+ assert.ok(!el.innerHTML.includes(order.upiId));
 });

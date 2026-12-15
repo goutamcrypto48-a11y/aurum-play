@@ -1,5 +1,5 @@
 import {dailyCard,dailyStatus} from './daily.mjs';
-import {esc,points,when,card,hidden,form,list,metric,refresh,externalQrCheckout} from './shared.mjs';
+import {esc,points,when,card,hidden,form,list,metric,refresh} from './shared.mjs';
 export const sections=['Home','Games','Daily Cup','Challenges','Wallet','Payments','Compound','Friends','Puzzles','Activity','Inbox','Settings'];
 import {games,gallery,play,compound,choiceLabel,timedPanel} from './practice.mjs';
 const amount=(label,min=1,step='0.01')=>`<label>${label}<input name="amount" type="number" inputmode="decimal" step="${step}" min="${min}" required></label>`;
@@ -34,7 +34,8 @@ export function confirmedPurchased(d){
  return Number.isSafeInteger(count)&&count>=0&&provisional===0?count:null;
 }
 const purchasedQuantity=d=>confirmedPurchased(d)?.toLocaleString('en-IN')??(d.provisional>0?'Pending verification':'Unavailable');
-function purchasedAccess(d,showSkill=false){
+function purchasedAccess(d,showSkill=false,locale='en'){
+ const hi=locale==='hi';
  const count=confirmedPurchased(d);
  const known=count!==null;
  const quantity=purchasedQuantity(d);
@@ -43,9 +44,8 @@ function purchasedAccess(d,showSkill=false){
  const history=list((d.store||[]).filter(e=>['purchase','reversal'].includes(e.kind)),e=>'<b>'+(e.kind==='purchase'?'Credited':'Reversal')+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Entry '+esc(e.id)+'</p>'+(e.original_purchase_id?'<p>Original purchase '+esc(e.original_purchase_id)+'</p>':''),'No approved purchased credits.');
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
  '<p>Non-transferable credits for fixed-price skill content only. No wagers, cash conversion, prizes or financial returns.</p>'+
- (!showSkill?externalQrCheckout():'')+
- (d.store_enabled===true?'':'<p>Checkout temporarily unavailable internally.</p>')+
- (!showSkill?'<button data-tab="Payments" '+(d.store_enabled===true?'':'disabled')+'>Buy Coins (UPI QR)</button> <button id="payment-history" class="secondary">Payment transaction history</button>':'')+
+ (!showSkill?'<div class="row checkout-actions">'+tab('Payments',hi?'UPI QR की उपलब्धता जाँचें':'Check UPI QR availability')+
+  '<button id="payment-history" class="secondary">'+(hi?'पेमेंट हिस्ट्री देखें':'Payment transaction history')+'</button></div>':'')+
  (d.provisional>0?'<p role="status">'+esc(d.provisional)+' provisional coins await verification. The confirmed balance is unavailable until review. Invalid transfers are reversed.</p>':'')+
  (d.instant_blocked?'<p>Instant credit is disabled after a rejected payment. New transfers require manual review.</p>':'')+
  (known?'<form data-store="read"><button>Refresh purchased balance</button></form>':'')+
@@ -73,7 +73,7 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup,l
  const a=d.player,stats={won:d.stats?.won??0,played:d.stats?.played??0};
  const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
- if(view==='Wallet')return banner+purchasedAccess(d)+card('Purchased content support',
+ if(view==='Wallet')return banner+purchasedAccess(d,false,locale)+card('Purchased content support',
   '<p>Report missing access or an incorrect purchased-content ledger entry. Authorized support staff can investigate and reply. Submitting this form does not change your balance or request a cash payout.</p>'+
   form('ticket','<label>Describe the content-access issue<textarea name="message" minlength="3" maxlength="500" rows="4" required></textarea></label><small>Include the relevant content or ledger entry reference if needed. Never include payment account details, passwords or verification codes.</small>','Send to support')+
   '<h3>Recent support tickets</h3>'+list((d.tickets||[]).slice(0,5),t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.'));

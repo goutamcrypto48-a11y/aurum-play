@@ -1,6 +1,6 @@
 // Adapted from GameCoin Gateway cd4334a (src/lib/coins.ts and src/routes/index.tsx).
 // Never use a device id, query-string payee or client-supplied player.
-import {esc,card,externalQrCheckout} from './shared.mjs';
+import {esc,card,checkoutNotice} from './shared.mjs';
 import {quantity,paymentState} from './payments.mjs';
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const amount=n=>'₹'+n.toLocaleString('en-IN');
@@ -25,7 +25,7 @@ async function draw(canvas,link){
  for(let i=0;i<data.length;i++)if(data[i])ctx.fillRect(((i%size)+4)*scale,(Math.floor(i/size)+4)*scale,scale,scale);
  canvas.hidden=false;
 }
-export function showUpi(root,snapshot,selected,send,back){
+export function showUpi(root,snapshot,selected,send,back,locale='en'){
  const o=snapshot?.order,enabled=snapshot?.enabled;
  if(typeof enabled!=='boolean'||(o!==null&&(!uuid.test(o?.id)||!validCoins(o.coins)||typeof o.received!=='boolean'||
   !['pending','approved','rejected','failed','refunded','reversed'].includes(o.state)))||!validCoins(selected))
@@ -33,7 +33,7 @@ export function showUpi(root,snapshot,selected,send,back){
  const coins=o?.coins??selected,waiting=o?.state==='pending'&&!o.received;
  const link=waiting&&enabled?buildUpiLink(o):null;
  const policy='Submitting a UTR does not issue coins. Coins appear only after the receiving payment is checked and approved.';
- const note='<p role="status" class="pay-note">Checkout temporarily unavailable internally.</p>'+externalQrCheckout();
+ const note=checkoutNotice(locale);
  let body='<div class="metrics"><div><small>Purchased coins</small><strong>'+coins.toLocaleString('en-IN')+'</strong></div>'+
   '<div><small>Order total</small><strong>'+amount(coins)+'</strong></div></div>';
  if(o)body+='<p class="upi-id">Order '+esc(o.id)+'</p>';
@@ -46,7 +46,7 @@ export function showUpi(root,snapshot,selected,send,back){
    '<canvas hidden role="img" aria-label="Scan to pay '+amount(coins)+' by UPI"></canvas>'+
    '<a href="'+esc(link)+'">Open UPI app · '+amount(coins)+'</a></div>':note;
   body+='<form id="upi-proof"><label>UTR from this payment<input required name="utr" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]{12}" placeholder="12 digits"></label>'+
-   '<p>After paying, enter the UTR once. '+policy+'</p>'+
+   '<p>Only enter a UTR if you already paid for this order. '+policy+'</p>'+
    '<button>Submit UTR</button></form><details><summary>Cancel unpaid order</summary>'+
    '<p>Only cancel if you have not sent money.</p><button class="secondary" id="upi-cancel">I have not paid · Cancel order</button></details>';
  }else{
