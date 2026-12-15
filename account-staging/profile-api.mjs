@@ -282,10 +282,16 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
   async function signOut(){const old=session;clear();if(old)await request('/auth/v1/logout?scope=local',{method:'POST',token:old.token});}
   pendingProof();
   const staffEligible=()=>authenticated(s=>request('/rest/v1/rpc/practice_staff_eligible',{method:'POST',body:{},token:s.token}));
+  const ownerOverview=()=>authenticated(async s=>{
+    const value=await request('/rest/v1/rpc/owner_practice_overview',{method:'POST',body:{},token:s.token});
+    const fields=['players','recently_active','completed_rounds','active_rooms','open_support'];
+    if(!value||typeof value!=='object'||!fields.every(k=>Number.isSafeInteger(value[k])&&value[k]>=0)||typeof value.maintenance!=='boolean')throw new Error('Invalid owner overview.');
+    return Object.fromEntries([...fields,'maintenance'].map(k=>[k,value[k]]));
+  });
   function live(refresh,status){
     const s=requireSession();stop?.();
     if(typeof WebSocket!=='function')return;
     stop=subscribe({origin,publishableKey,...s},()=>{if(session===s)refresh();},status);
   }
-  return Object.freeze({serverTime:()=>clock()+offset,initialPreferences:()=>requireSession().initialPreferences,staffEligible,live,exchangeEmailLink,beginRecoveryCode,prepareRecovery,cancelRecovery:()=>{recoverySession=null;},finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
+  return Object.freeze({serverTime:()=>clock()+offset,initialPreferences:()=>requireSession().initialPreferences,staffEligible,ownerOverview,live,exchangeEmailLink,beginRecoveryCode,prepareRecovery,cancelRecovery:()=>{recoverySession=null;},finishRecovery,register,sendReset,confirmCode,enroll,verifyFactor,signOutOthers,activity,hub,signIn,readProfile,saveProfile,roomAction,signOut,isSignedIn:()=>!!session&&clock()<session.expiresAt});
 }
