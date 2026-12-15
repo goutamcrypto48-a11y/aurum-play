@@ -673,27 +673,20 @@ body.neo-root.neo-lobby-active:not(.light) footer{padding-bottom:18px}
 @media(prefers-reduced-motion:reduce){body.neo-root.neo-lobby-active:not(.light) #guest-grid .guest-card,body.reference-arcade:not(.in-game) .game-card{transition:none!important;transform:none!important}}
 
 
-/* External entertainment-content navigation. Use a stylesheet, not an inline
-   style attribute, to preserve the existing style-src 'self' policy. */
-body .panel .qr-buy {
- display:inline-block;
- padding:14px 28px;
- background:linear-gradient(135deg,#f3c85e,#d49b28);
- color:#0c0a12;
- font-size:16px;
- font-weight:bold;
+/* UPI status and history remain separate even on narrow screens. */
+.checkout-actions button{flex:1 1 13rem;min-width:0;white-space:normal}
+.checkout-notice{
+ margin-block:14px;
+ padding:14px 16px;
  border-radius:12px;
- box-shadow:0 4px 15px rgba(243,200,94,.4);
- text-decoration:none;
- margin:12px 0;
- max-width:100%;
- box-sizing:border-box;
- text-align:center;
+ border:1px solid var(--line);
+ border-inline-start:4px solid var(--brand);
+ background:rgba(212,155,40,.08);
+ line-height:1.55;
 }
-body .panel .qr-buy:focus-visible{outline:2px solid #a16d17;outline-offset:3px}
-body .panel .qr-buy-wrap{text-align:center;margin:16px 0}
-body .panel button.qr-buy:disabled{opacity:.78;cursor:not-allowed}
-
+.checkout-notice p{margin:4px 0 0}
+.checkout-notice strong{display:block}
+.checkout-actions button:focus-visible,#upi-recheck:focus-visible,#upi-resume:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 
 /* Mobile-first account and catalog refinement. No financial behavior changes. */
 body.neo-root :is(#guest-actions,#guest-lobby,#intro,#access,#workspace) button{touch-action:manipulation}

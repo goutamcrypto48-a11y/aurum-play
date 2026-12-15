@@ -90,13 +90,13 @@ function checkoutPage(selected,act='read',payload={},key,previous=null){
   if(result.order&&(result.order.audit||['approved','refunded','reversed','rejected'].includes(result.order.state))){
    data=await syncWallet(result.order.direct===true);lastStoreRead=Date.now();page=0;
   }
-  showUpi($('content'),result,selected,(a,p,k)=>checkoutPage(selected,a,p,k,result.order?.id),()=>paymentPage());
+  showUpi($('content'),result,selected,(a,p,k)=>checkoutPage(selected,a,p,k,result.order?.id),()=>paymentPage(),playerLocale);
  });
 }
 function paymentPage(query={},stack=[],change=null,history=false){
  if(staff&&!['super','finance'].includes(data?.role))return;
  run(async()=>{
-   const {showPayments,validateHistory}=await import('./payments.mjs');
+   const {showPayments,validateHistory,checkoutView,checkoutState}=await import('./payments.mjs');
    if(change&&['refund_request','refund_review'].includes(change[0])){
      const [type,payload,key]=change,action=type==='refund_request'?'request':'review';
      if((action==='review')!==staff)throw Error('Incorrect refund account scope.');
@@ -119,15 +119,29 @@ function paymentPage(query={},stack=[],change=null,history=false){
    }
    const snapshot=await api.hub('read',query,undefined,'payments');
    if(!validateHistory(snapshot,staff,query))throw new Error('Payment history unavailable. Please retry.');
+   let availability;
+   if(checkoutView(snapshot,query,history)){
+     try{availability=checkoutState(await api.hub('read',{},undefined,'upi'))}
+     catch(e){
+       if(e.status===401||!api.isSignedIn())throw e;
+       // Keep the independently validated history usable if checkout cannot be read.
+       availability={status:'unknown'};
+     }
+   }
    puzzleView=null;tab='Payments';navigation();$('settings').hidden=roomPanel.hidden=true;updateNetwork(live);
    const root=$('content');
    showPayments(root,snapshot,query,(next,direction)=>{
      const pages=direction==='next'?[...stack,query]:direction==='back'?stack.slice(0,-1):direction==='refresh'?stack:[];
-     paymentPage(next,pages);
-   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null,staff?(...args)=>paymentPage(query,stack,args):null,(action,payload,key)=>paymentPage(query,stack,[action==='request'?'refund_request':'refund_review',payload,key],true));
+     paymentPage(next,pages,null,history);
+   },stack.at(-1),staff&&data.role==='super'?(...args)=>paymentPage(query,stack,args):null,staff?(...args)=>paymentPage(query,stack,args):null,
+   (action,payload,key)=>paymentPage(query,stack,[action==='request'?'refund_request':'refund_review',payload,key],true),
+   {checkout:availability,locale:playerLocale,history});
    const checkout=root.querySelector('#upi-review');
-   if(!staff)(history?root.querySelector('[data-kind]'):checkout)?.closest('.panel')?.scrollIntoView({block:'start'});
+   const resume=root.querySelector('#upi-resume');
+   if(!staff)(checkout||resume||root.querySelector('#upi-recheck')||root.querySelector('[data-kind]'))?.closest('.panel')?.scrollIntoView({block:'start'});
    if(checkout&&!staff)checkout.onclick=()=>checkoutPage(Number($('coin-count').value));
+   if(resume&&!staff&&availability?.status==='pending')
+     resume.onclick=()=>checkoutPage(availability.coins,'read',{},undefined,availability.id);
    root.querySelector('#report-utr').onclick=()=>inquiryPage();
    const back=root.querySelector('[data-return]');
    back.onclick=()=>go(back.dataset.return);
