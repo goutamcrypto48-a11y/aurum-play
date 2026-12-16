@@ -531,7 +531,7 @@ function render() {
             '<span class="card-side card-face"><span></span><small></small></span></span></button>').join('')+'</div>';
       }
       const cards = stage.firstElementChild.children;
-      s.deck.forEach((value,i) => {
+      s.deck.forEach((v,i) => {
         const card=cards[i], matched=s.matched.includes(i), shown=matched||s.open.includes(i);
         const disabled=shown||s.open.length===2;
         if (card.disabled!==disabled) card.disabled=disabled;
@@ -539,10 +539,10 @@ function render() {
         card.classList.remove('neo-reveal','neo-match');
         card.classList.toggle('revealed',shown);
         card.classList.toggle('matched',matched);
-        const label=shown ? referenceMemoryLabel(value) : '';
+        const label=shown ? referenceMemoryLabel(v) : '';
         card.setAttribute('aria-label','Card '+(i+1)+' '+(label||'hidden'));
         const face=card.querySelector('.card-face');
-        face.firstElementChild.innerHTML=shown ? referenceMemorySymbol(value) : '';
+        face.firstElementChild.innerHTML=shown ? referenceMemorySymbol(v) : '';
         face.lastElementChild.textContent=label;
       });
       msg(
