@@ -11,15 +11,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [verify, arcade, screens, database]
+        suite: [verify, arcade, screens, timing]
     steps:
       - name: Fetch pinned public application sources without credentials
         run: |
           set -euo pipefail
           git init -q
-          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "9b37f0f51cb275fe70b85a8463e0d84f1b9a3252"
+          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "8ec7839601a8f2d2f473c6cb357985769ae500bc"
           git checkout --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "9b37f0f51cb275fe70b85a8463e0d84f1b9a3252"
+          test "$(git rev-parse HEAD)" = "8ec7839601a8f2d2f473c6cb357985769ae500bc"
           node --version
       - name: Install locked isolated test dependencies
         run: npm --prefix qa ci --ignore-scripts --no-audit --no-fund
@@ -36,6 +36,80 @@ jobs:
           esac
           case "$SUITE" in
             verify) npm run verify ;;
+            timing)
+              git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
+              git worktree add --detach baseline "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
+              node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from './qa/node_modules/@playwright/test/index.mjs';
+          import {createAccountStagingServer as oldApp} from './baseline/account-staging/server.mjs';
+          import {createAccountStagingServer as newApp} from './account-staging/server.mjs';
+          const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+          try{
+           for(const [name,app] of [['before',oldApp],['after',newApp]]){
+            const server=app();
+            await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+            const origin='http://127.0.0.1:'+server.address().port;
+            try{
+             for(const id of ['chess','memory','basketball']){
+              const times=[];
+              for(let i=0;i<3;i++){
+               const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
+               const errors=[];
+               p.on('pageerror',e=>errors.push(e.name));
+               await p.route('**/*',async r=>{
+                const url=new URL(r.request().url());
+                if(url.origin!==origin)return r.abort();
+                if(url.pathname.endsWith('.mjs'))await new Promise(res=>setTimeout(res,60));
+                await r.continue();
+               });
+               await p.addInitScript(()=>{
+                const watcher=new MutationObserver(()=>{
+                 if(document.querySelector('#stage canvas,#stage .memory-card,#stage .matrix button')){
+                  window.readyMs=performance.now();watcher.disconnect();
+                 }
+                });
+                watcher.observe(document,{childList:true,subtree:true});
+               });
+               await p.goto(origin+'/arcade/#game='+id);
+               await p.waitForFunction(()=>window.readyMs>0,undefined,{timeout:5000});
+               times.push(await p.evaluate(()=>Math.round(window.readyMs)));
+               if(name==='after'&&id==='memory'&&i===0){
+                const ok=await p.evaluate(async()=>{
+                 const all=[...document.querySelectorAll('.memory-card')],face=b=>b.querySelector('.card-face small').textContent;
+                 let found=false;
+                 for(let n=0;n<4&&!found;n++){
+                  const free=all.filter(b=>!b.disabled);
+                  free[0].click();free[1].click();
+                  found=face(free[0])!==face(free[1]);
+                  if(!found){
+                   await new Promise(r=>setTimeout(r,355));
+                   if(!free[0].classList.contains('matched'))return false;
+                   continue;
+                  }
+                  await new Promise(r=>setTimeout(r,565));
+                  if(free[0].disabled)return false;
+                  free[0].click();
+                  const symbol=face(free[0]);
+                  await new Promise(r=>setTimeout(r,290));
+                  if(!symbol||face(free[0])!==symbol)return false;
+                 }
+                 return document.querySelector('.memory-card')===all[0];
+                });
+                assert.equal(ok,true);
+                await p.locator('#back').click();await p.locator('#cards .game-card').first().waitFor();
+                assert.equal(await p.locator('#cards .game-card').count(),72);
+                assert.equal(await p.locator('.reference-bottom').count(),1);
+               }
+               assert.deepEqual(errors,[]);await p.close();
+              }
+              console.log({name,id,medianMs:times.sort((a,b)=>a-b)[1],times});
+             }
+            } finally {server.close()}
+           }
+          }finally{await browser.close()}
+          JS
+              ;;
             arcade) QA_FULL=1 npm run test:arcade ;;
             browser) npm run test:browser ;;
             database) npm run test:db ;;
