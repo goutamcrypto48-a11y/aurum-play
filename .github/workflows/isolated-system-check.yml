@@ -1,0 +1,51 @@
+name: Aurum Play isolated system checks
+on:
+  push:
+    branches: [qa/system-check-20261216]
+permissions: {}
+jobs:
+  test:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [arcade, browser, database, concurrency, screens]
+    steps:
+      - name: Fetch pinned public application sources without credentials
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
+          node --version
+      - name: Install locked isolated test dependencies
+        run: npm --prefix qa ci --ignore-scripts --no-audit --no-fund
+      - name: Run existing suites with local fixtures
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            arcade|browser|screens)
+              export CHROMIUM_PATH="$(command -v google-chrome)"
+              test -x "$CHROMIUM_PATH"
+              ;;
+          esac
+          case "$SUITE" in
+            arcade) QA_FULL=1 npm run test:arcade ;;
+            browser) npm run test:browser ;;
+            database) npm run test:db ;;
+            concurrency)
+              export PGBIN="$(pg_config --bindir)"
+              test -x "$PGBIN/initdb"
+              npm run test:concurrency
+              ;;
+            screens)
+              node --test qa/surfaces.test.mjs qa/daily-ui.test.mjs
+              npm run measure
+              ;;
+            *) exit 2 ;;
+          esac
