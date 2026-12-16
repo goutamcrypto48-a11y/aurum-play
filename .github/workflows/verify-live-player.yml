@@ -11,7 +11,7 @@ jobs:
       - name: Check public static files against the released revision
         run: |
           git init -q
-          git fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
+          git fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "5af18477b85d991a6fb4fbd8b0965e9828fec1b2"
           git checkout -q --detach FETCH_HEAD
           node --input-type=module <<'JS'
           import {readFile} from 'node:fs/promises'
@@ -22,7 +22,7 @@ jobs:
             return await response.text()
           }
           const player='https://aurum-play.vercel.app',staff='https://aurum-play-admin.vercel.app'
-          for(const name of ['index.html','panel.mjs','payments.mjs','shared.mjs','account.mjs','upi.mjs','gold.css','practice.mjs','daily.mjs','feedback.mjs','arcade/index.html','arcade/style.css','arcade/app.mjs','arcade/engine.mjs','arcade/neo-motion.mjs']){
+          for(const name of ['index.html','panel.mjs','payments.mjs','shared.mjs','account.mjs','upi.mjs','gold.css','practice.mjs','daily.mjs','feedback.mjs','arcade/index.html','arcade/style.css','arcade/app.mjs','arcade/engine.mjs','arcade/neo-motion.mjs','arcade/motion.mjs','sw.js']){
             const path='/'+name.replace(/index\.html$/,'')
             const html=await get(player,path)
             const expected=await readFile('account-staging/'+name,'utf8')
@@ -35,5 +35,9 @@ jobs:
           assert.equal(JSON.parse(await get(player,'/health.json')).scope,'player')
           assert.equal(JSON.parse(await get(staff,'/health.json')).scope,'staff')
           assert.ok((await get(staff,'/')).includes('data-staff="true"'))
+          for (const name of ['statement.mjs','panel.mjs']) {
+            const html=await get(staff,'/'+name)
+            assert.ok(html===await readFile('staff/'+name,'utf8'),'unexpected staff version on '+name)
+          }
           console.log('Player and staff scopes verified')
           JS
