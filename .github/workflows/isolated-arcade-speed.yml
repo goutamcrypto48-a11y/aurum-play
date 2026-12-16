@@ -1,0 +1,54 @@
+name: Aurum isolated arcade and checkout tests
+on:
+  push:
+    branches: [qa/arcade-speed-20261216]
+permissions: {}
+jobs:
+  test:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [verify, arcade, screens, database]
+    steps:
+      - name: Fetch pinned public application sources without credentials
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "9b37f0f51cb275fe70b85a8463e0d84f1b9a3252"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "9b37f0f51cb275fe70b85a8463e0d84f1b9a3252"
+          node --version
+      - name: Install locked isolated test dependencies
+        run: npm --prefix qa ci --ignore-scripts --no-audit --no-fund
+      - name: Run existing suites with local fixtures
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          set -euo pipefail
+          case "$SUITE" in
+            arcade|bank|browser|screens)
+              export CHROMIUM_PATH="$(command -v google-chrome)"
+              test -x "$CHROMIUM_PATH"
+              ;;
+          esac
+          case "$SUITE" in
+            verify) npm run verify ;;
+            arcade) QA_FULL=1 npm run test:arcade ;;
+            browser) npm run test:browser ;;
+            database) npm run test:db ;;
+            concurrency)
+              umask 077
+              export PATH="$(ls -d "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin | tail -1):$PATH"
+              export PGBIN="$(pg_config --bindir)"
+              test -x "$PGBIN/initdb"
+              npm run test:concurrency
+              ;;
+            screens)
+              node --test qa/surfaces.test.mjs qa/daily-ui.test.mjs
+              npm run measure
+              ;;
+            *) exit 2 ;;
+          esac
