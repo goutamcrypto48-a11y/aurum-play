@@ -1,0 +1,39 @@
+name: Verify released Player and staff pages
+on:
+  push:
+    branches: [qa/verify-live-player-20261216]
+permissions: {}
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Check public static files against the released revision
+        run: |
+          git init -q
+          git fetch -q --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
+          git checkout -q --detach FETCH_HEAD
+          node --input-type=module <<'JS'
+          import {readFile} from 'node:fs/promises'
+          import assert from 'node:assert/strict'
+          async function get(host, path){
+            const response = await fetch(host+path,{redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(15000)})
+            assert.equal(response.status,200,path)
+            return await response.text()
+          }
+          const player='https://aurum-play.vercel.app',staff='https://aurum-play-admin.vercel.app'
+          for(const name of ['index.html','panel.mjs','payments.mjs','shared.mjs','account.mjs','upi.mjs','gold.css','practice.mjs','daily.mjs','feedback.mjs','arcade/index.html','arcade/style.css','arcade/app.mjs','arcade/engine.mjs','arcade/neo-motion.mjs']){
+            const path='/'+name.replace(/index\.html$/,'')
+            const html=await get(player,path)
+            const expected=await readFile('account-staging/'+name,'utf8')
+            assert.ok(html===expected,'unexpected Player version on '+path)
+            if (name==='panel.mjs') assert.ok(html.includes('Check UPI QR availability'))
+            if (name==='payments.mjs') assert.ok(html.includes('checkoutState') && html.includes('upi-recheck'))
+            if (name==='shared.mjs') assert.ok(html.includes('checkoutNotice') && !html.includes('externalQrCheckout'))
+            console.log('200 exact',path)
+          }
+          assert.equal(JSON.parse(await get(player,'/health.json')).scope,'player')
+          assert.equal(JSON.parse(await get(staff,'/health.json')).scope,'staff')
+          assert.ok((await get(staff,'/')).includes('data-staff="true"'))
+          console.log('Player and staff scopes verified')
+          JS
