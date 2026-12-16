@@ -14,10 +14,10 @@ export function motionFor(game,before,after){
   }
   if(before.signature===after.signature)return null;
   if(game==='memory'){
-    if(after.matched&&!before.matched)return {cue:'neo-match',frames:[{transform:'scale(.97)'},{transform:'scale(1.035)',offset:.55},{transform:'none'}],duration:270,easing:'ease-out'};
-    if(before.revealed!==after.revealed)return {target:'turn',cue:after.revealed?'neo-reveal':null,frames:[{transform:'rotateY('+(before.revealed?180:0)+'deg)'},{transform:'rotateY('+(after.revealed?180:0)+'deg)'}],duration:300,easing:'cubic-bezier(.4,0,.2,1)'};
+    if(after.matched&&!before.matched)return {cue:'neo-match',frames:[{transform:'scale(.97)'},{transform:'scale(1.035)',offset:.55},{transform:'none'}],duration:215,easing:'ease-out'};
+    if(before.revealed!==after.revealed)return {target:'turn',cue:after.revealed?'neo-reveal':null,frames:[{transform:'rotateY('+(before.revealed?180:0)+'deg)'},{transform:'rotateY('+(after.revealed?180:0)+'deg)'}],duration:235,easing:'cubic-bezier(.4,0,.2,1)'};
   }
-  if(game==='connect'&&after.occupied&&!before.occupied)return {frames:[{transform:'translateY(-'+Math.max(24,Math.min(240,after.y||24))+'px)',opacity:.35},{transform:'translateY(3px)',offset:.84,opacity:1},{transform:'none',opacity:1}],duration:300,easing:'cubic-bezier(.45,.05,.75,1)'};
+  if(game==='connect'&&after.occupied&&!before.occupied)return {frames:[{transform:'translateY(-'+Math.max(24,Math.min(240,after.y||24))+'px)',opacity:.35},{transform:'translateY(3px)',offset:.84,opacity:1},{transform:'none',opacity:1}],duration:235,easing:'cubic-bezier(.45,.05,.75,1)'};
   if(game==='merge'&&after.occupied)return {frames:[{transform:'scale(.9)',opacity:.85},{transform:'none',opacity:1}],duration:145,easing:'ease-out'};
   if(game==='word')return {frames:[{opacity:.65,transform:'translateY(5px)'},{opacity:1,transform:'none'}],duration:180,easing:'ease-out'};
   // Reaction, target and sequence timing is intentionally unaffected.
@@ -55,7 +55,15 @@ export function playMotion(stage,game,before){
     const label=closing?current.node.querySelector('.card-face>small'):null;
     if(mark)mark.innerHTML=referenceMemorySymbol(old.faceLabel);if(label)label.textContent=old.faceLabel||'';
     const animation=target.animate(effect.frames,{duration:effect.duration,easing:effect.easing});
-    animation.finished?.then(()=>{if(mark)mark.textContent='';if(label)label.textContent='';},()=>{if(mark)mark.textContent='';if(label)label.textContent='';});
+    if(closing){
+      // A new turn may reopen this node before its old close finishes.
+      const clear=()=>{
+        if(current.node.classList.contains('revealed'))return;
+        if(mark)mark.textContent='';
+        if(label)label.textContent='';
+      };
+      animation.finished?.then(clear,clear);
+    }
   }
 }
 

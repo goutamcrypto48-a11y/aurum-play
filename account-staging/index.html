@@ -2,7 +2,12 @@
 <html lang="en" class="neo-root-document"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0a12"><title>Aurum Play · Neo Arcade Club</title>
 <link rel="stylesheet" href="/account.css"><link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/art/favicon.png"><link rel="stylesheet" href="/gold.css"></head>
+<link rel="icon" href="/art/favicon.png"><link rel="stylesheet" href="/gold.css">
+<link rel="modulepreload" href="/account.mjs">
+<link rel="modulepreload" href="/profile-api.mjs">
+<link rel="modulepreload" href="/auth-input.mjs">
+<link rel="modulepreload" href="/catalog.mjs">
+</head>
 <body class="neo-root neo-lobby-active" data-reference-ui="true"><main>
 <header><img src="/art/emblem.webp" width="44" height="44" alt=""><div><strong>AURUM PLAY</strong><small>ARCADE CLUB</small></div>
 <div id="guest-actions" class="guest-actions"><button type="button" class="secondary" id="guest-sound" aria-pressed="false" aria-label="Toggle free arcade sound">Sound off</button><button type="button" class="secondary" data-guest-auth="login">Login</button><button type="button" data-guest-auth="signup">Register</button></div><button class="secondary" id="exit" hidden>Sign out</button></header>
