@@ -1,4 +1,4 @@
-name: Aurum Play isolated system checks
+name: Aurum Play isolated retests
 on:
   push:
     branches: [qa/system-check-20261216]
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [arcade, browser, database, concurrency, screens]
+        suite: [concurrency, multiplayer, mobile, support, wallet]
     steps:
       - name: Fetch pinned public application sources without credentials
         run: |
@@ -29,23 +29,26 @@ jobs:
         run: |
           set -euo pipefail
           case "$SUITE" in
-            arcade|browser|screens)
+            multiplayer|mobile|support|wallet)
               export CHROMIUM_PATH="$(command -v google-chrome)"
               test -x "$CHROMIUM_PATH"
               ;;
           esac
           case "$SUITE" in
-            arcade) QA_FULL=1 npm run test:arcade ;;
-            browser) npm run test:browser ;;
-            database) npm run test:db ;;
+            multiplayer) node --test --test-name-pattern='^free release covers six solo games' qa/browser.test.mjs ;;
+            mobile) node --test --test-name-pattern='^mobile customer all games' qa/browser.test.mjs ;;
+            support) node --test --test-name-pattern='^authorized grant, rejection notification' qa/browser.test.mjs ;;
+            wallet) node --test --test-name-pattern='^wallet throttles tab reads' qa/browser.test.mjs ;;
             concurrency)
+              # Keep the temporary database copy private to the runner user.
+              umask 077
+              for bin in "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin; do
+                if test -x "$bin/node"; then export PATH="$bin:$PATH"; break; fi
+              done
+              node --version
               export PGBIN="$(pg_config --bindir)"
               test -x "$PGBIN/initdb"
               npm run test:concurrency
-              ;;
-            screens)
-              node --test qa/surfaces.test.mjs qa/daily-ui.test.mjs
-              npm run measure
               ;;
             *) exit 2 ;;
           esac
