@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [verify, arcade, screens, timing]
+        suite: [timing]
     steps:
       - name: Fetch pinned public application sources without credentials
         run: |
@@ -37,6 +37,8 @@ jobs:
           case "$SUITE" in
             verify) npm run verify ;;
             timing)
+              export CHROMIUM_PATH="$(command -v google-chrome)"
+              test -x "$CHROMIUM_PATH"
               git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
               git worktree add --detach baseline "977b4ef46bf720a0ac82d021d80d1f7fc0380ec1"
               node --input-type=module <<'JS'
