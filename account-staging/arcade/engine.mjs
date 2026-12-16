@@ -8,6 +8,19 @@ export function shuffle(a) {
   }
   return a;
 }
+// Load only the selected game's dependencies. The browser shares module
+// requests between the initial press and mount, including a cold Chess start.
+export function gamePack(n) {
+  if (!Number.isInteger(n) || n <= 15 || n > 72) return Promise.resolve(null);
+  if (n > 60) return import('./club.mjs');
+  if (n === 16)
+    return Promise.all([import('./table.mjs'), import('./chess.mjs')]).then(([table]) => table);
+  if (n === 19 || n >= 53)
+    return Promise.all([import('./sports.mjs'), import('./motion.mjs')]).then(([sports]) => sports);
+  if (n <= 25) return import('./table.mjs');
+  if (n <= 35 || n === 43 || n === 52) return import('./logic.mjs');
+  return import('./motion.mjs');
+}
 export function mount(g, ctx) {
   const { stage, controls, stats, msg, beep, help, tag } = ctx,
     life = new AbortController(),
@@ -77,15 +90,7 @@ export function mount(g, ctx) {
     msg(h);
   }
   const n = g.number;
-  const pack =
-    n > 60 ? import('./club.mjs') : n === 19 || n >= 53
-      ? import('./sports.mjs')
-      : n <= 25
-        ? import('./table.mjs')
-        : n <= 35 || n === 43 || n === 52
-          ? import('./logic.mjs')
-          : import('./motion.mjs');
-  pack
+  gamePack(n)
     .then((m) => {
       if (!signal.aborted)
         return m.play(n, {

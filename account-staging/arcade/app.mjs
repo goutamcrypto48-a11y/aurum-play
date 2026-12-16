@@ -1,6 +1,6 @@
 import {makeCues} from '../feedback.mjs';
 import { catalog,lobbyCategory,lobbyCategories,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
-import { mount } from './engine.mjs';
+import { gamePack, mount } from './engine.mjs';
 import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
 let dispose;
 import {
@@ -316,9 +316,13 @@ const covers =
         { rootMargin: '160px' },
       )
     : null;
+let lastFilter, lastQuery;
 function cards() {
-  covers?.disconnect();
   const q = $('search').value.trim().toLowerCase();
+  if (lastFilter === filter && lastQuery === q) return;
+  lastFilter = filter;
+  lastQuery = q;
+  covers?.disconnect();
   const categories = lobbyCategories(games);
   $('filters').innerHTML = categories
     .map(
@@ -466,6 +470,7 @@ function lobby() {
   $('game').hidden = true;
   $('lobby').hidden = false;
   cards();
+  mountReferenceUI(document,games);
   if (scroll) {
     scroll = false;
     $('collection').scrollIntoView({ block: 'start' });
@@ -483,7 +488,11 @@ function route() {
 }
 function open(id) {
   if (active?.id === id) start(id);
-  else location.hash = 'game=' + id;
+  else {
+    location.hash = 'game=' + id;
+    // Render on the input task. The hashchange handler ignores an active game.
+    route();
+  }
 }
 const btn = (action, label, key, extra = '') =>
   '<button data-do="' +
@@ -498,6 +507,7 @@ const btn = (action, label, key, extra = '') =>
 function render() {
   if (!active) return;
   const focus = document.activeElement?.dataset?.key;
+  const memoryBefore=active.id==='memory' ? captureMotion(stage,'memory') : null;
   let summary='';
   let h = '';
   controls.innerHTML = '';
@@ -511,36 +521,30 @@ function render() {
         ['Turns', s.moves],
         ['Best', best('memory')],
       );
-      h =
-        '<div class="board memory-board" aria-label="Memory cards">' +
-        s.deck
-          .map((v, i) => {
-            const shown = s.open.includes(i) || s.matched.includes(i),
-              matched = s.matched.includes(i);
-            return (
-              '<button data-do="memory" data-i="' +
-              i +
-              '" data-key="m' +
-              i +
-              '" aria-label="Card ' +
-              (i + 1) +
-              (shown ? ' ' + referenceMemoryLabel(v) : ' hidden') +
-              '" class="memory-card ' +
-              (shown ? 'revealed ' : '') +
-              (matched ? 'matched' : '') +
-              '" ' +
-              (matched || s.open.includes(i) || s.open.length === 2
-                ? 'disabled'
-                : '') +
-              '><span class="card-turn" aria-hidden="true"><span class="card-side card-back"><span>'+referenceMemoryBack+'</span><small>AURUM</small></span><span class="card-side card-face"><span>' +
-              (shown ? referenceMemorySymbol(v) : '') +
-              '</span><small>' +
-              (shown ? referenceMemoryLabel(v) : '') +
-              '</small></span></span></button>'
-            );
-          })
-          .join('') +
-        '</div>';
+      // Preserve the card nodes, focus, and in-flight flips between taps.
+      if (!stage.firstElementChild) {
+        stage.innerHTML = '<div class="board memory-board" aria-label="Memory cards">' +
+          s.deck.map((_, i) => '<button data-do="memory" data-i="'+i+'" data-key="m'+i+
+            '" class="memory-card" aria-label="Card '+(i+1)+' hidden">'+
+            '<span class="card-turn" aria-hidden="true"><span class="card-side card-back"><span>'+
+            referenceMemoryBack+'</span><small>AURUM</small></span>'+
+            '<span class="card-side card-face"><span></span><small></small></span></span></button>').join('')+'</div>';
+      }
+      const cards = stage.firstElementChild.children;
+      s.deck.forEach((v,i) => {
+        const card=cards[i], matched=s.matched.includes(i), shown=matched||s.open.includes(i);
+        const disabled=shown||s.open.length===2;
+        if (card.disabled!==disabled) card.disabled=disabled;
+        if (shown===card.classList.contains('revealed') && matched===card.classList.contains('matched')) return;
+        card.classList.remove('neo-reveal','neo-match');
+        card.classList.toggle('revealed',shown);
+        card.classList.toggle('matched',matched);
+        const label=shown ? referenceMemoryLabel(v) : '';
+        card.setAttribute('aria-label','Card '+(i+1)+' '+(label||'hidden'));
+        const face=card.querySelector('.card-face');
+        face.firstElementChild.innerHTML=shown ? referenceMemorySymbol(v) : '';
+        face.lastElementChild.textContent=label;
+      });
       msg(
         pairs === 6
           ? 'All six pairs found!'
@@ -837,8 +841,8 @@ function render() {
   if(summary&&['memory','merge','slide','connect','target'].includes(active.id)){
     controls.insertAdjacentHTML('beforeend',btn('replay','Play again','replay','class="primary"'));
   }
-  const previous=captureMotion(stage,active.id);
-  stage.innerHTML = h;
+  const previous=active.id==='memory' ? memoryBefore : captureMotion(stage,active.id);
+  if (active.id !== 'memory') stage.innerHTML = h;
   playMotion(stage,active.id,previous);
   if (focus) {
     const f = [
@@ -890,7 +894,7 @@ function action(a, b) {
           s = memoryResolve(s);
           if(s.matched.length>oldCount&&s.matched.length<12)beep('match');
           render();
-        }, 650);
+        }, n.deck[n.open[0]] === n.deck[n.open[1]] ? 300 : 540);
       break;
     }
     case 'slide': {
@@ -1013,6 +1017,17 @@ function action(a, b) {
       break;
   }
 }
+// Do not preload every tile on hover or scroll. A failed import is handled
+// by mount's existing offline/reload path when the player actually opens it.
+function prepareGame(e) {
+  if (!navigator.onLine || navigator.connection?.saveData || e.button > 0) return;
+  const tile = e.target.closest?.('button[data-open]');
+  if (!tile || tile.disabled || (e.type === 'focusin' && !tile.matches(':focus-visible'))) return;
+  const game = games.find(g => g.id === tile.dataset.open);
+  if (game?.number > 15) gamePack(game.number).catch(() => {});
+}
+document.addEventListener('pointerdown', prepareGame, {passive:true});
+document.addEventListener('focusin', prepareGame);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
@@ -1134,4 +1149,3 @@ window.addEventListener('pageshow',event=>{
 });
 paintSoundPreference();
 route();
-mountReferenceUI(document,games);

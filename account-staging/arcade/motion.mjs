@@ -62,9 +62,10 @@ export function arena(c, title, help, setup) {
       ArrowDown: '↓',
       ' ': 'action',
     };
+  const normalRate = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1.1;
   let playing = false,
     frame = 0,
-    rate = 1,
+    rate = normalRate,
     started = false,
     tap,
     move,
@@ -134,15 +135,15 @@ export function arena(c, title, help, setup) {
       dt = 0;
       difficulty.disabled = true;
       canvas.setAttribute('aria-label',title+(playing?' · playing':' · paused'));
-      if (playing) request();
+      if (playing) { paint(); request(); }
       else {cancelAnimationFrame(raf);paint();}
     },
     'primary',
   );
   go.dataset.transport='true';
   const difficulty = button('Normal', (b) => {
-    rate = rate === 1 ? 0.75 : rate === 0.75 ? 1.25 : 1;
-    b.textContent = rate === 1 ? 'Normal' : rate === 0.75 ? 'Relaxed' : 'Fast';
+    rate = rate === normalRate ? 0.75 : rate === 0.75 ? 1.25 : normalRate;
+    b.textContent = rate === normalRate ? 'Normal' : rate === 0.75 ? 'Relaxed' : 'Fast';
   });
   let game = setup(api);
   function point(e) {
@@ -214,12 +215,14 @@ export function arena(c, title, help, setup) {
       if (stopped() || !playing) return;
       dt += Math.min(80, now - (last ?? now)) * rate;
       last = now;
+      const previousFrame = frame;
       while (dt >= 1000 / 60 && !stopped()) {
         dt -= 1000 / 60;
         frame++;
         game.step();
       }
-      paint();
+      // On high-refresh displays a callback may have no new simulation frame.
+      if (frame !== previousFrame) paint();
       if (!stopped()) request();
     });
   }

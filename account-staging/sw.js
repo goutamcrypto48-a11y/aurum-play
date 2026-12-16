@@ -1,18 +1,33 @@
-// Cache only immutable public artwork. Never intercept auth, API, configuration or HTML.
-const cacheName='aurum-art-v3';
+// Only same-origin public artwork. Never intercept account, API, HTML or scripts.
+const cacheName='aurum-art-v4';
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key.startsWith('aurum-art-')&&key!==cacheName)await caches.delete(key);
+ try{
+  for(const key of await caches.keys())if(key.startsWith('aurum-art-')&&key!==cacheName)await caches.delete(key);
+ }catch{} // Storage can be disabled. The network remains usable.
  await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
- const url=new URL(event.request.url);
- if(event.request.method!=='GET'||url.origin!==self.location.origin||!/^\/assets\/[a-z0-9-]+\.(svg|webp)$/.test(url.pathname)||url.search)return;
- event.respondWith((async()=>{
-   const cache=await caches.open(cacheName);
-   const hit=await cache.match(event.request);
-   if(hit)return hit;
-   const response=await fetch(event.request);
-   if(response.ok)await cache.put(event.request,response.clone());
-   return response;
- })());
+ const request=event.request;
+ const url=new URL(request.url);
+ if(request.method!=='GET'||request.destination!=='image'||request.headers.has('authorization')||
+    request.headers.has('range')||url.origin!==self.location.origin||url.search||
+    !/^\/(art|assets)\/[a-z0-9-]+\.(svg|webp)$/.test(url.pathname))return;
+ const response=(async()=>{
+   let cache;
+   try{
+     cache=await caches.open(cacheName);
+     const hit=await cache.match(request);
+     if(hit)return {image:hit};
+   }catch{} // Cache read failure cannot block an image.
+   const image=await fetch(request);
+   if(cache&&image.status===200&&image.type==='basic'&&!image.redirected&&
+      /^image\/(webp|svg\+xml)(;|$)/i.test(image.headers.get('content-type')||'')){
+     // Clone before delivery. A slow write or full disk must not delay painting.
+     const write=cache.put(request,image.clone()).catch(()=>{});
+     return {image,write};
+   }
+   return {image};
+ })();
+ event.respondWith(response.then(r=>r.image));
+ event.waitUntil(response.then(r=>r.write,()=>{}));
 });
