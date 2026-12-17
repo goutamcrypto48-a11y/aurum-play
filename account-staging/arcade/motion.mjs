@@ -53,7 +53,8 @@ export function arena(c, title, help, setup) {
     g.textAlign = 'center';
     g.fillText(t, x, y);
   }
-  const held = new Set(),
+  // One input ending must not cancel a second finger or a held keyboard key.
+  const sources = new Map(), held = new Set(),
     press = {},
     keys = {
       ArrowLeft: '←',
@@ -75,6 +76,13 @@ export function arena(c, title, help, setup) {
     last,
     dt = 0,
     info = '';
+  function clearInput(){sources.clear();held.clear();}
+  function releaseInput(source){
+    const key=sources.get(source);
+    if(!sources.delete(source))return;
+    for(const other of sources.values())if(other===key)return;
+    held.delete(key);
+  }
   const hud = (s, desc = '') => {
     if (score !== s || desc !== info) {
       score = s;
@@ -84,7 +92,7 @@ export function arena(c, title, help, setup) {
   };
   const finish = (s, text = 'Round over') => {
     playing=false;
-    held.clear();
+    clearInput();
     canvas.setAttribute('aria-label',title+' · finished');
     hud(s, 'Finished');
     end(text + ' · ' + s);
@@ -95,11 +103,13 @@ export function arena(c, title, help, setup) {
     });
     press[key] = fn;
     on(b, 'pointerdown', (e) => {
+      if(!playing||stopped())return;
       b.setPointerCapture(e.pointerId);
+      sources.set(e.pointerId,key);
       held.add(key);
     });
     for (let evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
-      on(b, evt, () => held.delete(key));
+      on(b, evt, e => releaseInput(e.pointerId));
   }
   const api = {
     g,
@@ -130,7 +140,8 @@ export function arena(c, title, help, setup) {
       beep(playing?'start':'pause');
       started = true;
       go.textContent = playing ? 'Pause' : 'Resume';
-      held.clear();
+      clearInput();
+      aiming=null;
       last = undefined;
       dt = 0;
       difficulty.disabled = true;
@@ -153,26 +164,34 @@ export function arena(c, title, help, setup) {
       ((e.clientY - b.top) * 360) / b.height,
     ];
   }
+  let aiming=null;
   on(canvas, 'pointerdown', (e) => {
-    if (!playing) return;
+    if (!playing || aiming!==null) return;
+    aiming=e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     tap?.(...point(e));
   });
   on(canvas, 'pointermove', (e) => {
-    if (playing && canvas.hasPointerCapture(e.pointerId)) move?.(...point(e));
+    if (playing && aiming===e.pointerId && canvas.hasPointerCapture(e.pointerId)) move?.(...point(e));
   });
   on(canvas, 'pointerup', (e) => {
+    if(aiming!==e.pointerId)return;
+    aiming=null;
     if (playing) release?.(...point(e));
+  });
+  for(const event of ['pointercancel','lostpointercapture'])on(canvas,event,e=>{
+    if(aiming===e.pointerId)aiming=null;
   });
   on(document, 'keydown', (e) => {
     if (!playing || stopped() || !Object.hasOwn(keys,e.key) || !press[keys[e.key]] ||
         e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,textarea,select,[contenteditable]')) return;
     e.preventDefault();
     const k = keys[e.key];
+    sources.set(e.key,k);
     held.add(k);
     if (!e.repeat) press[k]();
   });
-  on(document, 'keyup', (e) => held.delete(keys[e.key]));
+  on(document, 'keyup', (e) => releaseInput(e.key));
   const pauseForGuide=()=>{if(playing&&!stopped())go.click();};
   on(document.getElementById('guide-button'),'click',pauseForGuide);
   on(document,'visibilitychange',()=>{if(document.hidden)pauseForGuide()});

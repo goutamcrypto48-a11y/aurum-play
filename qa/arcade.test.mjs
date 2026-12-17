@@ -84,7 +84,7 @@ test('catalog, all local launchers, input, restart, return and responsive widths
           await Promise.all([cover.decode(), mini.decode()]);
           return [cover.naturalWidth, cover.naturalHeight, mini.currentSrc===cover.currentSrc, mini.clientWidth>0,document.querySelector('#game-help').textContent.length>12];
         });
-        assert.deepEqual(art,[640,400,true,width<=960,true],id);
+        assert.deepEqual(art,[n>60?752:640,n>60?470:400,true,width<=960,true],id);
         if(id==='jigsaw'){
           const pos=await p.locator('.jigsaw button').evaluateAll(nodes=>nodes.map(tile=>getComputedStyle(tile).backgroundPosition));
           assert.equal(new Set(pos).size,12);

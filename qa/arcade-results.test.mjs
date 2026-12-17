@@ -38,7 +38,7 @@ test('free arcade finishes, navigation, real image decoding and offline recovery
         await page.waitForFunction(
           (i) =>
             document.querySelectorAll('#cards .cover img')[i].naturalWidth ===
-            640,
+            (i>=60?752:640),
           i,
         );
       }

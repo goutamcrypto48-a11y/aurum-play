@@ -48,6 +48,15 @@ test('daily panels and Sum Sprint work in English and Hindi across four widths',
     await scan('Settings');
     await page.locator('.daily-action button').click();
     await scan('Compound');
+    const slider=page.locator('#plan-missed');
+    await slider.press('End');
+    assert.match(await page.locator('#plan-result').innerText(),/0 \/ 30/);
+    assert.equal(await page.locator('.projection-data strong').last().innerText(),'+0');
+    await page.locator('#plan-days').press('Home');
+    assert.equal(await slider.inputValue(),'1');
+    await slider.press('Home');
+    assert.equal(await page.locator('.projection-data strong').last().innerText(),'+30');
+    await scan('Forecast');
     await page.locator('[data-fraction="50"]').click();
     assert.match(await page.locator('#allocation-estimate').innerText(),/1,228/);
     if(lang==='hi')assert.match(await page.locator('#allocation-estimate').innerText(),/वापस नहीं ले सकेंगे/);

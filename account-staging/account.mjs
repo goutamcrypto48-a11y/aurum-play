@@ -262,7 +262,11 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;b.dataset.category=category;
     b.onclick=()=>{state.category=category;paint();};return b;
   });
+  let previous;
   function paint(){
+    const key=JSON.stringify([state.category,state.query]);
+    if(previous===key)return;
+    previous=key;
     const visible=lobbyPresentation.lobbyQuery(guestCatalog,state.category,state.query,arcadeOnly);
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
     count.textContent=visible.length+' games';
@@ -919,13 +923,15 @@ for(const [id,action,field] of [['room-join','join','invite'],['room-reopen','ge
 document.querySelector('#room-refresh').addEventListener('click',()=>room&&roomRun('get',{roomId:room.id}));
 document.querySelector('#room-cancel').addEventListener('click',()=>room&&roomRun('cancel',{roomId:room.id,revision:room.revision}));
 setInterval(()=>{if(!live&&!document.hidden&&!roomPanel.hidden&&room&&['waiting','active'].includes(room.status)&&!roomBusy&&!busy)roomRun('get',{roomId:room.id},true);},5000);
+// Account availability must not delay a guest's first game.
+const configuration=fetch('/config.json',{cache:'no-store',redirect:'error'}).catch(()=>null);
 if(!staff){
   try{initGuestLobby(await import('./catalog.mjs'));}
   catch{$('guest-count').textContent='Game catalog unavailable. Refresh to retry.';}
 }
 try{
-  const response=await fetch('/config.json',{cache:'no-store',redirect:'error'});
-  if(!response.ok)throw new Error();
+  const response=await configuration;
+  if(!response?.ok)throw new Error();
   api=createProfileApi(await response.json());$('configuration-note').hidden=true;signedOut();
   if(!staff){try{emailRedirectOrigin(location.origin);}catch{$('public-auth-note').hidden=false;}}
   if(callback.invalid){if(!staff)openGuestAuth('login');message('Invalid or expired email link. Request a new email from this browser.',true);}

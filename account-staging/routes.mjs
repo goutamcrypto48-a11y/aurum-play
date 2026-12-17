@@ -14,10 +14,9 @@ export function routes(staff){
  if(staff){add('/auth-qr.mjs','upi-qr.mjs');add('/staff.css','../staff/staff.css');add('/statement.mjs','../staff/statement.mjs');}
  if(!staff){
    add('/upi.mjs');add('/upi-qr.mjs');
-   add('/guide/','guide.html');add('/practice.mjs');add('/daily.mjs');add('/feedback.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
-   for(const name of ['emblem','hero-small','hero-wide',...catalog.filter(g=>!g.vector).map(g=>g.cover)])add('/art/'+name+'.webp');
-   for(const g of catalog.filter(g=>g.vector))add('/art/'+g.cover+'.svg');
-   add('/art/neo-skill.svg');
+   add('/guide/','guide.html');add('/practice.mjs');add('/daily.mjs');add('/progression.mjs');add('/feedback.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
+   for(const name of ['emblem','hero-small','hero-wide',...catalog.map(g=>g.cover)])add('/art/'+name+'.webp');
+   add('/art/neo-skill.webp');
    for(const file of ['club','engine','table','logic','motion','chess','sports','neo-motion'])add('/arcade/'+file+'.mjs');
    add('/arcade/','arcade/index.html');
    for(const name of ['style.css','app.mjs','rules.mjs'])add('/arcade/'+name);

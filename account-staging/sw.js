@@ -1,5 +1,5 @@
 // Only same-origin public artwork. Never intercept account, API, HTML or scripts.
-const cacheName='aurum-art-v4';
+const cacheName='aurum-art-v5';
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  try{
   for(const key of await caches.keys())if(key.startsWith('aurum-art-')&&key!==cacheName)await caches.delete(key);
@@ -11,7 +11,7 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(request.method!=='GET'||request.destination!=='image'||request.headers.has('authorization')||
     request.headers.has('range')||url.origin!==self.location.origin||url.search||
-    !/^\/(art|assets)\/[a-z0-9-]+\.(svg|webp)$/.test(url.pathname))return;
+    !/^\/(art|assets)\/(?:[a-f0-9]{20}\/)?[a-z0-9-]+\.(svg|webp)$/.test(url.pathname))return;
  const response=(async()=>{
    let cache;
    try{

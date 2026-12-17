@@ -3,7 +3,7 @@ export {resetText} from './daily.mjs';
 import {catalog} from './catalog.mjs';
 import {hundredths} from './shared.mjs';
 export {hundredths};
-import {esc,points,when,card,form,hidden,list} from './shared.mjs';
+import {esc,points,when,card,form,hidden,list,ledger} from './shared.mjs';
 
 export const games=[
  ['wingo','Win Go','Choose a digit',0,9],['fived','5D','Predict the first of five digits',0,9],
@@ -110,14 +110,12 @@ export function play(d,id,level='easy',pick,mode=0,locale='en'){
  <div><small>${last?(hi?'पिछला नतीजा':'LAST RESULT'):(hi?'कैसे खेलें':'HOW TO PLAY')}</small>${last?'<b>'+esc(last.outcome)+'</b>':''}<p>${guide}</p></div></div>
  <div class="arena-controls">${controls}</div>${last?outcome(last,hi):''}${recap(d.games,id)}</section>`;
 }
-export function rewardPreview(balance,bps){
- if(!Number.isSafeInteger(balance)||balance<0||balance>1e12||!Number.isSafeInteger(bps)||bps<0||bps>1000)throw new RangeError('Invalid points');
- return Number((BigInt(balance)*BigInt(bps)+5000n)/10000n);
-}
+export {rewardPreview} from './progression.mjs';
+import {nextCredit,progression,wireProgression} from './progression.mjs';
 export function allocationPreview(a,t,input){
  const amount=hundredths(input);
  if(amount<100||amount>a.practice||a.compound+amount>1e12)throw new Error('Choose at least 1 point within the available practice balance.');
- return {amount,remaining:a.practice-amount,total:a.compound+amount,bonus:rewardPreview(a.compound+amount,t.bps)};
+ return {amount,remaining:a.practice-amount,total:a.compound+amount,bonus:nextCredit(a.compound+amount,t.bps)};
 }
 function chart(days){
  if(!days?.length)return '';
@@ -140,7 +138,7 @@ export function compound(d,task,locale='en',now=Date.now()){
  const help=blocked?tr('Rewards are paused.','अभी रिवॉर्ड रुके हुए हैं।'):t.paid_at?
   tr('Today’s reward has already been credited. New allocations count toward the next eligible day.','आज का रिवॉर्ड मिल चुका है। अब जमा किए गए पॉइंट अगले योग्य दिन से गिने जाएँगे।'):
   tr('Only a completed task earns points. Missed days earn zero.','जिस दिन टास्क पूरा करेंगे, उसी दिन बोनस मिलेगा।');
- const estimate=blocked?'':tr('Next eligible reward estimate','अगले रिवॉर्ड का अनुमान')+' · '+points(rewardPreview(a.compound,rate));
+ const estimate=blocked?'':tr('Next eligible reward estimate','अगले रिवॉर्ड का अनुमान')+' · '+points(nextCredit(a.compound,rate));
  const history=list(d.days,x=>{
    const basis=points(x.basis),percent=Number(x.bps)/100;
    const note=x.paid_at?tr('Based on '+basis+' points at '+percent+'%',basis+' पॉइंट का '+percent+'%'):tr('No reward credited','रिवॉर्ड नहीं मिला');
@@ -149,11 +147,15 @@ export function compound(d,task,locale='en',now=Date.now()){
  return `<section class="compound-hero"><div><small>${tr('COMPOUND · GAME POINTS ONLY','कंपाउंड · सिर्फ़ गेम पॉइंट')}</small>
  <h1>${points(a.compound)}</h1><p>${tr('Earned','अब तक मिले')} +${points(a.earned)} · ${rate/100}% ${tr('per eligible day','हर योग्य दिन')}</p></div>
  <div><b>${estimate}</b><p>${help}</p><small>${tr('Game progression only. No cash value, withdrawal or investment return.','ये पॉइंट सिर्फ़ गेम के लिए हैं। इन्हें पैसे में नहीं बदल सकते।')}</small></div></section>
- ${task}<div id="daily-allocation">${card(tr('Allocate points','मुफ़्त पॉइंट जमा करें'),'<p><b>'+points(a.practice)+'</b> '+
+ ${task}${progression(d,locale,now,blocked)}<div id="daily-allocation">${card(tr('Allocate points','मुफ़्त पॉइंट जमा करें'),'<p><b>'+points(a.practice)+'</b> '+
  tr('earned game points available. Purchased coins and promotional points are not eligible.','गेम पॉइंट उपलब्ध हैं। खरीदे गए कॉइन और प्रमोशनल पॉइंट जमा नहीं कर सकते।')+'</p>'+allocate)}</div>`+
- card(tr('Last 14 active days','पिछले 14 सक्रिय दिन'),chart(d.days)+history)+form('read','',tr('Refresh','फिर जाँचें'));
+ card(tr('Last 14 active days','पिछले 14 सक्रिय दिन'),chart(d.days)+history)+
+ ((d.ledger?.length||d.requests?.length)?'<div class="point-history">'+card(tr('Recent game point activity','गेम पॉइंट का हाल का रिकॉर्ड'),
+ ledger(d.ledger||[])+(d.requests?.length?'<h3>'+tr('Past practice requests','पिछले अनुरोध')+'</h3>'+list(d.requests,r=>'<b>'+esc(r.status)+'</b>'+list(r.events,event=>esc(event.note))):''))+'</div>':'')+
+ form('read','',tr('Refresh','फिर जाँचें'));
 }
 export function wireAllocation(el,d){
+ wireProgression(el,d);
  const input=el.querySelector('[data-act=allocate] input[name=amount]');
  if(!input)return;
  const output=el.querySelector('#allocation-estimate');

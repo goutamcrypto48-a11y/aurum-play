@@ -42,9 +42,9 @@ const orderPicker = () =>
   card(
     'UPI · Choose a coin pack',
     `
- <p class="pay-note">Review the total and check payment availability before paying.</p>
+ <p class="pay-note">Choose a pack or enter your own quantity. You can review the total before opening UPI.</p>
  <div class="row pack-picker">${[200, 500, 1000, 2000].map((n) => '<button type="button" class="secondary" data-pack="' + n + '">' + n + ' coins</button>').join('')}</div>
- <label>Whole coins<input id="coin-count" inputmode="numeric" maxlength="6" value="200" aria-describedby="coin-estimate"></label>
+ <label>Number of coins<input id="coin-count" inputmode="numeric" maxlength="6" value="200" aria-describedby="coin-estimate"></label>
  <output id="coin-estimate" aria-live="polite"></output>
  <small>Minimum 200 · Maximum 1,00,000 · ₹1 per coin. </small>
  <button type="button" id="upi-review">Review UPI order</button>
