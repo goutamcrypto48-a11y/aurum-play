@@ -176,13 +176,27 @@ try{
  const native=await upi('alice','open',{coins:500}),utr='901234560000';
  const old=(await hub('alice')).player.coins;
  const submits=await Promise.all(many(12,()=>upi('alice','submit',{id:native.id,utr})));
- assert.ok(submits.every(r=>r.audit==='advance'));
- assert.equal((await hub('alice')).player.coins,old+500);
+ assert.ok(submits.every(r=>r.audit==='deferred'));
+ assert.equal((await hub('alice')).player.coins,old);
+ const events=async id=>(await pool.query('select kind,coins::int from aurum.direct_events where order_id=$1 order by at',[id])).rows;
+ assert.deepEqual(await events(native.id),[{kind:'deferred',coins:0}]);
+ await pool.query("insert into auth.mfa_factors(user_id,status) select id,'verified' from aurum.staff where role in ('super','finance')");
+
  const decisions=await Promise.allSettled(many(8,i=>as(i%2?'finance':'super',
    "select public.review_coin_purchase('reject',$1,$2) r",[crypto.randomUUID(),JSON.stringify({id:native.id,reason:'No incoming payment'})])));
  assert.equal(decisions.filter(r=>r.status==='fulfilled').length,1);
  assert.ok(decisions.every(r=>r.status==='fulfilled'||r.reason.code==='PT409'));
  const audited=await hub('alice');assert.equal(audited.player.coins,old);assert.equal(audited.instant_blocked,true);
- console.log('PASS: 12 submissions credited once, 8 concurrent reviews reversed once and blocked future advances');
+ assert.deepEqual(await events(native.id),[{kind:'deferred',coins:0},{kind:'reject',coins:0}]);
+ const next=await upi('alice','open',{coins:500}),second='901234560001';
+ await upi('alice','submit',{id:next.id,utr:second});
+ assert.equal((await hub('alice')).player.coins,old);
+ const confirmations=await Promise.allSettled(many(8,i=>as(i%2?'finance':'super',
+   "select public.review_coin_purchase('confirm',$1,$2) r",[crypto.randomUUID(),JSON.stringify({id:next.id,utr:second,reason:'Statement matched'})])));
+ assert.equal(confirmations.filter(r=>r.status==='fulfilled').length,1);
+ assert.ok(confirmations.every(r=>r.status==='fulfilled'||r.reason.code==='PT409'));
+ assert.deepEqual(await events(next.id),[{kind:'deferred',coins:0},{kind:'confirm',coins:500}]);
+ assert.equal((await hub('alice')).player.coins,old+500);
+ console.log('PASS: 12 submissions issue zero, 8 concurrent rejections issue zero, 8 verified confirmations credit once');
  console.log('PASS: 10 concurrent UPI opens share one order, two claimants share no reference, 8 reads and 8 deliveries settle once');
 }catch(err){console.error(readFileSync(join(root,'server.log'),'utf8').slice(-1200));throw err;}finally{await stop();rmSync(root,{recursive:true,force:true});}

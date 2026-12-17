@@ -68,8 +68,8 @@ test('complete individual arcade rounds with a test clock', async (t) => {
         const tap = (x, y) => {
           let c = $('canvas'),
             r = c.getBoundingClientRect();
-          c.dispatchEvent(
-            new PointerEvent('pointerdown', {
+          for(const type of ['pointerdown','pointerup']) c.dispatchEvent(
+            new PointerEvent(type, {
               pointerId: 1,
               clientX: r.left + (x * r.width) / 360,
               clientY: r.top + (y * r.height) / 360,

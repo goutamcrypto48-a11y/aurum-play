@@ -43,7 +43,8 @@ function purchasedAccess(d,showSkill=false,locale='en'){
  const started=skill&&!skill.completed_at&&Array.isArray(skill.questions)&&skill.questions.length===10;
  const history=list((d.store||[]).filter(e=>['purchase','reversal'].includes(e.kind)),e=>'<b>'+(e.kind==='purchase'?'Credited':'Reversal')+' · '+esc(e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Entry '+esc(e.id)+'</p>'+(e.original_purchase_id?'<p>Original purchase '+esc(e.original_purchase_id)+'</p>':''),'No approved purchased credits.');
  let html='<div class="metrics">'+metric('Purchased coins',quantity)+'</div>'+
- '<p>Non-transferable credits for fixed-price skill content only. No wagers, cash conversion, prizes or financial returns.</p>'+
+ (hi?'<p>कॉइन से सिर्फ़ तय कीमत वाले स्किल गेम खोल सकते हैं। ट्रांसफ़र, नकद निकासी, दाँव या इनाम की सुविधा नहीं है।</p>':
+ '<p>Use coins for fixed-price skill games. No transfers, wagers, cash conversion, prizes or financial returns.</p>')+
  (!showSkill?'<div class="row checkout-actions">'+tab('Payments',hi?'UPI QR की उपलब्धता जाँचें':'Check UPI QR availability')+
   '<button id="payment-history" class="secondary">'+(hi?'पेमेंट हिस्ट्री देखें':'Payment transaction history')+'</button></div>':'')+
  (d.provisional>0?'<p role="status">'+esc(d.provisional)+' provisional coins await verification. The confirmed balance is unavailable until review. Invalid transfers are reversed.</p>':'')+
@@ -54,7 +55,10 @@ function purchasedAccess(d,showSkill=false,locale='en'){
  if(!showSkill){
   const names={advance:'Provisional credit',deferred:'Awaiting review',confirm:'Payment confirmed',reject:'Payment rejected',revoke:'Credit revoked'};
   const direct=d.direct_history?.length?'<h3>UPI activity</h3>'+list(d.direct_history,e=>'<b>'+esc(names[e.kind])+' · '+esc(e.coins>0?'+'+e.coins:e.coins)+' coins</b><small>'+when(e.at)+'</small><p>Order '+esc(e.order_id)+'</p>',''):'';
-  return card('Purchased balance',html+'<h3>Payment transaction history</h3>'+direct+history);
+  return card('Purchased balance','<div class="wallet-summary">'+html+'</div>'+
+    '<p class="verification-note">'+(hi?'पेमेंट की पुष्टि होने के बाद ही कॉइन जुड़ेंगे। भुगतान कर चुके हैं तो हिस्ट्री देखें और दोबारा पैसे न भेजें।':
+    'Coins appear after payment verification. Already paid? Check your history before paying again.')+'</p>'+
+    '<div class="payment-feed"><h3>Payment transaction history</h3>'+direct+history+'</div>');
  }
  html+='<h3>Extended Sum Sprint</h3><p>Ten addition questions · fixed cost of 1 purchased coin per session. The score does not grant coins or affect free-play scores.</p>';
  if(started){
@@ -74,8 +78,8 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup,l
  const alert=d.settings?.maintenance?'Maintenance in progress':Date.parse(a.excluded_until)>Date.now()?'Play paused until '+when(a.excluded_until):d.settings?.announcement;
  const banner=alert?'<p class="result">'+esc(alert)+'</p>':'';
  if(view==='Wallet')return banner+purchasedAccess(d,false,locale)+card('Purchased content support',
-  '<p>Report missing access or an incorrect purchased-content ledger entry. Authorized support staff can investigate and reply. Submitting this form does not change your balance or request a cash payout.</p>'+
-  form('ticket','<label>Describe the content-access issue<textarea name="message" minlength="3" maxlength="500" rows="4" required></textarea></label><small>Include the relevant content or ledger entry reference if needed. Never include payment account details, passwords or verification codes.</small>','Send to support')+
+  '<p>Missing game access or seeing the wrong coin amount? Tell support what happened. Submitting this form does not change your balance or request a cash payout.</p>'+
+  form('ticket','<label>How can we help?<textarea name="message" minlength="3" maxlength="500" rows="4" required></textarea></label><small>You can include the game name or order ID. Never include payment account details, passwords or verification codes.</small>','Send to support')+
   '<h3>Recent support tickets</h3>'+list((d.tickets||[]).slice(0,5),t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.'));
  const daily=()=>dailyCard(d,view,locale,now);
  if(view==='Compound'){
@@ -85,18 +89,18 @@ export function render(d,view,selected,page,activity,duel,level,pick,style,cup,l
  if(view==='Daily Cup')return banner+cupPanel(cup);
  if(view==='Challenges')return banner+challengePanel(duel,d.friends);
  if(view==='Games'&&selected)return banner+timedPanel(d.timer)+play(d,selected,level,pick,style,locale)+daily()+'<h2>Switch game</h2>'+gallery();
- if(view==='Games')return banner+daily()+'<button class="secondary" data-tab="Puzzles">Puzzle Club · Save and resume 24 levels</button>'+purchasedAccess(d,true)+timedPanel(d.timer)+'<h2>Choose a game</h2>'+gallery()+'<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
+ if(view==='Games')return banner+daily()+'<button class="secondary" data-tab="Puzzles">Puzzle Club · Save and resume 24 levels</button>'+purchasedAccess(d,true)+timedPanel(d.timer)+'<h2>Choose a game</h2>'+gallery()+'<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><img class="skill-cover" src="/art/neo-skill.webp" alt="" width="84" height="56" loading="lazy" decoding="async"><span><small>FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>'+card('Recent solo rounds',list(d.games,g=>esc(g.game)+' · '+esc(choiceLabel(g))+' → '+esc(g.outcome)+' · '+(g.won?'Won':'Lost')+'<small>'+when(g.at)+'</small>'));
  if(view==='Friends')return banner+friends(d);
  if(view==='Activity')return banner+activityPanel(activity,stats);
  if(view==='Settings')return banner+daily()+card('Devices & sessions',list(activity?.sessions,s=>'<b>'+(s.current?'Current session':'Other session')+'</b><p>'+esc(s.agent)+'</p>'+when(s.at))+'<div class="row"><button id="theme">Switch light / dark</button><button id="remind">Remind me every 20 minutes</button></div>')+card('Help & responsible play','<a href="/guide/" target="_blank" rel="noopener">Help centre, terms and privacy</a><details><summary>Can I cash out?</summary><p>No. Free-play points and purchased access credits cannot be exchanged for cash.</p></details>'+
  form('ticket','<label>Contact support<textarea name="message" minlength="3" maxlength="500" required rows="3"></textarea></label><small>Leave out passwords, verification codes and payment details.</small>','Send ticket')+'<h3>Recent tickets</h3>'+list(d.tickets,t=>'<small>'+when(t.at)+'</small><p>'+esc(t.message)+'</p><strong>'+esc(t.reply||'Awaiting reply')+'</strong>','No support tickets yet.')+
  form('exclude','<label class="check"><input type="checkbox" required>Pause games for 24 hours. I cannot undo this.</label>','Start break'));
  return banner+daily()+`<dialog id="welcome"><h2>Welcome to Aurum Play</h2><p>Purchased coins: ${purchasedQuantity(d)}. Credits are non-transferable and have no cash redemption.</p><div class="row"><button id="welcome-add">Open wallet</button><button id="welcome-skip">Close</button></div></dialog>
- <section class="lobby-hero"><div><small>PURCHASED COINS</small><h1>${purchasedQuantity(d)}</h1><p>Non-transferable skill access credits</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
+ <section class="lobby-hero"><div><small>PURCHASED COINS</small><h1>${purchasedQuantity(d)}</h1><p>For skill games only · No cash value</p><div class="row">${tab('Games','Play now')}${tab('Wallet','View wallet')}</div></div></section>
  <div class="quick-links"><button data-tab="Compound"><small>Game progression</small><strong>Compound</strong><span>Daily tasks &amp; earned game points</span></button>
  <button data-tab="Challenges"><small>Multiplayer</small><strong>Play together</strong><span>Invite or find a player</span></button>
  <button data-tab="Wallet"><small>Purchased coins</small><strong>${purchasedQuantity(d)}</strong><span>Wallet and payment history</span></button></div>
- <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><span class="arcade-symbol" aria-hidden="true">▦</span><span><small>NEW · FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>`+
+ <div class="game-heading"><h2>Quick play</h2><button class="secondary" data-tab="Games">All games</button></div>${gallery(true)}<a class="arcade-promo" href="/arcade/" target="_blank" rel="noopener"><img class="skill-cover" src="/art/neo-skill.webp" alt="" width="84" height="56" loading="lazy" decoding="async"><span><small>FREE SKILL GAMES</small><strong>Explore Arcade Club</strong><span>65 free arcade games · No wallet needed</span></span><b aria-hidden="true">→</b></a>`+
  '<div class="split">'+card('Solo record','<h2>'+stats.won+' wins · '+(stats.played-stats.won)+' losses</h2><p>'+stats.played+' rounds · '+(d.friends||[]).filter(f=>f.state==='received').length+' friend requests</p>'+tab('Games','Play a round'))+'</div>';
 }
 function challengePanel(state,friends){

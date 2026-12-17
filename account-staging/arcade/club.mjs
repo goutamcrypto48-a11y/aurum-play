@@ -62,6 +62,7 @@ export function play(n,ctx){
      const neighbours=[...bad].filter(j=>Math.abs(i%5-j%5)<=1&&Math.abs(Math.floor(i/5)-Math.floor(j/5))<=1).length;
      node.textContent='◆ '+neighbours;
     }
+    node.setAttribute('aria-label','Tile '+(i+1)+(bad.has(i)?', trap':', gem, adjacent traps '+node.textContent.slice(2)));
     draw();if(points===10||hit===3)end((points===10?'Trail cleared':'Out of lives')+' · '+points+' gems');
    });b.setAttribute('aria-label','Tile '+(i+1));
   }return;
@@ -74,12 +75,12 @@ export function play(n,ctx){
   awards.forEach(a=>el('b',grid,a));
   let busy=false;update(8);
   for(const lane of [2,4,6])button(['Left','Centre','Right'][lane/2-1],()=>{
-   if(busy)return;busy=true;let x=lane,y=0;
+   if(busy)return;busy=true;for(const b of controls.children)b.disabled=true;let x=lane,y=0;
    const move=()=>{
     if(stopped())return;
-    cells.forEach(c=>c.classList.remove('ball'));
+    grid.querySelector('.ball')?.classList.remove('ball');
     cells[y*9+x].classList.add('ball');
-    if(y===6){points+=awards[x];round++;busy=false;update(8);msg('Pocket +'+awards[x]);if(round===8)done();return}
+    if(y===6){points+=awards[x];round++;busy=false;for(const b of controls.children)b.disabled=false;update(8);msg('Pocket +'+awards[x]);if(round===8)done();return}
     x+=x===0?1:x===8?-1:rand(2)?1:-1;y++;later(move,85);
    };move();
   });return;
@@ -135,10 +136,10 @@ export function play(n,ctx){
   const wheel=face('◆','prism');let busy=false;update(6);
   const colours=['Coral','Mint','Gold'];
   colours.forEach((color,i)=>button(color,()=>{
-   if(busy)return;busy=true;
+   if(busy)return;busy=true;for(const b of controls.children)b.disabled=true;
    const sector=rand(12);wheel.setAttribute('class','showpiece prism slot'+sector+(round%2?' odd':''));
    later(()=>{
-    busy=false;if(sector%3===i)points++;round++;update(6);
+    busy=false;for(const b of controls.children)b.disabled=false;if(sector%3===i)points++;round++;update(6);
     msg('Result · '+colours[sector%3]+(sector%3===i?' · Correct':' · Miss'));
     if(round===6)done();
    },720);

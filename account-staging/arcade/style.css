@@ -554,3 +554,25 @@ body.reference-arcade.in-game #game .play-surface{
 }
 @media(hover:hover){#game #controls button:not(:disabled):hover,#game .dock button:hover{box-shadow:0 0 0 2px var(--rail)}}
 @media(prefers-reduced-motion:reduce){#game *,#game *::before,#game *::after{transition:none!important;animation:none!important}}
+
+/* Use the selected cover only on the matching board. */
+body.reference-arcade.in-game .club-field:is(.game-62,.game-65,.game-66,.game-68,.game-70,.game-71,.game-72){
+ background:linear-gradient(150deg,#100e1acd,#080714ee),var(--board-art) center/cover;
+ box-shadow:inset 0 0 0 1px #f1ce8255,inset 0 -15px 36px #09071377;border-radius:18px
+}
+.game-62{--board-art:url(/art/gem-trail.webp)}
+.game-65{--board-art:url(/art/tower-steps.webp)}
+.game-66{--board-art:url(/art/star-grid.webp)}
+.game-68{--board-art:url(/art/dice-duel.webp)}
+.game-70{--board-art:url(/art/reel-match.webp)}
+.game-71{--board-art:url(/art/meld-sprint.webp)}
+.game-72{--board-art:url(/art/twenty-one.webp)}
+body.reference-arcade.in-game .club-field button:not(.found,.hazard,.star,[aria-pressed=true]){box-shadow:inset 0 1px 1px #fff3,0 3px 8px #08041055}
+body.reference-arcade.in-game .club-field .found{box-shadow:0 0 16px #72e6c144}
+body.reference-arcade.in-game .controls button:focus-visible{outline:3px solid #ffda79;outline-offset:3px}
+body.reference-arcade.in-game .controls button{touch-action:manipulation}
+@media(prefers-reduced-motion:no-preference){
+ body.reference-arcade.in-game .controls button:active:enabled{transform:scale(.97)}
+ .club-field :is(.found,.hazard),.stage .result{animation:arcade-reveal .18s ease-out}
+ @keyframes arcade-reveal{from{opacity:.5;scale:.93}to{opacity:1;scale:1}}
+}

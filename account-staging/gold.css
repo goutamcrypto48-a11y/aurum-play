@@ -699,7 +699,7 @@ body.neo-root #workspace .pick-grid span{min-height:48px}
 body.neo-root #workspace .game-title{min-width:0}
 body.neo-root #workspace .panel{min-width:0;overflow-wrap:anywhere}
 body.neo-root #workspace .gallery button{position:relative;isolation:isolate;min-height:48px;border-radius:14px;border-color:#726446;overflow:hidden;padding-bottom:13px}
-body.neo-root #workspace .gallery button img{width:100%;object-fit:cover;background:#1c1928}
+body.neo-root #workspace .gallery button img{width:100%;object-fit:contain;aspect-ratio:1;background:#1c1928}
 body.neo-root #workspace .gallery button[data-game]::before,
 body.neo-root #workspace .gallery button[data-tab="Friends"]::before{content:"PRACTICE";position:absolute;left:7px;top:7px;z-index:1;background:#121019e8;border:1px solid #f3c85e75;color:#fff1d2;padding:4px 6px;border-radius:6px;font-size:9px;line-height:1.1;font-weight:800;letter-spacing:.045em;pointer-events:none}
 body.neo-root #workspace .gallery button[data-tab="Friends"]::before{content:"FRIENDS"}
@@ -852,3 +852,30 @@ body:not(.light) #content .arena{border:1px solid var(--edge);background:radial-
  body:not(.reduced) #room-board button:enabled:active{filter:brightness(1.15);box-shadow:inset 0 0 0 2px #9eeedd}
  @keyframes round-detail{from{opacity:.32;transform:translateY(4px)}to{opacity:1;transform:none}}
 }
+
+/* Solo activity, forecast and verified purchases */
+#workspace .skill-cover{width:clamp(52px,14vw,92px);height:auto;border-radius:12px;flex:none}
+#workspace .run-history ol{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));list-style:none;padding:0;gap:6px}
+#workspace .run-history li{text-align:center;min-width:0}
+#workspace .day-dot{display:grid;place-items:center;margin:0 auto 4px;max-width:38px;aspect-ratio:1;border-radius:50%;background:#726a8633;font-weight:800}
+#workspace .played .day-dot{background:linear-gradient(140deg,#fff1af,#e7a439);color:#2a1b10}
+#workspace .projection{overflow-wrap:anywhere}
+#workspace .projection label,.projection-axis,.projection-data{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+#workspace .projection label{margin-top:16px}
+#workspace .projection input[type=range]{width:100%;height:40px;margin:0;padding:0;accent-color:#d6a24b;cursor:pointer;box-shadow:none}
+#workspace .projection-data{flex-wrap:wrap;margin:18px 0 8px}
+#workspace .projection-data strong{display:block;font-size:clamp(21px,4vw,32px);line-height:1.25;font-variant-numeric:tabular-nums}
+#workspace .projection-plot{display:block;width:100%;max-height:230px;color:#cc9230}
+body:not(.light) #workspace .projection-plot,body:not(.light) #workspace .projection-data strong{color:#ffda86}
+#workspace .projection-axis{font-size:13px}
+#workspace .wallet-summary{padding:clamp(14px,3vw,24px);border:1px solid #a78648;border-radius:20px;background:radial-gradient(circle at 95% 0,#48345a,transparent 52%),linear-gradient(135deg,#241923,#12111d);color:#fff8e7}
+#workspace .wallet-summary .metric{background:transparent;border:0;box-shadow:none;padding:0}
+#workspace .wallet-summary .metric strong{font-size:clamp(26px,5vw,42px);color:#ffdb88;overflow-wrap:anywhere}
+#workspace .wallet-summary :is(small,p){color:#ede5d8}
+#workspace .wallet-summary .metrics{display:block}
+#workspace .payment-feed article{overflow-wrap:anywhere;border-inline-start:3px solid #bc9650;padding-inline-start:14px;margin:12px 0}
+#workspace .payment-feed small{display:block;margin-top:4px}
+#workspace .pack-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:10px}
+#workspace .pack-picker button[aria-pressed=true]{color:#291d0c;background:#ffdc8c;border-color:#fbcc65}
+@media(max-width:660px){#workspace .run-history ol{grid-template-columns:repeat(7,minmax(0,1fr))}}
+#workspace .point-history article{overflow-wrap:anywhere}

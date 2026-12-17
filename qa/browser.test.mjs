@@ -138,15 +138,15 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  assert.equal(await a.locator('.pick-grid input:checked').inputValue(),'11');
  if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/k3-mobile.png'});
  await click(a,'Wallet');assert.equal(await a.locator('[data-act=topup],[data-act=convert]').count(),0);
- await pg.seedLegacyRequest('alice',20000);await click(a,'Refresh');await visible(a,'Practice points reserved');
+ await click(a,'Compound');await pg.seedLegacyRequest('alice',20000);await click(a,'Refresh');await visible(a,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');await visible(s,'under review');
  for(const label of ['under review','approved','completed']){
    await s.locator('[data-status='+label.replace(' ','_')+']').waitFor();await field(s,'reason','Sandbox QA review');await click(s,label);
    await s.locator('[data-status='+label.replace(' ','_')+']').waitFor({state:'detached'});
  }
  await click(a,'Refresh');await visible(a,'completed');
- await click(a,'Compound');await click(a,'25%');await visible(a,'Practice 7,350 · Compound 2,450');
- await field(a,'amount','1000');await visible(a,'Practice 8,800 · Compound 1,000');
+ await click(a,'25%');await visible(a,'Game points 7,350 · Compound 2,450');
+ await field(a,'amount','1000');await visible(a,'Game points 8,800 · Compound 1,000');
  if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/compound-mobile.png',fullPage:true});
  await click(a,'Allocate');await visible(a,'Next eligible reward estimate · 30');
  await click(a,'Games');
@@ -167,7 +167,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await a.locator('[data-game=sum]').click();
  await click(a,'New puzzle');await a.locator('input[name=pick]').waitFor();
  const q=(await pg.hub('alice')).puzzle;await field(a,'pick',q.a+q.b);await click(a,'Check answer');await visible(a,'Correct');
- await click(a,'Compound');await visible(a,'Credited +30');
+ await click(a,'Compound');await visible(a,'Credited today +30');
  await click(a,'Friends');await click(b,'Friends');
  const code=(await pg.hub('bob')).player.code;
  await field(a,'code',code);await click(a,'Send request');await visible(a,'Player · sent');
@@ -197,14 +197,17 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  await visible(b,'remaining');assert.equal(await b.locator('[data-act=timer_end] button').isDisabled(),true);
  await click(b,'Home');await click(b,'Games');await visible(b,'Cancel timed round');
  await pg.db.query("update aurum.timed_rounds set ready_at=clock_timestamp()-interval '2 seconds' where owner_id=$1",[identities.bob.id]);
- await click(b,'Home');await click(b,'Refresh');await visible(b,'Updated.');await click(b,'Games');
+ await click(b,'Compound');await click(b,'Refresh');await visible(b,'Updated.');await click(b,'Games');
  await click(b,'Reveal result');await visible(b,'Your pick · 0');await viewport(b);
  await click(a,'Challenges');await a.locator('[data-act=create] select[name=code]').selectOption(code);
  await click(a,'Create challenge');await visible(a,'Share privately');
  await click(b,'Challenges');await click(b,'Accept challenge');await field(b,'pick',5);await click(b,'Lock answer');await visible(b,'Answer locked');
  wake('alice');await visible(a,'remaining');await field(a,'pick',5);await click(a,'Lock answer');await visible(a,'Draw ·');await viewport(a);
  assert.equal(await s.locator('#tabs').getByText('Demo',{exact:true}).count(),0);
- await click(a,'Sign out');await a.locator('#login').waitFor();assert.equal(await a.locator('#content').innerText(),'');
+ await click(a,'Sign out');await a.locator('#guest-lobby').waitFor();
+ assert.equal(await a.locator('#workspace').isVisible(),false);
+ assert.equal(await a.locator('#content').textContent(),'');
+ await a.locator('[data-guest-auth=login]').click();await a.locator('#login').waitFor();
  assert.deepEqual(errors,[]);
 });
 test('authorized grant, rejection notification, hold release and safe support rendering',async()=>{
@@ -238,7 +241,7 @@ test('authorized grant, rejection notification, hold release and safe support re
    await field(e,'answer'+i,x+y);
  }
  await click(e,'Submit answers');await visible(e,'Your score · 50');await visible(e,'1 player · You');
- await click(e,'Wallet');await click(e,'Refresh');await visible(e,'First practice bonus');
+ await click(e,'Compound');await click(e,'Refresh');await visible(e,'First practice bonus');
  await pg.seedLegacyRequest('eve',33300);await click(e,'Refresh');await visible(e,'Practice points reserved');
  await click(s,'Requests');await click(s,'Refresh');
  await visible(s,'under review');await field(s,'reason','Checking hold');await click(s,'under review');
@@ -252,7 +255,7 @@ test('authorized grant, rejection notification, hold release and safe support re
  assert.equal(await s.locator('article b').count(),0);
  await field(s,'reason','Ticket resolved');await click(s,'Reply');
  await s.locator('form[data-act=reply]').waitFor({state:'detached'});
- await click(e,'Home');await click(e,'Refresh');await visible(e,'Test hold released');await click(e,'Settings');await visible(e,'Ticket resolved');
+ await click(e,'Compound');await click(e,'Refresh');await visible(e,'Test hold released');await click(e,'Settings');await visible(e,'Ticket resolved');
  await viewport(e);assert.deepEqual(errors,[]);
 });
 test('signup and recovery links bind to the requesting browser, strip query and reject replay',async()=>{
@@ -347,16 +350,20 @@ test('wallet throttles tab reads, survives outages and clears private UI after e
    fault=code;
    await click(p,control);await visible(p,msg);
    assert.equal(await p.getByText('private service details').count(),0);
-   if(code!==401)await visible(p,'Virtual wallet');
+   if(code!==401){await visible(p,'Purchased balance');assert.equal(await p.locator('[data-act=topup],[data-act=convert]').count(),0);}
  }
  assert.equal(calls.length,6);
  assert.ok(calls.every(c=>c.act==='read'));
+ await p.locator('#guest-lobby').waitFor();
+ assert.equal(await p.locator('#content').textContent(),'');
+ await p.locator('[data-guest-auth=login]').click();
  await p.locator('#login').waitFor();
  assert.equal(await p.locator('#content').innerText(),'');
  assert.equal(await p.evaluate(()=>localStorage.length),0);
  assert.equal(await p.locator('#workspace').isVisible(),false);
  // Only the deliberately failed HTTP responses may produce browser diagnostics.
  assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*?(401|429|503|ERR_INTERNET_DISCONNECTED)/.test(e)),[]);
+ errors.length=0; // The intentional offline/expiry diagnostics have now been checked.
 });
 
 test('puzzles save to the account, resume in another browser and show audited staff aggregates',async t=>{
