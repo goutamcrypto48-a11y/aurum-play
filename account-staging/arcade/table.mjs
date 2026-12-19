@@ -38,8 +38,22 @@ export function jumps(b, p, only = -1) {
   return m.some((a) => a.length === 3) ? m.filter((a) => a.length === 3) : m;
 }
 export async function play(n, c) {
-  const { button, grid, intro, msg, stats, end, signal, stage, el, controls } =
+  const { button, grid: plainGrid, intro, msg, stats, end, signal, stage, el, controls } =
     c;
+  // Presentation only: values and accessible labels remain the authoritative board.
+  const grid = (...args) => {
+    const board = plainGrid(...args);
+    for (const [i, cell] of [...board.children].entries()) {
+      const value = String(args[1][i] ?? '');
+      if (value.includes('🟡') || value.includes('🔵')) {
+        cell.dataset.token = value.includes('🟡') ? 'gold' : 'blue';
+        if (value.includes('🟡') && value.includes('🔵')) cell.dataset.token = 'both';
+        if (value.includes('♛')) cell.dataset.crowned = 'true';
+      }
+      if (n === 24 && Number(value) > 0) cell.dataset.seeds = 'true';
+    }
+    return board;
+  };
   let p = 1,
     b = Array(64).fill(0),
     sel = -1,
@@ -125,6 +139,8 @@ export async function play(n, c) {
         if(a){
           cell.classList.add(a.color==='b'?'ebony':'ivory');
           cell.textContent=String.fromCodePoint(9818+'kqrbnp'.indexOf(a.type))+'\uFE0E';
+          cell.dataset.chess = a.type;
+          cell.dataset.side = a.color;
         }
         cell.setAttribute('aria-label',square(i)+(a?' '+side+' '+piece:' empty')+
           (cell.classList.contains('hint')?' · legal move':''));

@@ -39,8 +39,11 @@ const descriptions = {
   ],
 };
 export function play(n, c) {
-  return arena(c, ...descriptions[n], (a) => {
+  return arena({...c, canvasNumber:n}, ...descriptions[n], (a) => {
     const {
+        g,
+        sprite,
+        surface,
         circle,
         rect,
         line,
@@ -72,6 +75,7 @@ export function play(n, c) {
       v = clamp(y, 202, 340);
     };
     const paddle = (x, y, color) => {
+      if(sprite(color===red?'malletRed':'malletGold',x-21,y-21,42,42))return;
       circle(x, y, 21, color);
       circle(x, y, 12, '#312943');
     };
@@ -134,7 +138,8 @@ export function play(n, c) {
           hud(s, 'Rival ' + opp);
         },
         draw() {
-          rect(2, 2, 356, 356, hockey ? '#21324b' : '#11615b');
+          if(surface(4,2,2,356,356))rect(2,2,356,356,hockey?'#21324b33':'#11615b99');
+          else rect(2, 2, 356, 356, hockey ? '#21324b' : '#11615b');
           line(0, 180, 360, 180, 3, white);
           if (hockey) {
             rect(118, 0, 124, 8, mint);
@@ -147,12 +152,9 @@ export function play(n, c) {
             rect(u - 34, 308, 68, 12, gold);
             circle(x, y + 9, 5, '#0006');
           }
-          circle(
-            x,
-            y,
-            hockey ? 10 : 6 + 4 * Math.abs(Math.sin((y * Math.PI) / 135)),
-            white,
-          );
+          const radius=hockey?10:6+4*Math.abs(Math.sin((y*Math.PI)/135));
+          if(!sprite(hockey?'puck':'pingpong',x-radius,y-radius,radius*2,radius*2))
+            circle(x,y,radius,white);
         },
       };
     }
@@ -241,18 +243,22 @@ export function play(n, c) {
             rect(149, 109, 62, 5, red);
             for (let j = 0; j <= 5; j++)
               line(150 + j * 12, 114, 160 + j * 8, 150, 1, white);
-            circle(x, y, 15, '#fa8435');
-            line(x - 15, y, x + 15, y, 2, '#241829');
+            if(!sprite('basketball',x-15,y-15,30,30,t*.015)){
+              circle(x, y, 15, '#fa8435');
+              line(x - 15, y, x + 15, y, 2, '#241829');
+            }
           } else {
-            rect(0, 170, 360, 190, '#13573c');
+            rect(0, 170, 360, 190, '#13573c33');
             rect(21, 31, 318, 144, white);
             rect(30, 40, 300, 125, '#21324b');
             for (let i = 30; i < 331; i += 20) line(i, 40, i, 165, 1, '#fff3');
             let k = 180 + 104 * Math.sin(a.t / 25);
-            circle(k, 89, 12, gold);
-            rect(k - 15, 101, 30, 55, red);
-            rect(k - 38, 107, 76, 9, red);
-            circle(x, y, 12, white);
+            if(!sprite('keeper',k-38,77,76,79)){
+              circle(k, 89, 12, gold);
+              rect(k - 15, 101, 30, 55, red);
+              rect(k - 38, 107, 76, 9, red);
+            }
+            if(!sprite('football',x-12,y-12,24,24,t*.025))circle(x, y, 12, white);
           }
         },
       };
@@ -293,15 +299,18 @@ export function play(n, c) {
           hud(s, wickets + ' out · ' + shots + '/12');
         },
         draw() {
-          rect(100, 0, 160, 360, '#876145');
+          if(surface(6,100,0,160,360))rect(100,0,160,360,'#87614555');
+          else rect(100, 0, 160, 360, '#876145');
           rect(100, 282, 160, 5, gold);
           for (let i = -1; i <= 1; i++) rect(178 + i * 10, 300, 4, 32, white);
           if (live) {
-            circle(180, y, 11, red);
-            rect(177, y - 9, 3, 18, white);
-            line(225, 235, 205, 313, 13, gold);
+            if(!sprite('cricket',169,y-11,22,22,y*.012)){
+              circle(180, y, 11, red);
+              rect(177, y - 9, 3, 18, white);
+            }
+            if(!sprite('bat',208,233,14,82,.25))line(225, 235, 205, 313, 13, gold);
           } else {
-            line(135, 270, 235, 300, 14, gold);
+            if(!sprite('bat',179,234,14,104,-1.28))line(135, 270, 235, 300, 14, gold);
             label(feedback, 180, 185, 23);
           }
         },
@@ -362,13 +371,13 @@ export function play(n, c) {
           hud(s, shots + ' strokes');
         },
         draw() {
-          rect(10, 10, 340, 340, '#186954');
+          if(!surface(5,10,10,340,340))rect(10, 10, 340, 340, '#186954');
           rect(98, 163, 154, 30, '#d2a371');
           let [u, v] = holes[Math.min(s, 2)];
           circle(u, v, 14, '#10251c');
           line(u, v, u, v - 36, 2, white);
           rect(u, v - 36, 20, 12, red);
-          circle(x, y, 8, white);
+          if(!sprite('golf',x-8,y-8,16,16))circle(x, y, 8, white);
         },
       };
     }
@@ -605,10 +614,11 @@ export function play(n, c) {
       },
       draw() {
         if (bowling) {
-          rect(68, 0, 224, 360, '#997144');
+          rect(0,0,68,360,'#101b2ce0');rect(292,0,68,360,'#101b2ce0');
+          if(!surface(6,68,0,224,360))rect(68, 0, 224, 360, '#997144');
           for (let i = 1; i < 8; i++) rect(68 + 28 * i, 0, 1, 360, '#dba369');
         } else {
-          rect(12, 12, 336, 336, '#bc8953');
+          if(!surface(8,12,12,336,336))rect(12, 12, 336, 336, '#bc8953');
           circle(180, 180, 70, '#6f402d');
           circle(180, 180, 67, '#dca870');
           circle(180, 180, 17, '#934a31');
@@ -641,6 +651,8 @@ export function play(n, c) {
         rect(68, 304, 224, 2, gold);
         objects.forEach((o, i) => {
           if (!o.out) {
+            const piece=bowling?'pin':o.queen?'queen':o.light?'discLight':'discDark';
+            if(sprite(piece,o.x-11,o.y-(bowling?17:11),22,bowling?30:22))return;
             circle(
               o.x,
               o.y,
@@ -670,7 +682,8 @@ export function play(n, c) {
             if (bowling) rect(o.x - 8, o.y, 16, 4, red);
           }
         });
-        if (!striker.out) circle(striker.x, striker.y, 14, sky);
+        if (!striker.out&&!sprite(bowling?'bowling':'striker',striker.x-14,striker.y-14,28,28))
+          circle(striker.x, striker.y, 14, sky);
       },
     };
   });

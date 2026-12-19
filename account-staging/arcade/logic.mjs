@@ -35,7 +35,7 @@ export function play(n, c) {
   const {
     msg,
     stats,
-    grid,
+    grid: plainGrid,
     button,
     stage,
     controls,
@@ -45,6 +45,29 @@ export function play(n, c) {
     end,
     stopped,
   } = c;
+  // Generated pieces decorate the existing cells; puzzle values and actions stay intact.
+  const grid = (...args) => {
+    const board = plainGrid(...args);
+    const gems = {'🟠':'amber','🟣':'amethyst','🔷':'sapphire','🟢':'emerald','⭐':'star'};
+    const bubbles = {'🔴':'red','🟡':'gold','🔵':'blue'};
+    for (const [i, cell] of [...board.children].entries()) {
+      const value = String(args[1][i] ?? '');
+      if (n === 27 && gems[value]) {
+        cell.dataset.gem = gems[value];
+        cell.setAttribute('aria-label', 'Row '+(Math.floor(i/args[0])+1)+', column '+(i%args[0]+1)+' '+gems[value]);
+      }
+      if (n === 28 && bubbles[value]) {
+        cell.dataset.token = bubbles[value];
+        cell.setAttribute('aria-label', 'Row '+(Math.floor(i/8)+1)+', column '+(i%8+1)+' '+bubbles[value]+' bubble');
+      }
+      if (n === 31 || n === 43) {
+        const piece = {'●':'explorer','▣':'crate','⚑':'flag','★':'star'}[value];
+        if (piece) cell.dataset.puzzlePiece = piece;
+        else if (cell.classList.contains('alt')) cell.dataset.puzzlePiece = 'wall';
+      }
+    }
+    return board;
+  };
   let sel = -1,
     steps = 0,
     score = 0;
@@ -344,7 +367,7 @@ export function play(n, c) {
       const horiz = 'RC';
       function draw() {
         stats(['Slides', steps]);
-        grid(
+        const board = grid(
           6,
           b.map((x) =>
             x === '.' ? '' : x === 'R' ? '▶' : horiz.includes(x) ? '↔' : '↕',
@@ -386,6 +409,19 @@ export function play(n, c) {
                   ? ''
                   : 'hint',
         );
+        // A single generated vehicle spans each car's existing occupied cells.
+        // The original cells continue to own selection and movement.
+        for (const car of [...new Set(b)].filter(v => v !== '.')) {
+          const occupied = b.flatMap((v, i) => v === car ? [i] : []);
+          for (const i of occupied) {
+            board.children[i].dataset.car = car;
+            board.children[i].setAttribute('aria-label', 'Car '+car+' '+(horiz.includes(car)?'horizontal':'vertical')+', row '+(Math.floor(i/6)+1)+', column '+(i%6+1));
+          }
+          const start = board.children[occupied[0]];
+          start.dataset.carStart = (horiz.includes(car) ? 'h' : 'v') + occupied.length;
+          const art = el('span', start, '', 'parking-car');
+          art.setAttribute('aria-hidden', 'true');
+        }
         if (b[17] === 'R') end('Parked in ' + steps + ' slides');
       }
       button('Undo', () => {

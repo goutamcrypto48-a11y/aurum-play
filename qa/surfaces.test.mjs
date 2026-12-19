@@ -57,7 +57,7 @@ test('all 65 free boards fit phone, tablet and desktop, with sound and motion co
        const checkFaces=async side=>{
          const sizes=await cards.evaluateAll((buttons,side)=>buttons.map(button=>{
            const face=button.querySelector(side);
-           const art=face.querySelector('svg');
+           const art=face.querySelector('.memory-art');
            return {width:button.offsetWidth,height:button.offsetHeight,faceWidth:face.offsetWidth,faceHeight:face.offsetHeight,
              symbol:art?Math.min(art.clientWidth,art.clientHeight):0};
          }),side);
@@ -71,7 +71,7 @@ test('all 65 free boards fit phone, tablet and desktop, with sound and motion co
        };
        await checkFaces('.card-back');
        await cards.first().click();
-       await p.locator('.memory-card.revealed .card-face svg').first().waitFor({state:'attached'});
+       await p.locator('.memory-card.revealed .card-face .memory-art').first().waitFor({state:'attached'});
        await checkFaces('.card-face');
        await p.locator('#restart').click();
        assert.equal(await p.locator('.memory-card.revealed').count(),0);

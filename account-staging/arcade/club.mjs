@@ -107,6 +107,8 @@ export function play(n,ctx){
   names.forEach((name,i)=>button(name,()=>{
    const other=rand(3),tie=i===other,win=(i-other+3)%3===1;
    own.textContent=signs[i];rival.textContent=signs[other];
+   own.dataset.hand=names[i].toLowerCase();rival.dataset.hand=names[other].toLowerCase();
+   own.setAttribute('aria-label',names[i]);rival.setAttribute('aria-label',names[other]);
    hands.setAttribute('aria-label',name+' against '+names[other]);
    playLocalReveal(own,'dice',0);playLocalReveal(rival,'dice',1);
    record(tie?'Draw':win?'Win':'Miss',tie?undefined:win);

@@ -1,0 +1,554 @@
+{
+  "date": "2026-12-19",
+  "scope": "Aurum Play visual artwork refresh",
+  "replaced_flat_covers": 46,
+  "new_bonus_covers": 3,
+  "covers": [
+    {
+      "file": "account-staging/art/chess.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 41076,
+      "sha256": "ce77509f7d2082d219c60b24957a9785065a6a940c1c7da1fcdfbc9ecd092c1d",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/checkers.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 34562,
+      "sha256": "c9eba2feee25a2bbb05afaead9f0d9b506b4762279d6cd0f61f1c7aa1db76ea9",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 1
+    },
+    {
+      "file": "account-staging/art/four-in-a-row.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 51726,
+      "sha256": "39dd70a77685fa1fcdf2b56076077fa4621dd9672f0b8e5f4ae8f9eb9a726624",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 2
+    },
+    {
+      "file": "account-staging/art/reversi.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 35634,
+      "sha256": "84a0a5d4efbb8c1893766d4a0ef6f26c410c78cb7cfcae3bba0d1ebc4854eb2e",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 3
+    },
+    {
+      "file": "account-staging/art/mancala.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 51368,
+      "sha256": "cff47d30300b5d657e571caa368ef832dd8c718f680abc4ae60c96e128ca9e41",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 4
+    },
+    {
+      "file": "account-staging/art/nine-mens-morris.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 52176,
+      "sha256": "10bed6bf086e628a8772e5813d6ffc7f2b3583ea3038d8512234a37f42d058d5",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 5
+    },
+    {
+      "file": "account-staging/art/dots-boxes.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 47462,
+      "sha256": "dd0a06fb279c4a9edb2d2ce258517f2a2397bb331b4a3c266a44cb48b3935aad",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 6
+    },
+    {
+      "file": "account-staging/art/battleships.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 46328,
+      "sha256": "6c01788db5d639667804252b964c6a5073acb76da2657f1ff7c516c55680eb9e",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 7
+    },
+    {
+      "file": "account-staging/art/snakes-ladders.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 57214,
+      "sha256": "cdf8f4ba9b3a46678a5932559b1e104d5b91de38edf0ec092635b5f153cf1320",
+      "generated_source": "exec-69cd96d3-a867-4cd0-8341-df71c48dee01.png",
+      "source_cell": 8
+    },
+    {
+      "file": "account-staging/art/memory-match.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 46600,
+      "sha256": "677b0f4e7bd627324f7ac761e2d4a861f6f22a7a9b3879af9c205a64681b5daf",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/merge-2048.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 44188,
+      "sha256": "15f61db02564e38da86fef1d4fd14b8f9222a79bb2e906b15682b3639ecc3f8f",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 1
+    },
+    {
+      "file": "account-staging/art/tile-shift.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 45662,
+      "sha256": "3b9aee2668e116e4d6d174cfaee081e0232a20241c5b2db1505af5306bb477b6",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 2
+    },
+    {
+      "file": "account-staging/art/signal-sequence.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 40678,
+      "sha256": "de4f3d3e74a52e7644064482917758cca00ced1391b7dbc3d05fdcddd7f51c93",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 3
+    },
+    {
+      "file": "account-staging/art/sudoku.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 43340,
+      "sha256": "025b6ea7ac5cabf0fccba4458cad0f9c80292889958b6e0235e61d8920521fb3",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 4
+    },
+    {
+      "file": "account-staging/art/nonogram.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 39256,
+      "sha256": "3fc234a70ffbbf8a4ee7af8edcde8b7500c7846715c26f72be8f1ad0aa8333e5",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 5
+    },
+    {
+      "file": "account-staging/art/minesweeper.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 39810,
+      "sha256": "be0eb5eca97678841b40cd2938bcc32ab9a5af2cecaf267df35ede3c345c29e7",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 6
+    },
+    {
+      "file": "account-staging/art/sokoban.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 46606,
+      "sha256": "dfb445bf048c572cb820397ec0b5b8506a29075718e2a21c880e1ae7cdb79468",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 7
+    },
+    {
+      "file": "account-staging/art/maze-escape.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 57620,
+      "sha256": "174f0fa4215f9c6d52d478fa5d2b237fae72c9ff4435b424d11d881b4a4b83b9",
+      "generated_source": "exec-9d9a2c67-caed-45bc-b11e-5a2b22ccf52a.png",
+      "source_cell": 8
+    },
+    {
+      "file": "account-staging/art/crossword.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 33476,
+      "sha256": "ed6079db5881bd900e7f55a755c96a12773d1918a94c4a655a229b4063781ef4",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/word-search.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 30938,
+      "sha256": "77a774744948047c7bc19e1387c0aff09c47224fcec9f518d92a0410610264bb",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 1
+    },
+    {
+      "file": "account-staging/art/word-guess.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 33806,
+      "sha256": "812fef9a06054efa9f26f85b94bcbfb26070b98b436ada82bd743d1b995fc3c1",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 2
+    },
+    {
+      "file": "account-staging/art/jigsaw.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 52522,
+      "sha256": "22c060df9197e1479a9ee35db1a6e53c878470edb898095309a7296095e17d98",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 3
+    },
+    {
+      "file": "account-staging/art/target-dash.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 25972,
+      "sha256": "37264695e4a6e23be40e160bdbcf4d1f37faa3b0034b4c8ce9807c56168b5811",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 4
+    },
+    {
+      "file": "account-staging/art/quick-reflex.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 29496,
+      "sha256": "c59331e40847639e30d965e1843824d7468a54a5c485054df8d8d39d6e78242e",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 5
+    },
+    {
+      "file": "account-staging/art/brick-breaker.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 30804,
+      "sha256": "6aeff6de586e2a3633a85a9c0b24e708fa54815e3da70c7abd3ea436c35eccd7",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 6
+    },
+    {
+      "file": "account-staging/art/pong.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 13834,
+      "sha256": "3704f62ed5d6cd77d4c99c71e5b953741c577cf8481407cf90050d035ad0a056",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 7
+    },
+    {
+      "file": "account-staging/art/snake.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 37018,
+      "sha256": "74aa63c99dc260c2b16b193bc1c2b8be97159e40e69551f26d4143024af51fcd",
+      "generated_source": "exec-ae9a70dc-5142-4b45-a5ef-c249fc9b30e9.png",
+      "source_cell": 8
+    },
+    {
+      "file": "account-staging/art/tower-defense.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 51966,
+      "sha256": "98c7c27e0cf4533be6f8ec94b2324adad4dda263f440199575608b335bab167e",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/platform-dash.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 39364,
+      "sha256": "6e17870e28429762f0f66acb8b0acf642dfbcca6a242dca75fd33a541785708c",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 1
+    },
+    {
+      "file": "account-staging/art/endless-runner.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 34448,
+      "sha256": "8107eb8821fe9072eb9962a169631cb806731f737c762aea231bda8ca41e9328",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 2
+    },
+    {
+      "file": "account-staging/art/stack-tower.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 32164,
+      "sha256": "bf43b976e391e09dd71c98662e02343a96f442c935602185fc78706ffdc0ca61",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 3
+    },
+    {
+      "file": "account-staging/art/fruit-slice.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 36286,
+      "sha256": "059b482bd881cbd92cf91210d9cdc2941f511bf8baac2d2576e9b1a6c2af0c08",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 4
+    },
+    {
+      "file": "account-staging/art/color-switch.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 32012,
+      "sha256": "bd558d8730713c9e5131baf90a02c994ea7fdac352105c56f4c1e6ae27f9101c",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 5
+    },
+    {
+      "file": "account-staging/art/rhythm-tap.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 31892,
+      "sha256": "3f7fc97bc60cf4e489c2f247ee5fbc30b568e7ca11aac6c07ee44f7d76a11e9b",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 6
+    },
+    {
+      "file": "account-staging/art/pinball.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 38454,
+      "sha256": "4650d0a5b72487892566b1069557a8fdaede702894a472d474bffd67f4b455f6",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 7
+    },
+    {
+      "file": "account-staging/art/traffic-racer.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 37374,
+      "sha256": "7ffd464ac7cc357f751bcb8cea921b9d6616079f98c72710856a25fafd766333",
+      "generated_source": "exec-607f3530-4879-49f5-8707-cdd15919f5e2.png",
+      "source_cell": 8
+    },
+    {
+      "file": "account-staging/art/air-hockey.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 24566,
+      "sha256": "3ad26f7465fc88156357667f3509ffe326d1429879e93b0d965ae5f7ee00b43d",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/archery.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 36984,
+      "sha256": "9d53353ad8ee98453ca8aa8862e328682e0532f707c6684008ee4c13653c947b",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 1
+    },
+    {
+      "file": "account-staging/art/basketball.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 32894,
+      "sha256": "38e20b5271e83b27be21f3fbb1b84523ddc7b64a0fcd2eaa16f331ec82622ed6",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 2
+    },
+    {
+      "file": "account-staging/art/bowling.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 27882,
+      "sha256": "b9ee12ed1a3217c6d6dfb9a2bfedccd93608fe6052ac4d60b99c33dbcf69479a",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 3
+    },
+    {
+      "file": "account-staging/art/football-penalty.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 47834,
+      "sha256": "cb67dca06e904eddb93e116aa43c21718f5866e3505c575ff4d9955e122e4d0c",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 4
+    },
+    {
+      "file": "account-staging/art/mini-golf.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 47618,
+      "sha256": "2fbe76cf1283cc219539055cf021c9e40a31445ad05e989c23f350077563e3f0",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 5
+    },
+    {
+      "file": "account-staging/art/table-tennis.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 29314,
+      "sha256": "de8c35da856fb51e093d635b169589f5f4ac994a0c316019681b78a953181499",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 6
+    },
+    {
+      "file": "account-staging/art/kart-racing.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 38186,
+      "sha256": "2e27dea9abf9999f1b892eabefe5346fd445bf229c60ec01b319e2d6addcaa05",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 7
+    },
+    {
+      "file": "account-staging/art/drift-challenge.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 32392,
+      "sha256": "ff304ae1e31ff7f782cd021388db665c0ecd0ba6483a6ca28c802d6a444c2684",
+      "generated_source": "exec-5be868a8-d392-45c7-b5ae-64760c9a7128.png",
+      "source_cell": 8
+    },
+    {
+      "file": "account-staging/art/parking-puzzle.webp",
+      "change": "replace flat raster placeholder",
+      "width": 512,
+      "height": 320,
+      "bytes": 55350,
+      "sha256": "31a90877e0d79e410a1c519396842982bfca2a2c379ef2147c07f382781ab982",
+      "generated_source": "exec-93d44d52-4119-465e-9e8c-accc1fd44227.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/javelin.webp",
+      "change": "new dedicated bonus cover",
+      "width": 512,
+      "height": 320,
+      "bytes": 33610,
+      "sha256": "d3fe275bd36e3c6ef581cef2765987193254361a9e4a38d0c2c1b33b04fd1b3e",
+      "generated_source": "exec-98e9c590-be35-46de-bf87-b64541568716.png",
+      "source_cell": 0
+    },
+    {
+      "file": "account-staging/art/hand-duel.webp",
+      "change": "new dedicated bonus cover",
+      "width": 512,
+      "height": 320,
+      "bytes": 25176,
+      "sha256": "19b364ebafabcff99ccc64e0ba46d50d07b3899d0218625adaaa71a8857e7609",
+      "generated_source": "exec-98e9c590-be35-46de-bf87-b64541568716.png",
+      "source_cell": 1
+    },
+    {
+      "file": "account-staging/art/crown-flip.webp",
+      "change": "new dedicated bonus cover",
+      "width": 512,
+      "height": 320,
+      "bytes": 36762,
+      "sha256": "830005ba4c1074605662782135295c38d2f4b4149f8d7f370d6ba74dff5477a1",
+      "generated_source": "exec-98e9c590-be35-46de-bf87-b64541568716.png",
+      "source_cell": 2
+    }
+  ],
+  "gameplay_assets": [
+    {
+      "file": "account-staging/art/canvas-action.webp",
+      "bytes": 372994,
+      "sha256": "1247cec4cee848164933e05ed2dbe80071f073ca59963cdbe6384bed0d1eb43f",
+      "origin": "original OpenAI image generation"
+    },
+    {
+      "file": "account-staging/art/canvas-sports.webp",
+      "bytes": 304946,
+      "sha256": "f5bf7bbad549e89c2286fea995c8272a689db205baf916c2cf1498bcff2fb319",
+      "origin": "original OpenAI image generation"
+    },
+    {
+      "file": "account-staging/art/canvas-worlds.webp",
+      "bytes": 217100,
+      "sha256": "10af0fa8d4e045bde3c4be8860f57edb4c4a336f347b411b8acb7a835f94b51d",
+      "origin": "original OpenAI image generation"
+    },
+    {
+      "file": "account-staging/art/dom-board.webp",
+      "bytes": 175854,
+      "sha256": "1c6ffe3c263bb2112283c88d6d8c4435efa4a686ee52733fe98f362360a5364e",
+      "origin": "original OpenAI image generation"
+    },
+    {
+      "file": "account-staging/art/dom-play.webp",
+      "bytes": 173618,
+      "sha256": "3ba28f74be011772509b7f6cc2067fdffca1f3cb3a608885f574cfaea2ed5750",
+      "origin": "original OpenAI image generation"
+    },
+    {
+      "file": "account-staging/art/dom-surfaces.webp",
+      "bytes": 109560,
+      "sha256": "5b78b82efb3f40b64d97b60b901ce7f71053952909d382eaf5365ce5ceb5bc00",
+      "origin": "original OpenAI image generation"
+    },
+    {
+      "file": "account-staging/art/dom-car.webp",
+      "bytes": 23504,
+      "sha256": "bc43b10ddf56459a5d55e9e99990f4d86a7a44f1f1cac71045e6ca7b6fa6f0eb",
+      "origin": "mechanical crop of existing generated play-pieces"
+    },
+    {
+      "file": "account-staging/art/dom-car-horizontal.webp",
+      "bytes": 22512,
+      "sha256": "d6dab920f99823bfdaf25ea20ed2148070038b2920d349a6b58072a6e4189b59",
+      "origin": "mechanical crop of existing generated play-pieces"
+    }
+  ],
+  "cover_encoding": "WebP, quality84,512x320",
+  "notes": [
+    "Exact board geometry, numeric clues, card ranks, dice pips and collision logic remain functional code.",
+    "Original source sheets are retained in saved generated images.",
+    "Sprites and backgrounds are loaded from the existing same-origin versioned asset pipeline."
+  ]
+}

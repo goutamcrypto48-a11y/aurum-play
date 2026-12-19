@@ -24,8 +24,8 @@ test('Minesweeper states distinguish flags, numbers, covered and visible hazards
  for(let i=1;i<=8;i++)assert.equal(mineCellAppearance(i),'mine-number-'+i);
  assert.equal(mineCellAppearance(10),'mine-covered');
 });
-test('reef sprite uses only original vector geometry and the existing 0–100 position classes',()=>{
- assert.match(reefFishArt,/^<svg /);
+test('reef sprite uses original raster artwork and the existing 0–100 position classes',()=>{
+ assert.match(reefFishArt,/^<span class="reef-fish-art" aria-hidden="true"><\/span>$/);
  assert.doesNotMatch(reefFishArt,/<script|href=|onload=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i);
  assert.equal(reefSwimClass(38,1),'swim38 reef-swimmer reef-right');
  assert.equal(reefSwimClass(62,-1),'swim62 reef-swimmer reef-left');
