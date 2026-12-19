@@ -150,6 +150,11 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  if(process.env.QA_CAPTURE)await a.screenshot({path:'/tmp/compound-mobile.png',fullPage:true});
  await click(a,'Allocate');await visible(a,'Next eligible reward estimate · 30');
  await click(a,'Games');
+ await a.locator('#content [data-round="wingo"]').click();
+ await a.locator('#content .round-options [aria-label="Win Go · 30s"]').click();
+ assert.equal(await a.locator('.arena select[name=seconds]').inputValue(),'30');
+ assert.equal(await a.locator('#pace-readout').textContent(),'00:30');
+ await click(a,'All games');
  for(const id of ['wingo','k3','fived','motorace','trx']){
   await a.locator('[data-game='+id+']').click();if(id==='k3')await a.locator('.pick-grid input[value="12"]').check();
   assert.equal(await a.locator('.arena-image img').evaluate(async e=>{await e.decode();return e.naturalWidth}),640);
@@ -176,7 +181,7 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
  assert.equal(await a.locator('.latest-picks b').count(),1);
  await a.locator('[data-pace="0"]').click();
  await click(a,'Colour');await a.locator('.pick-grid input[value="2"]').check();
- await click(a,'Play round');await visible(a,'Your pick · Violet');await click(a,'My chart');await visible(a,'correct out of');await click(a,'Game history');await visible(a,'Violet');
+ await click(a,'Play round');await visible(a,'Your pick · Violet');await click(a,'My chart');await visible(a,'correct out of');await click(a,'My picks');await visible(a,'Correct answers by pick');await click(a,'Game history');await visible(a,'Violet');
  await a.locator('[data-game=fived]').click();await click(a,'Σ');await click(a,'Odd / Even');
  await click(a,'Play round');await visible(a,'Your pick · Total · Even');
  await a.locator('[data-game=sum]').click();

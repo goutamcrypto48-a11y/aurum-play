@@ -509,6 +509,48 @@ export function referenceMemorySymbol(key){
  return entry?'<svg viewBox="-4 -4 108 108" width="100" height="100" aria-hidden="true" focusable="false">'+entry[1]+'</svg>':'';
 }
 export const referenceMemoryBack='<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false"><path d="M32 1L63 32 32 63 1 32Z" fill="none" stroke="#ffd68f" stroke-width="1.5"/><g transform="translate(10 10) scale(.68)"><path fill="#ffce79" d="M2 12L62 3 36 59 28 38 54 10 21 33Z"/><path fill="#4cd7bd" d="M4 36L18 38 23 58Z"/></g></svg>';
+export const roundTimes=Object.freeze({
+ wingo:[30,60,180,300],k3:[60,180,300,600],fived:[60,180,300,600],trx:[60,180,300,600],motorace:[60]
+});
+export const paceName=s=>s===0?'Instant':s<60?s+'s':s/60+' min';
+export function roundPicker(doc,choose){
+ const block=doc.createElement('section');
+ block.className='round-picker';
+ block.setAttribute('aria-label','Quick rounds');
+ const title=doc.createElement('h2');
+ title.textContent='Quick rounds';
+ const row=doc.createElement('div'),options=doc.createElement('div');
+ row.className='round-games';
+ options.className='round-options';
+ const links=[];
+ function activate(g){
+  links.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.round===g.id)));
+  options.replaceChildren(...roundTimes[g.id].map(seconds=>{
+   const button=doc.createElement('button');
+   button.type='button';
+   button.textContent=paceName(seconds);
+   button.setAttribute('aria-label',g.name+' · '+paceName(seconds));
+   button.onclick=()=>choose(g.id,seconds);
+   return button;
+  }));
+ }
+ for(const id of ['wingo','motorace','trx','k3','fived']){
+  const g=catalog.find(r=>r.id===id);
+  const button=doc.createElement('button');
+  button.dataset.round=id;
+  button.type='button';
+  const img=doc.createElement('img');
+  img.width=80;img.height=50;img.loading='lazy';img.alt='';img.src=catalogArtPath(g);
+  button.append(img,({wingo:'Win Go',motorace:'Moto',trx:'TRX',k3:'K3',fived:'5D'})[id]);
+  button.setAttribute('aria-label',g.name+' times');
+  button.onclick=()=>activate(g);
+  links.push(button);
+  row.append(button);
+ }
+ activate(catalog.find(g=>g.id==='wingo'));
+ block.append(title,row,options);
+ return block;
+}
 const referenceShortcuts=[['Memory','memory'],['Puzzle','merge'],['Board','chess'],['Reflex','reaction'],['Word','word'],['Racing','traffic-racer'],['Arcade','snake'],['Sports','basketball']];
 export function referenceCategories(games=catalog){
  return referenceShortcuts.flatMap(([label,id])=>{
@@ -552,11 +594,14 @@ export function mountReferenceUI(doc,games,{root=false}={}){
  const section=create('section','reference-categories');section.setAttribute('aria-label','Quick game categories');
  const head=create('div','reference-section-head');head.append(create('h2','','Explore by category'),create('button','reference-view-all','View all'));
  const all=head.lastChild;all.type='button';all.onclick=()=>{choose('All');markNav('games');go('games')};
+ const spotlight=create('a','spotlight-link','Spotlight');
+ spotlight.href='/arcade/#spotlight';
+ head.insertBefore(spotlight,all);
  const tiles=create('div','reference-category-grid');
  section.append(head,tiles);
  for(const item of referenceCategories(games)){
   const b=create('button','reference-category');b.type='button';b.dataset.category=item.label;b.setAttribute('aria-pressed','false');
-  const art=create('img');art.src=item.cover;art.alt='';art.loading='lazy';art.decoding='async';art.width=640;art.height=400;
+  const art=create('i','category-piece');art.setAttribute('aria-hidden','true');
   b.append(art,create('span','',item.label));b.onclick=()=>{choose(item.label);markNav('games');go('games')};tiles.append(b);
  }
  function choose(label){const b=Array.from(filter.querySelectorAll('button')).find(b=>(b.dataset.category||b.dataset.filter)===label);if(b)b.click()}

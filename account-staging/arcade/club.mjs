@@ -20,6 +20,8 @@ export function play(n,ctx){
  for(let i=0;i<5;i++)el('b',turns,'–').setAttribute('aria-hidden','true');
  function record(value,hit){
   const mark=el('b',turns,value);
+  if(hit===false){globalThis.aurumFX?.impact(field);beep('impact')}
+  if(hit===true)beep('score');
   if(hit!==undefined){
    mark.dataset.hit=String(hit);
    mark.setAttribute('aria-label',value+(hit?', success':', missed'));

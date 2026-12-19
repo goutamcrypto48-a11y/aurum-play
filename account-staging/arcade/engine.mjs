@@ -46,7 +46,9 @@ export function mount(g, ctx) {
     done = true;
     ctx.logRound?.(text);
     msg(text);
-    el('div', stage, text, 'result').setAttribute('role', 'status');
+    const result=el('div',stage,text,'result');
+    result.setAttribute('role','status');
+    globalThis.aurumFX?.enter(result);
     controls.replaceChildren();
     const b = el('button', controls, 'Play again', 'primary');
     b.onclick = () => document.getElementById('restart').click();

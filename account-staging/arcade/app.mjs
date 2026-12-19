@@ -143,6 +143,7 @@ function later(fn, ms) {
   timers.add(id);
 }
 function cancel() {
+  globalThis.aurumFX?.cleanup();
   cues.silence();
   dispose?.();
   dispose = null;
@@ -169,6 +170,7 @@ function stats(...pairs) {
   while(row.childElementCount>pairs.length)row.lastElementChild.remove();
   pairs.forEach(([key,value],i)=>{
     let chip=row.children[i];
+    const before=Number.parseFloat(chip?.lastChild.textContent);
     const changed=chip&&chip.firstChild.textContent===String(key)&&chip.lastChild.textContent!==String(value);
     if(!chip){
       chip=document.createElement('div');
@@ -177,6 +179,8 @@ function stats(...pairs) {
     }
     if(chip.firstChild.textContent!==String(key))chip.firstChild.textContent=key;
     if(chip.lastChild.textContent!==String(value))chip.lastChild.textContent=value;
+    if(changed&&/^(Pairs|Hits|Gems|Solved|Goals|Score|Cleared)$/.test(key)&&Number.parseFloat(value)>before)
+      globalThis.aurumFX?.score(stage);
     if(changed&&/^(Pairs|Solved|Top tile|Best|Goals|Hits)$/.test(key)&&
       !matchMedia('(prefers-reduced-motion: reduce)').matches)
       chip.lastChild.animate?.([{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:170,easing:'ease-out'});
@@ -237,8 +241,10 @@ function init(id) {
 }
 function setGuide(shown,focus=false){
   $('game-guide').classList.toggle('expanded',shown);
+  if(shown)globalThis.aurumFX?.enter($('game-guide'));
   $('guide-button').setAttribute('aria-expanded',String(shown));
   $('guide-button').textContent=shown?'Close rules':'How to play';
+  globalThis.aurumFX?.decorate($('guide-button'),'CircleHelp');
   if(focus&&shown){$('guide-title').focus({preventScroll:true});$('game-guide').scrollIntoView({block:'nearest'});}
   else if(focus)$('guide-button').focus({preventScroll:true});
 }
@@ -390,6 +396,7 @@ const logs=(()=>{try{return readRoundHistory(sessionStorage.getItem(historyKey),
 function logRound(text){
  if(!active)return;
  beep('round');
+ if(/cleared|you win|board full|solved|all pairs|summit|perfect game|^won|^victory/i.test(text))globalThis.aurumFX?.score(stage,true);
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
    $('message').animate?.([{opacity:.7,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:200,easing:'ease-out'});
  appendRoundHistory(logs,active.id,text,new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
@@ -407,7 +414,24 @@ function showLog(){
    at.textContent=row.at;entry.append(at,row.text);list.append(entry);
  }
 }
+// Keep the board and controls in view on short phones. Older browsers
+// retain the inline tools if the native dismissible popover is unavailable.
+const compactTools=matchMedia('(orientation:portrait) and (max-height:735px)');
+function placeTools(){
+ const tools=$('round-tools');
+ if(!tools?.hidePopover)return;
+ if(tools.matches(':popover-open'))tools.hidePopover();
+ tools.toggleAttribute('popover',compactTools.matches);
+ $('round-more').hidden=!compactTools.matches;
+}
+placeTools();
+compactTools.addEventListener?.('change',placeTools);
+$('round-tools').addEventListener('toggle',e=>{
+ if(e.newState==='open'&&stage.dataset.transport==='playing')
+   controls.querySelector('[data-transport]')?.click();
+});
 function dock(panel){
+ if(!panel&&$('round-tools').hasAttribute('popover'))$('round-tools').hidePopover();
  for(const [key,id] of [['recent','session-log'],['related','game-list']]){
   const visible=key===panel&&$(id).hidden;
   $(id).hidden=!visible;$(key).setAttribute('aria-expanded',String(visible));
@@ -421,6 +445,7 @@ function dock(panel){
     b.append(image,game.name);$(id).append(b);
    }
   }
+  globalThis.aurumFX?.enter($(id));
   $(id).scrollIntoView({block:'nearest'});
  }
 }
@@ -436,6 +461,7 @@ function start(id) {
   touch=null;
   active=next;
   stage.replaceChildren();
+  delete stage.dataset.transport;
   controls.replaceChildren();
   msg('');
   stats();
@@ -463,6 +489,7 @@ function start(id) {
   $('game-tips').textContent=tips[id]||'Use Restart to start a fresh round. Your current moves will be cleared.';
   setGuide(false);
   document.body.classList.add('in-game');
+  $('restart').before($('sound'));
   $('game-help').textContent = active.help || '';
   if (active.number > 15) {
     dispose = mount(active, {
@@ -481,11 +508,13 @@ function start(id) {
   } else render();
   window.scrollTo(0, 0);
   $('game-title').focus({ preventScroll: true });
+  globalThis.aurumFX?.enter($('game-title'));
 }
 function lobby() {
   document.title='Aurum Play · Arcade';
   touch=null;
   document.body.classList.remove('in-game');
+  document.querySelector('.top-actions').prepend($('sound'));
   cancel();
   const old = active;
   active = null;

@@ -1,6 +1,6 @@
 export {makeCues} from './feedback.mjs';
 export {resetText} from './daily.mjs';
-import {catalog} from './catalog.mjs';
+import {catalog,roundTimes as durations,paceName} from './catalog.mjs';
 import {hundredths} from './shared.mjs';
 export {hundredths};
 import {esc,points,when,card,form,hidden,list,ledger} from './shared.mjs';
@@ -22,24 +22,32 @@ export const gallery=(rail=false)=>'<div class="gallery'+(rail?' game-rail':'')+
  `<button data-game="${id}"><img width="416" height="416" loading="lazy" decoding="async" alt="" src="/assets/${id}.webp">${title}</button>`).join('')+
  '<button data-tab="Friends"><img width="416" height="416" loading="lazy" decoding="async" alt="" src="/assets/tictactoe.webp">Tic-tac-toe</button></div>';
 
-export const durations={
- wingo:[30,60,180,300],k3:[60,180,300,600],fived:[60,180,300,600],trx:[60,180,300,600],motorace:[60]
-};
+export {durations};
 function timeOptions(id){
  const periods=[0,...durations[id]];
  return '<div class="pace" role="group" aria-label="Round time">'+
- periods.map(s=>'<button type="button" data-pace="'+s+'" aria-pressed="'+(!s)+'">'+(s===0?'Instant':s<60?s+'s':s/60+' min')+'</button>').join('')+
+ periods.map(s=>'<button type="button" data-pace="'+s+'" aria-pressed="'+(!s)+'">'+paceName(s)+'</button>').join('')+
  '</div><select hidden aria-label="Round time" name="seconds">'+periods.map(s=>'<option value="'+s+'">'+s+'</option>').join('')+
  '</select><small id="timer-hint" hidden>Pick locks until reveal. Cancel to discard the round.</small>';
 }
 function recap(games,id){
  const recent=(games||[]).filter(r=>r.game===id);
- const rows=recent.map(r=>'<li><span>'+esc(choiceLabel(r))+'</span><strong>'+esc(r.outcome)+'</strong><b class="'+(r.won?'good':'miss')+'">'+(r.won?'Correct':'Miss')+'</b></li>').join('');
+ const rows=recent.map(r=>'<li><span>'+esc(choiceLabel(r))+'<small class="played-at">'+esc(when(r.at))+'</small></span><strong>'+esc(r.outcome)+'</strong><b class="'+(r.won?'good':'miss')+'">'+(r.won?'Correct':'Miss')+'</b></li>').join('');
  const wins=recent.filter(r=>r.won).length;
- return '<div class="past"><div class="recap-tabs"><button data-recap="history" aria-pressed="true">Game history</button><button data-recap="chart" aria-pressed="false">My chart</button></div>'+
+ const tally=new Map();
+ for(const row of recent){
+   const key=choiceLabel(row);
+   if(!tally.has(key))tally.set(key,{total:0,correct:0});
+   const group=tally.get(key);
+   group.total++;
+   if(row.won)group.correct++;
+ }
+ const picks=[...tally].map(([key,g])=>'<div class="pick-record"><b>'+esc(key)+'</b><progress max="'+g.total+'" value="'+g.correct+'"></progress><span>'+g.correct+' / '+g.total+'</span></div>').join('');
+ return '<div class="past"><div class="recap-tabs"><button data-recap="history" aria-pressed="true">Game history</button><button data-recap="chart" aria-pressed="false">My chart</button><button data-recap="picks" aria-pressed="false">My picks</button></div>'+
  '<div data-view="history">'+(rows?'<ul><li><b>Pick</b><b>Result</b><b>Round</b></li>'+rows+'</ul>':'<p>Your completed rounds will appear here.</p>')+'</div>'+
  '<div data-view="chart" hidden><p>'+wins+' correct out of '+recent.length+' recent rounds</p><div class="trace">'+recent.slice().reverse().map(r=>'<span title="'+esc(when(r.at))+'" class="'+(r.won?'good':'miss')+'">'+(r.won?'✓':'×')+'</span>').join('')+
- '</div><small>Oldest to newest · From your last 15 solo rounds across games.</small></div></div>';
+ '</div><small>Oldest to newest · From your last 15 solo rounds across games.</small></div>'+
+ '<div data-view="picks" hidden><p>Correct answers by pick</p>'+(picks||'<small>Play a round to see your picks.</small>')+'</div></div>';
 }
 export function timedPanel(t){
  if(!t)return '';
@@ -134,7 +142,7 @@ export function play(d,id,level='easy',pick,mode=0,locale='en'){
    controls='<div class="native-mode">'+selector+'</div>'+form('play',(d.timer?'':timeOptions(id))+digits+tabs+hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend>${options}<button type="button" data-random-pick>Random pick</button></fieldset>`,'Play round');
  }
  return `<section class="panel arena arena-${id}"><div class="game-title">${face}<div><small>${hi?'मुफ़्त अभ्यास':'FREE PRACTICE'}</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">${hi?"सभी गेम":"All games"}</button></div>
- <div class="round-strip"><div class="arena-image"><img src="/art/${cover}.webp" width="640" height="400" decoding="async" alt=""></div>
+ <div class="round-strip"><div class="arena-image"><img src="/art/${cover}.webp" width="640" height="400" decoding="async" alt="">${id!=='sum'&&!d.timer?'<output id="pace-readout" aria-label="Selected duration" class="tabular-nums">Instant</output>':''}</div>
  <div><small>${last?(hi?'पिछला नतीजा':'LAST RESULT'):(hi?'कैसे खेलें':'HOW TO PLAY')}</small>${last?'<b>'+esc(last.outcome)+'</b>':''}<p>${guide}</p></div></div>
  ${recentResults(d.games,id)}<div class="arena-controls">${controls}</div>${last?outcome(last,hi):''}${recap(d.games,id)}</section>`;
 }

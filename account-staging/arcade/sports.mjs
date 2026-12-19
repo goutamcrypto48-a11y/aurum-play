@@ -379,6 +379,10 @@ export function play(n, c) {
     const scorecard = bowling
       ? c.el('div', c.stage, '', 'bowling-sheet')
       : null;
+    if(scorecard&&c.controls.after){
+      c.controls.after(scorecard);
+      c.signal.addEventListener('abort',()=>scorecard.remove(),{once:true});
+    }
     function renderFrames(game) {
       scorecard.replaceChildren();
       for (let f = 0; f < 10; f++) {
