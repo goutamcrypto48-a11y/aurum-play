@@ -1,4 +1,4 @@
-import {catalog} from './catalog.mjs';
+import {catalog,premieres} from './catalog.mjs';
 import {STAGING_ORIGIN} from './profile-api.mjs';
 export const headers={'Cache-Control':'no-store','Content-Security-Policy':`default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' ${STAGING_ORIGIN} ${STAGING_ORIGIN.replace('https:','wss:')}; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 export function routes(staff){
@@ -18,6 +18,8 @@ export function routes(staff){
    add('/guide/','guide.html');add('/practice.mjs');add('/daily.mjs');add('/progression.mjs');add('/feedback.mjs');add('/catalog.mjs');add('/gold.css');add('/playroom.css');add('/art/category-pieces.webp');add('/art/favicon.png');
    for(const name of ['emblem','hero-small','hero-wide','arcade-icons','scene-horizon','scene-felt','scene-temple','scene-reef',...catalog.map(g=>g.cover)])add('/art/'+name+'.webp');
    add('/art/neo-skill.webp');
+   add('/arcade/premieres.mjs');add('/arcade/premieres.css');
+   for(const file of ['play-pieces',...premieres.map(g=>g.cover)])add('/art/'+file+'.webp');
    for(const file of ['club','engine','table','logic','motion','chess','sports','neo-motion'])add('/arcade/'+file+'.mjs');
    add('/arcade/','arcade/index.html');
    for(const name of ['style.css','tables.css','app.mjs','rules.mjs'])add('/arcade/'+name);

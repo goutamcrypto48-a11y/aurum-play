@@ -20,7 +20,7 @@
     "measure": "node qa/measure.mjs",
     "test:browser": "node --test qa/browser.test.mjs",
     "test:concurrency": "node qa/concurrency.mjs",
-    "test:arcade": "node --test qa/arcade.test.mjs qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs qa/club-games.test.mjs",
+    "test:arcade": "node --test qa/arcade.test.mjs qa/arcade-results.test.mjs qa/arcade-rounds.test.mjs qa/club-games.test.mjs qa/premieres.test.mjs",
     "ui:build": "node scripts/ui-build.mjs",
     "test:ui": "node --test qa/juice.test.mjs qa/surfaces.test.mjs qa/daily-ui.test.mjs qa/build-smoke.test.mjs"
   },
