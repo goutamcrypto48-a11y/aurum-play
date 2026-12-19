@@ -118,7 +118,7 @@ const sideRounds=[
   ['javelin','Javelin Flight','sky-climb'],
   ['hand-duel','Hand Duel','dice-duel'],
   ['crown-flip','Crown Flip','prism-wheel']
-].map(([id,name,host])=>({...games.find(g=>g.id===host),id,name,host}));
+].map(([id,name,host])=>({...games.find(g=>g.id===host),id,cover:id,name,host}));
 const playable=[...games,...sideRounds,...premieres];
 const dirs = [
   ['up', '↑'],

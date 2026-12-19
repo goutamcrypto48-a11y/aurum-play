@@ -118,9 +118,8 @@ export function mineCellAppearance(value){
   if(value==='·')return 'mine-clear';
   return Number.isInteger(value)&&value>=1&&value<=8?'mine-number-'+value:'mine-covered';
 }
-// Original supplied Windward illustration (07_Sprites_And_Game_Assets/objects/tide-choir.svg).
-// SVG geometry only; not a captured reference game asset.
-export const reefFishArt='<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path fill="#57e7d6" d="M9 55Q36 7 74 44L97 26 93 71 72 60Q39 93 9 55Z"/><path d="M31 39Q44 57 31 70M47 36Q61 50 45 72M56 38Q72 56 56 68" fill="none" stroke="#125167" stroke-width="5"/><circle cx="21" cy="51" r="4" fill="#0b2435"/><path fill="#ffce79" d="M37 32L63 16 61 36Z"/></svg>';
+// Original generated fish sprite shared with the matching-card illustration.
+export const reefFishArt='<span class="reef-fish-art" aria-hidden="true"></span>';
 export function reefSwimClass(x,dir){
   const at=Number.isFinite(x)?Math.round(Math.min(100,Math.max(0,x))):0;
   return 'swim'+at+' reef-swimmer '+(dir<0?'reef-left':'reef-right');

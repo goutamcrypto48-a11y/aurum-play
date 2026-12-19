@@ -18,11 +18,12 @@ test('new memory art has distinct labelled faces, no external requests and no hi
  const labels=keys.map(referenceMemoryLabel),images=keys.map(referenceMemorySymbol);
  assert.equal(new Set(labels).size,6);assert.equal(new Set(images).size,6);
  for(const [i,markup] of images.entries()){
-   assert.equal(referenceMemorySymbol(labels[i]),markup);assert.match(markup,/^<svg /);
+   assert.equal(referenceMemorySymbol(labels[i]),markup);assert.match(markup,/^<span class="memory-art memory-[a-z]+" aria-hidden="true"><\/span>$/);
    assert.doesNotMatch(markup,/<script|href=|onload=|https?:/i);
  }
  assert.equal(referenceMemoryLabel('constructor'),'');assert.equal(referenceMemorySymbol('constructor'),'');assert.equal(referenceMemorySymbol('hidden'),'');
- for(const svg of [referenceMemoryBack,referenceEmptyArt,referenceIcon('home'),referenceIcon('grid')])assert.match(svg,/^<svg /);
+ assert.match(referenceMemoryBack,/class="memory-art memory-back-art"/);
+ for(const svg of [referenceEmptyArt,referenceIcon('home'),referenceIcon('grid')])assert.match(svg,/^<svg /);
  assert.equal(referenceIcon('<script>'),'');
 });
 test('root and standalone arcade mount the reference presentation without a new network endpoint',async()=>{

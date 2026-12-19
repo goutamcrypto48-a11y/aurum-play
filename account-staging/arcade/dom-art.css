@@ -1,0 +1,121 @@
+/* Original generated game pieces. These selectors decorate existing cells;
+   legal moves, clues, ranks, colors and pointer targets remain live HTML. */
+#game #stage:is(.stage-chess,.stage-checkers,.stage-ludo,.stage-snakes-ladders,.stage-mancala,.stage-nine-mens-morris,.stage-dots-boxes,.stage-slide,.stage-merge){
+ background-image:linear-gradient(#130c0722,#110b0744),url(/art/dom-surfaces.webp);
+ background-position:center,0 0;background-size:100% 100%,200% 200%
+}
+#game #stage:is(.stage-reversi,.stage-connect,.stage-pattern,.stage-target){
+ background-image:linear-gradient(#063b3722,#061d2255),url(/art/dom-surfaces.webp);
+ background-position:center,100% 0;background-size:100% 100%,200% 200%
+}
+#game #stage:is(.stage-word,.stage-word-search,.stage-crossword,.stage-word-guess,.stage-sudoku,.stage-nonogram){
+ background-image:linear-gradient(#2d190a20,#26150c40),url(/art/dom-surfaces.webp);
+ background-position:center,0 100%;background-size:100% 100%,200% 200%
+}
+#game #stage:is(.stage-sokoban,.stage-maze-escape,.stage-minesweeper,.stage-parking-puzzle,.stage-battleships,.stage-match-three,.stage-bubble-shooter){
+ background-image:linear-gradient(#101a2d22,#070e1f66),url(/art/dom-surfaces.webp);
+ background-position:center,100% 100%;background-size:100% 100%,200% 200%
+}
+#game #stage:is(.stage-chess,.stage-checkers,.stage-reversi) .matrix{padding:6px;border:2px solid #e1b774;border-radius:8px;box-shadow:0 8px 24px #0006}
+#game #stage.stage-chess .matrix{gap:0;background:#382817}
+#game #stage.stage-chess .matrix button{position:relative;overflow:hidden;background:#dfc6a0;color:#22160c}
+#game #stage.stage-chess .matrix button.alt{background:#6b5141}
+#game #stage.stage-chess .matrix button.on{background:#ecb754;box-shadow:inset 0 0 0 3px #9b5d11}
+#game #stage.stage-chess .matrix button.hint{background:#70b7a3;box-shadow:inset 0 0 0 3px #144a3a}
+#game #stage .matrix button:is([data-chess],[data-token],[data-puzzle-piece]),#game .connect-board .disc:is(.p1,.p2){position:relative;font-size:0;color:transparent;overflow:hidden}
+#game #stage .matrix button:is([data-chess],[data-token],[data-puzzle-piece]):after,#game .connect-board .disc:is(.p1,.p2):after{
+ content:"";display:block;position:absolute;inset:0;background-image:url(/art/dom-board.webp);background-size:600% 400%;background-position:var(--art-x,0%) var(--art-y,0%);background-repeat:no-repeat;pointer-events:none
+}
+[data-chess=k]{--art-x:0%}[data-chess=q]{--art-x:20%}[data-chess=r]{--art-x:40%}[data-chess=b]{--art-x:60%}[data-chess=n]{--art-x:80%}[data-chess=p]{--art-x:100%}
+[data-side=b]{--art-y:33.333333%}
+[data-token=gold],.connect-board .p1{--art-x:0%;--art-y:66.666667%}
+[data-token=blue],.connect-board .p2{--art-x:20%;--art-y:66.666667%}
+[data-token=red]{--art-x:40%;--art-y:66.666667%}
+[data-token=green]{--art-x:60%;--art-y:66.666667%}
+[data-token=both]{--art-x:0%;--art-y:66.666667%}
+#game #stage .matrix button[data-token=both]:after{width:65%;inset:0 auto 0 -3%;}
+#game #stage .matrix button[data-token=both]:before{content:"";position:absolute;inset:0 -3% 0 auto;width:65%;background:url(/art/dom-board.webp) 20% 66.666667%/600% 400% no-repeat;pointer-events:none}
+#game #stage .matrix button[data-crowned=true]:before{
+ content:"";position:absolute;left:30%;top:28%;width:40%;aspect-ratio:9/8;background:url(/art/dom-play.webp) 66.666667% 50%/400% 300% no-repeat;z-index:1;pointer-events:none;filter:drop-shadow(0 1px 1px #000a)
+}
+#game #stage.stage-checkers .matrix button{background:#c9ab85}
+#game #stage.stage-checkers .matrix button.alt{background:#574338}
+#game #stage.stage-checkers .matrix button.on{background:#d5ad4c;box-shadow:inset 0 0 0 3px #fff1a3}
+#game #stage.stage-checkers .matrix button.hint{background:#3c977a;box-shadow:inset 0 0 0 2px #9afad5}
+#game #stage.stage-reversi .matrix{background:#15453d}
+#game #stage.stage-reversi .matrix button{background:#1d584e;border-color:#7da79544}
+#game #stage.stage-reversi .matrix button.hint{background:#357d66;box-shadow:inset 0 0 0 2px #a5e1b955}
+#game #stage .ludo-cross :is(.gold-pawn,.blue-pawn){background-image:url(/art/dom-board.webp);background-size:600% 400%;background-position:0 66.666667%;background-color:#162033;color:#16121a;text-shadow:0 1px 2px #fff9;font-weight:950;box-shadow:none}
+#game #stage .ludo-cross .blue-pawn{background-position:20% 66.666667%;color:white;text-shadow:0 1px 2px #001e57}
+#game #stage.stage-mancala .matrix{padding:12px;background:#402713aa;border:3px solid #c39858;border-radius:30px;gap:9px}
+#game #stage.stage-mancala .matrix button{position:relative;min-height:60px;border-radius:45%;background:#1d130fd9;box-shadow:inset 0 4px 8px #0009;color:#fff9e8;text-shadow:0 1px 3px #000;font-size:clamp(17px,5vw,26px);isolation:isolate}
+#game #stage.stage-mancala .matrix button[data-seeds=true]:before{content:"";position:absolute;inset:12% 8%;background:url(/art/dom-board.webp) 0 66.666667%/600% 400% no-repeat;opacity:.75;z-index:-1;pointer-events:none}
+#game #stage.stage-mancala .matrix button.on{outline:1px solid #f1d27a;outline-offset:0}
+#game .connect-board .disc:is(.p1,.p2){background:#13243a;box-shadow:inset 0 1px 6px #000b}
+#game .connect-board .disc.p1{--art-x:40%}
+
+/* The six recognizable memory objects share one image with Reef Catch. */
+#game .memory-card .card-side>span{display:grid;place-items:center}
+.memory-art,.reef-fish-art{display:block;width:100%;aspect-ratio:9/8;background:url(/art/dom-play.webp) var(--memory-x,0%) var(--memory-y,0%)/400% 300% no-repeat;pointer-events:none}
+#game .memory-card .memory-art{height:auto;max-height:100%;filter:drop-shadow(0 3px 3px #07152280)}
+.memory-lantern{--memory-x:33.333333%}.memory-glider{--memory-x:66.666667%}.memory-leaf{--memory-x:100%}
+.memory-kite{--memory-y:50%}.memory-fish,.reef-fish-art{--memory-x:33.333333%;--memory-y:50%}
+.memory-back-art{--memory-x:66.666667%;--memory-y:50%}
+#game #stage .reef-swimmer .reef-fish-art{height:auto;width:100%;filter:drop-shadow(0 3px 3px #06263899)}
+#game #stage .reef-right .reef-fish-art{transform:none}
+#game #stage .reef-left .reef-fish-art{transform:scaleX(-1)}
+#game #stage .hands div[data-hand]{position:relative;font-size:0;color:transparent}
+#game #stage .hands div[data-hand]:before{content:"";width:100%;aspect-ratio:9/8;background:url(/art/dom-play.webp) var(--hand-x,0%) 100%/400% 300% no-repeat;pointer-events:none}
+[data-hand=paper]{--hand-x:33.333333%}[data-hand=scissors]{--hand-x:66.666667%}
+#game #stage .spear{height:auto;aspect-ratio:9/8;width:24%;bottom:-6%;background:url(/art/dom-play.webp) 100% 100%/400% 300% no-repeat;box-shadow:none;border:0;border-radius:0}
+#game #stage .spear:after{display:none}
+#game #stage .target-cell.target-on{position:relative;font-size:0;background:#0f3c37;box-shadow:0 0 13px #ffd46b66}
+#game #stage .target-cell.target-on:after{content:"";position:absolute;inset:0;background:url(/art/dom-play.webp) 100% 50%/400% 300% no-repeat;pointer-events:none}
+
+/* Clue numbers and letters remain real text over restrained generated surfaces. */
+#game #stage:is(.stage-sudoku,.stage-word-search,.stage-crossword,.stage-word-guess,.stage-nonogram) .matrix{padding:7px;background:#563c27bd;border-radius:13px;box-shadow:0 7px 18px #130b0844}
+#game #stage:is(.stage-sudoku,.stage-word-search,.stage-crossword,.stage-word-guess,.stage-nonogram) .matrix button{background-color:#f3e4c6;color:#2b211c;border-color:#c1a581;box-shadow:inset 0 1px #fff6}
+#game #stage:is(.stage-sudoku,.stage-word-search,.stage-crossword,.stage-word-guess,.stage-nonogram) .matrix button.fixed{background:#d4c3a1;color:#4c371e}
+#game #stage:is(.stage-sudoku,.stage-word-search,.stage-crossword,.stage-word-guess,.stage-nonogram) .matrix button.on{background:#eabb57;color:#30200e;outline:2px solid #fff0b7;outline-offset:-2px}
+#game #stage:is(.stage-sudoku,.stage-word-search,.stage-crossword,.stage-word-guess,.stage-nonogram) .matrix button.hint{background:#28745c;color:#fffbed}
+#game #stage.stage-word-guess .matrix button.fixed{background:#4a4850;color:#fff}
+#game #stage.stage-nonogram .matrix button.on{background:#18564b;color:#b6ffdc}
+#game #stage.stage-word .word-stage{padding:12px;background:#f3e1bcdf;border-radius:15px;color:#352415}
+#game #stage.stage-word .word-stage p{color:#4a3523}
+#game #stage.stage-merge .merge-board,#game #stage.stage-slide .slide-board{background:#402713c9;border:1px solid #c39155;box-shadow:0 7px 20px #0006}
+#game #stage.stage-slide .slide-tile{background:#f1ddb6 url(/art/dom-surfaces.webp) 0 100%/200% 200%;color:#3f2611;border-color:#d5ae77}
+
+/* Gem and bubble silhouettes replace emoji while preserving every board value. */
+#game #stage .matrix button[data-gem]{position:relative;font-size:0;overflow:hidden;background:#182439;box-shadow:inset 0 -3px #080a18aa}
+#game #stage .matrix button[data-gem]:after{content:"";position:absolute;inset:0;background:url(/art/arcade-icons.webp) var(--gem-x,0%) var(--gem-y,50%)/400% 300% no-repeat;pointer-events:none}
+[data-gem=amber]{--gem-x:100%;--gem-y:50%}[data-gem=amethyst]{--gem-x:0%;--gem-y:50%}[data-gem=sapphire]{--gem-x:33.333333%;--gem-y:50%}[data-gem=emerald]{--gem-x:33.333333%;--gem-y:0%}[data-gem=star]{--gem-x:100%;--gem-y:0%}
+#game #stage .matrix button[data-gem].on{outline:2px solid #ffe08a;outline-offset:-2px;background:#544527}
+#game #stage.stage-bubble-shooter .matrix button{background:#0c254377;border-radius:50%;border-color:#9dd6f31c}
+[data-puzzle-piece=crate]{--art-x:80%;--art-y:66.666667%}[data-puzzle-piece=explorer]{--art-x:100%;--art-y:66.666667%}
+[data-puzzle-piece=flag]{--art-x:20%;--art-y:100%}[data-puzzle-piece=star]{--art-x:80%;--art-y:100%}[data-puzzle-piece=wall]{--art-x:60%;--art-y:100%}
+#game #stage:is(.stage-sokoban,.stage-maze-escape) .matrix{gap:1px;background:#0c1621;padding:5px;border:1px solid #6e7f8b;border-radius:9px}
+#game #stage:is(.stage-sokoban,.stage-maze-escape) .matrix button{background:#374856;border:0;border-radius:1px}
+#game #stage:is(.stage-sokoban,.stage-maze-escape) .matrix button[data-puzzle-piece=wall]{background:#192532}
+#game #stage:is(.stage-sokoban,.stage-maze-escape) .matrix button.hint{background:#397551;box-shadow:inset 0 0 0 2px #7ff3ac}
+#game #stage .mine-board :is(.mine-hit,.mine-flag){position:relative;font-size:0}
+#game #stage .mine-board :is(.mine-hit,.mine-flag):after{content:"";position:absolute;inset:0;background:url(/art/dom-board.webp) 0 100%/600% 400% no-repeat;pointer-events:none}
+#game #stage .mine-board .mine-flag:after{background-position:20% 100%}
+#game #stage.stage-battleships .matrix{background:#0b3446c9;padding:8px;border:1px solid #56aab5;border-radius:12px}
+#game #stage.stage-battleships .matrix button{background:#194b60;border:1px solid #62afbe55}
+#game #stage.stage-battleships .matrix button.fixed{background:#102e3e;color:#bde8f0}
+#game #stage.stage-battleships .matrix button.bad{background:#944136;color:#fff5d0}
+#game #stage.stage-battleships .matrix button.on{background:#f4c176;color:#362216}
+#game #stage.stage-parking-puzzle .matrix{gap:2px;background:#121722;padding:7px;border:1px solid #adb6c355;border-radius:11px}
+#game #stage.stage-parking-puzzle .matrix button{background:#2b3545;border:1px solid #77849b44}
+#game #stage.stage-parking-puzzle .matrix button[data-car]{position:relative;overflow:visible;font-size:0}
+#game #stage.stage-parking-puzzle .matrix button[data-car].on{background:#806b31;box-shadow:inset 0 0 0 2px #ffe49a}
+#game #stage.stage-parking-puzzle .matrix button[data-car=R]{background:#5a282a}
+#game #stage .parking-car{display:block;position:absolute;inset:0 auto auto 0;width:100%;height:100%;background:url(/art/dom-car.webp) center/100% 100% no-repeat;z-index:1;pointer-events:none;filter:drop-shadow(0 3px 2px #0008)}
+#game #stage [data-car-start=h2] .parking-car{width:calc(200% + 4px);background-image:url(/art/dom-car-horizontal.webp)}
+#game #stage [data-car-start=v2] .parking-car{height:calc(200% + 4px)}
+#game #stage [data-car-start=v3] .parking-car{height:calc(300% + 8px)}
+#game #stage [data-car=R] .parking-car{filter:hue-rotate(-29deg) saturate(1.3) drop-shadow(0 3px 2px #0008)}
+#game #stage [data-car=B] .parking-car{filter:hue-rotate(170deg) drop-shadow(0 3px 2px #0008)}
+#game #stage [data-car=C] .parking-car{filter:hue-rotate(240deg) drop-shadow(0 3px 2px #0008)}
+#game #stage [data-car=D] .parking-car{filter:hue-rotate(75deg) drop-shadow(0 3px 2px #0008)}
+@media(max-width:380px){#game #stage.stage-mancala .matrix{gap:5px;padding:7px}#game #stage.stage-mancala .matrix button{min-height:43px}}

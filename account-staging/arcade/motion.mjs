@@ -1,4 +1,5 @@
 import { range, rand } from './engine.mjs';
+import { canvasArt } from './canvas-art.mjs';
 import {racerTilt,roadPhase,impactSpecks,ballTrail} from './neo-motion.mjs';
 const gold = '#f3c85e',
   mint = '#36d6ac',
@@ -48,6 +49,7 @@ export function arena(c, title, help, setup) {
   canvas.setAttribute('aria-label', title + ' playfield');
   let g = canvas.getContext('2d');
   g.scale(2, 2);
+  const art = canvasArt(g, c.canvasNumber);
   function rect(x, y, w, h, color = gold) {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
@@ -144,6 +146,8 @@ export function arena(c, title, help, setup) {
   }
   const api = {
     g,
+    sprite: (...args) => art.sprite(...args),
+    surface: (...args) => art.surface(...args),
     rect,
     circle,
     line,
@@ -270,10 +274,16 @@ export function arena(c, title, help, setup) {
   backdrop.width=backdrop.height=720;
   const bg=backdrop.getContext('2d');
   bg.scale(2,2);
-  const wash=bg.createRadialGradient(180,30,4,180,80,342);
-  wash.addColorStop(0,'#22324b');wash.addColorStop(.58,'#161729');wash.addColorStop(1,'#0b0b18');
-  bg.fillStyle=wash;bg.fillRect(0,0,360,360);bg.fillStyle='#a4cde12b';
-  for(let y=0;y<360;y+=24)for(let x=0;x<360;x+=24)bg.fillRect(x,y,1,1);
+  function cacheBackdrop(){
+    if(art.background(bg)){
+      bg.fillStyle='#05051b25';bg.fillRect(0,0,360,360);return;
+    }
+    const wash=bg.createRadialGradient(180,30,4,180,80,342);
+    wash.addColorStop(0,'#22324b');wash.addColorStop(.58,'#161729');wash.addColorStop(1,'#0b0b18');
+    bg.fillStyle=wash;bg.fillRect(0,0,360,360);bg.fillStyle='#a4cde12b';
+    for(let y=0;y<360;y+=24)for(let x=0;x<360;x+=24)bg.fillRect(x,y,1,1);
+  }
+  cacheBackdrop();
   function paint() {
     g.drawImage(backdrop,0,0,360,360);
     game.draw();
@@ -333,6 +343,7 @@ export function arena(c, title, help, setup) {
   state('ready');
   stats(['Score', 0], ['Status', 'Ready']);
   paint();
+  art.load(()=>{cacheBackdrop();if(!playing&&!stopped())paint();},signal);
 }
 export function play(n, c) {
   const names = {
@@ -397,9 +408,11 @@ export function play(n, c) {
       'Hold a direction through corners. Score for controlled slides on the road. Finish three laps.',
     ],
   };
-  return arena(c, ...names[n], (a) => {
+  return arena({...c, canvasNumber:n}, ...names[n], (a) => {
     const {
       g,
+      sprite,
+      surface,
       rect,
       circle,
       label,
@@ -462,6 +475,8 @@ export function play(n, c) {
             const shade=i?'#36ddb5':gold;
             const prev=body[i+1];
             if(prev!==undefined)line(u,v,prev%18*20+10,Math.floor(prev/18)*20+10,14,shade);
+            const angle=dir===1?0:dir===18?Math.PI/2:dir===-1?Math.PI:-Math.PI/2;
+            if(sprite(i?'snakeBody':'snakeHead',u-10,v-10,20,20,i?0:angle))continue;
             circle(u,v,9,shade);
             if(i===0){
               const dx=Math.abs(dir)===1?dir:0,dy=dir===18?1:dir===-18?-1:0;
@@ -469,8 +484,10 @@ export function play(n, c) {
             }else circle(u-2,v-3,2,'#e5ffff85');
           }
           const u=fruit%18*20+10,v=Math.floor(fruit/18)*20+10;
-          circle(u,v,10,'#ff497244');circle(u,v,7,red);circle(u-2,v-2,2,'#fff2cc');
-          line(u+1,v-5,u+5,v-9,3,mint);
+          if(!sprite('apple',u-10,v-10,20,20)){
+            circle(u,v,10,'#ff497244');circle(u,v,7,red);circle(u-2,v-2,2,'#fff2cc');
+            line(u+1,v-5,u+5,v-9,3,mint);
+          }
         },
       };
     }
@@ -565,29 +582,40 @@ export function play(n, c) {
           }
         },
         draw() {
-          rect(0,0,360,360,wall);
+          if(!surface(4))rect(0,0,360,360,wall);
           // Fixed geometry; no animation can alter the existing hit regions.
           g.save();g.strokeStyle='#a3c8dc24';g.lineWidth=1;g.strokeRect(3,3,354,354);g.restore();
           if(pong){
             for(let k=6;k<360;k+=16)line(180,k,180,k+7,1,'#9bbdca54');
             g.save();g.strokeStyle='#a3c8dc35';g.beginPath();g.arc(180,180,32,0,Math.PI*2);g.stroke();g.restore();
-            rect(10,bat-34,10,68,'#156e76');rect(11,bat-32,8,64,'#74e5d4');
-            rect(340,ai-34,10,68,'#97415c');rect(341,ai-32,8,64,'#ffa18c');
+            if(!sprite('brick',-19,bat-5,68,10,Math.PI/2)){
+              rect(10,bat-34,10,68,'#156e76');rect(11,bat-32,8,64,'#74e5d4');
+            }
+            if(!sprite('brick',311,ai-5,68,10,Math.PI/2)){
+              rect(340,ai-34,10,68,'#97415c');rect(341,ai-32,8,64,'#ffa18c');
+            }
           }else{
             items.forEach(([u,v])=>{
               const [top,base]=brickPalette[Math.floor(v/21)]||brickPalette[0];
+              if(sprite('brick',u,v-3,40,23)){
+                rect(u+4,v+10,32,2,top);return;
+              }
               rect(u,v+2,40,14,base);rect(u+1,v,38,12,top);
               rect(u+3,v+1,34,2,'#ffffff55');
               rect(u+3,v+12,34,2,'#00000025');
             });
-            rect(bat-36,330,72,10,'#11696d');rect(bat-35,330,70,6,'#74e5d4');
-            rect(bat-30,331,60,2,'#e0fff299');
+            if(!sprite('brick',bat-36,327,72,16)){
+              rect(bat-36,330,72,10,'#11696d');rect(bat-35,330,70,6,'#74e5d4');
+              rect(bat-30,331,60,2,'#e0fff299');
+            }
           }
           g.save();
           for(const p of ballTrail(trail,calm())){g.globalAlpha=p.alpha;circle(p.x,p.y,p.r,'#fff1c4');}
           for(const hit of impacts){for(const p of impactSpecks(hit.x,hit.y,a.t-hit.t,calm())){g.globalAlpha=p.alpha;circle(p.x,p.y,p.r,hit.color);}}
           g.restore();
-          g.save();g.translate(x,y);circle(0,0,7,ballGlow);circle(-2,-3,1.8,'#ffffffc9');g.restore();
+          if(!sprite('pingpong',x-7,y-7,14,14)){
+            g.save();g.translate(x,y);circle(0,0,7,ballGlow);circle(-2,-3,1.8,'#ffffffc9');g.restore();
+          }
         },
       };
     }
@@ -624,6 +652,7 @@ export function play(n, c) {
         },
         draw() {
           items.forEach((o) => {
+            if(sprite('crystal',o.x-15,o.y-15,30,30,Math.sin(o.y/44)*.26))return;
             g.save();g.translate(o.x,o.y);g.rotate(Math.sin(o.y/44)*.26);
             g.fillStyle=red;g.beginPath();g.moveTo(0,-15);g.lineTo(13,0);g.lineTo(0,15);g.lineTo(-13,0);g.closePath();g.fill();
             line(-12,0,0,-14,2,'#ffd6b9');line(0,14,5,-4,3,'#a71c5d');
@@ -631,8 +660,10 @@ export function play(n, c) {
           });
           shots.forEach((o) => rect(o.x - 2, o.y, 4, 12, mint));
           line(x,328,x,341+a.t%4,5,'#ff8753');
-          g.beginPath();g.moveTo(x,307);g.lineTo(x+17,334);g.lineTo(x,328);g.lineTo(x-17,334);g.closePath();
-          g.fillStyle=sky;g.fill();line(x,311,x,326,5,white);circle(x,321,3,ink);
+          if(!sprite('ship',x-19,303,38,38)){
+            g.beginPath();g.moveTo(x,307);g.lineTo(x+17,334);g.lineTo(x,328);g.lineTo(x-17,334);g.closePath();
+            g.fillStyle=sky;g.fill();line(x,311,x,326,5,white);circle(x,321,3,ink);
+          }
         },
       };
     }
@@ -695,18 +726,20 @@ export function play(n, c) {
         draw() {
           for (let i = 0; i < 6; i++)
             for (let j = 0; j < 6; j++)
-              rect(i * 60 + 1, j * 60 + 1, 58, 58, '#211d33');
+              rect(i * 60 + 1, j * 60 + 1, 58, 58, '#081b1a30');
           rect(0, 73, 317, 34, ink);
           rect(283, 90, 34, 180, ink);
           rect(0, 253, 317, 34, ink);
           towers.forEach((o) => {
-            circle(o.x, o.y, 16, mint);
-            circle(o.x, o.y, 8, ink);
+            if(!sprite('turret',o.x-20,o.y-20,40,40)){
+              circle(o.x, o.y, 16, mint);
+              circle(o.x, o.y, 8, ink);
+            }
           });
           items.forEach((o) => {
             let [u, v] = route(o.d);
-            circle(u, v, 13, red);
-            label(o.hp, u, v + 5, 13);
+            if(!sprite('enemy',u-16,v-16,32,32))circle(u, v, 13, red);
+            rect(u-9,v-25,18,13,'#09151de6');label(o.hp, u, v - 14, 11);
           });
           rays.forEach((r) => line(...r, 4));
           label(
@@ -772,14 +805,20 @@ export function play(n, c) {
         draw() {
           if (runner) {
             rect(0, 300, 360, 8, mint);
-            items.forEach((o) => rect(o.x - 10, 300 - o.h, 20, o.h, red));
+            items.forEach((o) => {
+              if(!sprite('crate',o.x-11,300-o.h,22,o.h))rect(o.x - 10, 300 - o.h, 20, o.h, red);
+            });
           } else {
-            platforms.forEach(([u, v, w]) => rect(u - cam, v, w, 9, mint));
+            platforms.forEach(([u, v, w]) => {
+              if(!sprite('brick',u-cam,v-3,w,16))rect(u - cam, v, w, 9, mint);
+            });
             rect(1755 - cam, 168, 3, 60);
             rect(1755 - cam, 168, 30, 18);
           }
-          rect(x - cam - 10, y - 24, 20, 24, gold);
-          circle(x - cam + 4, y - 17, 3, ink);
+          if(!sprite('runner',x-cam-14,y-30,28,30)){
+            rect(x - cam - 10, y - 24, 20, 24, gold);
+            circle(x - cam + 4, y - 17, 3, ink);
+          }
         },
       };
     }
@@ -813,10 +852,11 @@ export function play(n, c) {
         },
         draw() {
           let stack = items.slice(-13);
-          stack.forEach(([l, w], i) =>
-            rect(l, 310 - i * 21, w, 19, i % 2 ? mint : sky),
-          );
-          rect(x, 310 - stack.length * 21, width, 19);
+          stack.forEach(([l, w], i) => {
+            if(!sprite('brick',l,307-i*21,w,25))rect(l, 310 - i * 21, w, 19, i % 2 ? mint : sky);
+          });
+          if(!sprite('brick',x,307-stack.length*21,width,25))rect(x, 310 - stack.length * 21, width, 19);
+          line(x,310-stack.length*21,x+width,310-stack.length*21,2,gold);
         },
       };
     }
@@ -852,9 +892,10 @@ export function play(n, c) {
           if (lives <= 0) finish(s);
         },
         draw() {
-          items.forEach((o) =>
-            label(o.bomb ? '💣' : o.dx > 0 ? '🍏' : '🍊', o.x, o.y + 12, 36),
-          );
+          items.forEach((o) => {
+            if(!sprite(o.bomb?'bomb':o.dx>0?'apple':'orange',o.x-23,o.y-23,46,46))
+              label(o.bomb ? '💣' : o.dx > 0 ? '🍏' : '🍊', o.x, o.y + 12, 36);
+          });
         },
       };
     }
@@ -934,7 +975,10 @@ export function play(n, c) {
           for (let i = 1; i < 4; i++) rect(i * 90, 0, 2, 360, ink);
           rect(0, 294, 360, 6);
           for (let o of notes)
-            if (!o.done)
+            if (!o.done){
+              if(sprite('brick',o.lane*90+8,286+(a.t-o.t)*3,74,23)){
+                rect(o.lane*90+14,299+(a.t-o.t)*3,62,3,[red,mint,sky,gold][o.lane]);continue;
+              }
               rect(
                 o.lane * 90 + 8,
                 290 + (a.t - o.t) * 3,
@@ -942,6 +986,7 @@ export function play(n, c) {
                 13,
                 [red, mint, sky, gold][o.lane],
               );
+            }
         },
       };
     }
@@ -1004,8 +1049,10 @@ export function play(n, c) {
         },
         draw() {
           bump.forEach(([u, v]) => {
-            circle(u, v, 24, red);
-            circle(u, v, 16, ink);
+            if(!sprite('malletRed',u-24,v-24,48,48)){
+              circle(u, v, 24, red);
+              circle(u, v, 16, ink);
+            }
           });
           for (let i of [0, 1]) {
             line(i * 360, 266, i ? 278 : 82, 300, 10, sky);
@@ -1018,7 +1065,7 @@ export function play(n, c) {
               mint,
             );
           }
-          circle(x, y, 9);
+          if(!sprite('pingpong',x-9,y-9,18,18))circle(x, y, 9);
         },
       };
     }
@@ -1042,6 +1089,12 @@ export function play(n, c) {
     const car = (x, y, color, steering=0, player=false) => {
       g.save();g.translate(x,y);g.rotate(racerTilt(steering,reduced()));
       // Visual geometry only: existing hit detection remains unchanged.
+      if(sprite(player?(n===50?'kart':'carGold'):color===sky?'kart':'carRed',-13,-20,26,40,Math.PI)){
+        if(player&&!reduced()&&!raceFinished&&a.t>0){
+          rect(-7,22,3,5+(a.t%4)*2,'#f3c85e99');rect(4,22,3,4+(a.t%3)*3,'#58bbff99');
+        }
+        g.restore();return;
+      }
       rect(-16,-14,6,12,'#090811');rect(10,-14,6,12,'#090811');
       rect(-16,8,6,13,'#090811');rect(10,8,6,13,'#090811');
       rect(-13,-20,26,40,color);
@@ -1095,7 +1148,7 @@ export function play(n, c) {
       },
       draw() {
         const calm=reduced();
-        rect(0,0,360,360,'#193b35');
+        if(!surface(5))rect(0,0,360,360,'#193b35');
         // Independent roadside scenery inspired by the observed pavement/trees.
         // Scenery positions are derived from distance; no RNG or gameplay changes.
         for(let j=0;j<360;j+=6){
@@ -1109,6 +1162,7 @@ export function play(n, c) {
           const sy=roadPhase(distance*.7,i*76,360),mid=road(distance+y-sy);
           for(const side of [-1,1]){
             const u=mid+side*126;
+            if(sprite('tree',u-13,sy-14,26,26))continue;
             circle(u+2,sy+5,11,'#0c2424a6');
             rect(u-2,sy-4,4,15,'#71593b');
             circle(u,sy-5,10,'#337a5c');circle(u-3,sy-8,6,'#6cba76');

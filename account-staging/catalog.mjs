@@ -495,20 +495,17 @@ export function referenceIcon(name){
  return path?'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="'+path+'"/></svg>':'';
 }
 export const referenceEmptyArt='<svg class="reference-empty-art" viewBox="0 0 300 180" width="150" height="90" aria-hidden="true" focusable="false"><path d="M18 47L105 25 184 51 269 27V136L184 160 105 132 18 154Z" fill="#164351"/><path d="M105 25L184 51V160L105 132Z" fill="#22646b"/><path d="M42 118Q180 3 156 89T230 74" fill="none" stroke="#ffd18a" stroke-width="4" stroke-dasharray="7 6"/><g transform="translate(209 40) scale(.7)"><path fill="#ffce79" d="M2 12L62 3 36 59 28 38 54 10 21 33Z"/><path fill="#4cd7bd" d="M4 36L18 38 23 58Z"/></g></svg>';
+// Generated same-origin sprite artwork. Labels are retained for keyboard and screen-reader play.
 const referenceMemoryArt=Object.freeze({
- SUN:['Planet','<circle cx="50" cy="50" r="33" fill="#f6ad66"/><path fill="#d66361" d="M18 59Q47 64 80 36Q90 64 63 80Q34 91 18 59"/><ellipse cx="50" cy="50" rx="48" ry="11" transform="rotate(-28 50 50)" fill="none" stroke="#fff3cd" stroke-width="4"/><circle cx="13" cy="20" r="8" fill="#57e7d6"/>'],
- MOON:['Lantern','<path fill="#ffc160" d="M19 32H81L67 89H33Z"/><path d="M12 29L50 4 88 29ZM28 88H72V96H28Z" fill="#5bdfca"/><path d="M36 60L50 40 64 60 50 80Z" fill="#fff4d2"/>'],
- STAR:['Glider','<path fill="#ffd476" d="M2 38L41 32 78 3 89 6 71 30Q108 26 96 40L65 51 39 94 26 95 36 57 11 60Z"/><path fill="#d66036" d="M2 38L11 60 20 57 15 36Z"/><path fill="#15414e" d="M70 32L79 26 91 30 82 34Z"/>'],
- LEAF:['Leaf','<path fill="#8ce8a6" d="M19 82Q-19 10 90 8Q104 105 19 82Z"/><path d="M10 94L77 22M23 80L20 47M39 63H75M51 53V26" fill="none" stroke="#166458" stroke-width="6"/>'],
- GEM:['Kite','<path fill="#fd9860" d="M51 2L90 32 51 75 12 32Z"/><path fill="#ffe6ae" d="M51 2L51 32H12ZM51 32H90L51 75Z"/><path d="M51 75Q62 87 39 94" stroke="#ffe6ae" fill="none" stroke-width="4"/><path fill="#56e2c5" d="M33 74L65 92 67 75 32 89Z"/>'],
- WAVE:['Fish','<path fill="#57e7d6" d="M9 55Q36 7 74 44L97 26 93 71 72 60Q39 93 9 55Z"/><path d="M31 39Q44 57 31 70M47 36Q61 50 45 72M56 38Q72 56 56 68" fill="none" stroke="#125167" stroke-width="5"/><circle cx="21" cy="51" r="4" fill="#0b2435"/><path fill="#ffce79" d="M37 32L63 16 61 36Z"/>']
+ SUN:['Planet','planet'],MOON:['Lantern','lantern'],STAR:['Glider','glider'],
+ LEAF:['Leaf','leaf'],GEM:['Kite','kite'],WAVE:['Fish','fish']
 });
 export function referenceMemoryLabel(key){return Object.hasOwn(referenceMemoryArt,key)?referenceMemoryArt[key][0]:''}
 export function referenceMemorySymbol(key){
  const entry=Object.hasOwn(referenceMemoryArt,key)?referenceMemoryArt[key]:Object.values(referenceMemoryArt).find(v=>v[0]===key);
- return entry?'<svg viewBox="-4 -4 108 108" width="100" height="100" aria-hidden="true" focusable="false">'+entry[1]+'</svg>':'';
+ return entry?'<span class="memory-art memory-'+entry[1]+'" aria-hidden="true"></span>':'';
 }
-export const referenceMemoryBack='<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false"><path d="M32 1L63 32 32 63 1 32Z" fill="none" stroke="#ffd68f" stroke-width="1.5"/><g transform="translate(10 10) scale(.68)"><path fill="#ffce79" d="M2 12L62 3 36 59 28 38 54 10 21 33Z"/><path fill="#4cd7bd" d="M4 36L18 38 23 58Z"/></g></svg>';
+export const referenceMemoryBack='<span class="memory-art memory-back-art" aria-hidden="true"></span>';
 export const roundTimes=Object.freeze({
  wingo:[30,60,180,300],k3:[60,180,300,600],fived:[60,180,300,600],trx:[60,180,300,600],motorace:[60]
 });
