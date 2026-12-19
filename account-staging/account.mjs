@@ -12,6 +12,8 @@ let guestCatalog=[],requestedSection=null,requestedArcade=null,arcadeLaunch=null
 if(location.search||location.hash)history.replaceState(null,'','/');
 const status=$('status'),login=$('login'),profile=$('profile');
 let api,busy=false,tab=sections[0],data=null,factor=null,confirmEmail,recovery=false,epoch=0,securityOnly=false;
+// This UI state only permits a fresh server authorization check, never access by itself.
+let staffVerified=false;
 let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
@@ -358,7 +360,11 @@ function signedOut(){
   playerCues?.silence();
   puzzleView=null;
   lastStoreRead=0;
-  confirmEmail=undefined;recovery=false;securityOnly=false;
+  confirmEmail=undefined;recovery=false;securityOnly=false;staffVerified=false;
+  if(staff){
+    $('staff-continue').hidden=true;
+    $('staff-note').textContent=$('factor-purpose').textContent='';
+  }
   clearTimeout(signalTimer);reminder=nullifyReminder();cup=null;style=0;center=null;live=false;epoch++;challengeEpoch++;duel=watchKey=null;pick=undefined;level='easy';activity=data=factor=retry=selected=null;page=0;tab=sections[0];
   document.body.classList.remove('night','reduced','light');roomScreen(false);
   for(const el of document.forms)el.reset();
@@ -383,7 +389,10 @@ function mode(name){
   for(const id of ['login','signup','reset','confirm','change'])if($(id))$(id).hidden=name!==id;
   $('screen-title').textContent=({login:'Sign in',signup:'Create an account',reset:'Reset password',confirm:'Enter verification code',change:'Reset your password'})[name];
   document.querySelectorAll('#access [data-mode]').forEach(el=>el.hidden=el.dataset.mode===name);
-  if(!staff)guestAuthMode=name;
+  if(staff){
+    $('security-tools').open=false;
+    $('security-tools').hidden=name!=='login';
+  }else guestAuthMode=name;
 }
 function fill(row){
   profile.reset();const el=profile.elements;
@@ -407,9 +416,15 @@ async function run(work){
 function bind(id,fn){$(id)?.addEventListener('submit',event=>{
   event.preventDefault();if(busy||!api)return;
   const fields=Object.fromEntries(new FormData(event.target));
-  if(id!=='profile')event.target.reset();run(()=>fn(fields));
+  const setupOnly=staff&&id==='login'&&event.submitter?.id==='security-setup';
+  if(id!=='profile')event.target.reset();run(()=>fn(fields,setupOnly));
 });}
 function showFactor(id,secret){
+  if(staff){
+    staffVerified=false;
+    $('staff-continue').hidden=true;
+    $('factor-purpose').textContent=securityOnly?'Setup only. The admin panel will stay closed.':'Verify your code to open the admin panel.';
+  }
   factor=id;$('intro').hidden=$('workspace').hidden=$('access').hidden=true;
   if(!staff)$('guest-lobby').hidden=$('guest-actions').hidden=true;
   $('factor').hidden=$('exit').hidden=false;
@@ -450,16 +465,11 @@ function showFactor(id,secret){
     }
   }
 }
-async function load(checkedStaff=false){
+async function load(){
+  if(staff&&!staffVerified)throw new Error('Authenticator verification required.');
   $('factor').hidden=$('setup').hidden=true;$('setup').textContent='';
   $('access').hidden=$('intro').hidden=true;$('exit').hidden=false;
   if(!staff)$('guest-lobby').hidden=$('guest-actions').hidden=true;
-  if(staff&&!factor){
-    try{
-      if(!checkedStaff && await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
-      const enrollment=await api.enroll();return showFactor(enrollment.id,enrollment.secret);
-    }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
-  }
   try{
     const snapshot=await api.hub('read',{},undefined,staff?'staff':'player');
     if(!render){
@@ -469,7 +479,11 @@ async function load(checkedStaff=false){
     if(!api.isSignedIn())throw new Error('Session expired. Sign in again.');
     data=snapshot;
   }
-  catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+  catch(err){
+    // A verified staff read is handled by openStaff. Player failures stay unchanged.
+    if(!staff){await api.signOut().catch(()=>{});signedOut();}
+    throw err;
+  }
   if(!staff&&!data.needsAcceptance){
     let row=await api.readProfile();
     if(!row&&api.initialPreferences()){
@@ -495,35 +509,63 @@ async function load(checkedStaff=false){
   }
   draw();
 }
-bind('login',async({email,password,security_only})=>{
-  const user=await api.signIn(email,password);
-  securityOnly=staff&&security_only==='yes';
-  if(user.factor)return showFactor(user.factor);
-  if(staff){
-    try{
-      if(securityOnly){
-        const enrollment=await api.enroll();
-        return showFactor(enrollment.id,enrollment.secret);
-      }
-      if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required. Use authenticator-only setup if needed.'),{status:403});
-    }catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
+async function requireStaff(){
+  if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});
+}
+async function closeStaff(){
+  const logout=api.signOut();
+  signedOut();
+  await logout.catch(()=>{});
+}
+function showStaffContinue(retry){
+  $('staff-note').textContent=retry
+    ?'The server could not finish checking access. Retry here without entering another code.'
+    :'Setup is complete. You can sign out or continue to the admin panel with this verified session.';
+  $('open-staff').textContent=retry?'Retry access check':'Open admin panel';
+  $('staff-continue').hidden=false;
+}
+async function openStaff(){
+  if(!staff||!staffVerified||!api.isSignedIn()||!$('workspace').hidden)return;
+  $('staff-continue').hidden=true;
+  try{
+    await requireStaff();
+    if(securityOnly){securityOnly=false;showStaffContinue(false);return;}
+    await load();
+    staffVerified=false;
+  }catch(err){
+    // Retry only a read after a successful challenge. Never replay a password, OTP or mutation.
+    if(staffVerified&&api.isSignedIn()&&$('workspace').hidden&&
+       (err.transient||err.status===429||err.status>=500)){
+      showStaffContinue(true);return;
+    }
+    await closeStaff();
+    throw err;
   }
-  await load(staff);
+}
+if(staff)$('open-staff').onclick=()=>run(async()=>{
+  if($('staff-continue').hidden||!staffVerified)return;
+  if(!api.isSignedIn()){signedOut();message('Session expired. Sign in again.',true);return;}
+  await openStaff();
+});
+bind('login',async({email,password},setupOnly)=>{
+  const user=await api.signIn(email,password);
+  securityOnly=setupOnly;
+  if(user.factor)return showFactor(user.factor);
+  if(!staff)return load();
+  try{
+    if(!securityOnly)await requireStaff();
+    const enrollment=await api.enroll();
+    showFactor(enrollment.id,enrollment.secret);
+  }catch(err){await closeStaff();throw err;}
 });
 bind('factor',async({code})=>{
   await api.verifyFactor(factor,code);
-  if(staff&&securityOnly){
-    let eligible=false;
-    try{eligible=await api.staffEligible()===true;}catch{}
-    await api.signOut().catch(()=>{});signedOut();
-    message(eligible?'Authenticator verified. Sign in again to use your authorized staff account.':'Authenticator verified. Staff access remains unavailable until account eligibility is resolved.');
-    return;
-  }
-  if(staff){
-    try{if(await api.staffEligible()!==true)throw Object.assign(new Error('Staff account required.'),{status:403});}
-    catch(err){await api.signOut().catch(()=>{});signedOut();throw err;}
-  }
-  await load();
+  if(!staff)return load();
+  staffVerified=true;
+  factor=null;
+  $('factor').hidden=$('setup').hidden=true;
+  $('setup').replaceChildren();
+  await openStaff();
 });
 bind('profile',async values=>{
   fill(await api.saveProfile({...values,reduced_motion:!!values.reduced_motion,sound_enabled:!!values.sound_enabled}));

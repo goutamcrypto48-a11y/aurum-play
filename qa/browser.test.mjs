@@ -778,3 +778,100 @@ test('rejected simulated staff factor keeps all staff and reporting screens clos
  assert.equal(await p.locator('#content').innerText(),'');
  assert.deepEqual(restricted,[]);
 });
+
+async function enterStaffCode(p,setupOnly=false){
+ await field(p,'email','staff@example.invalid');
+ await field(p,'password','synthetic password');
+ if(setupOnly){
+  await p.locator('#security-tools summary').click();
+  await click(p,'Check my authenticator');
+ }else await p.locator('#login input[name=password]').press('Enter');
+ await field(p,'code','123456');
+ await click(p,'Verify');
+}
+
+test('authorized staff can continue after setup without another password or MFA challenge',async t=>{
+ const p=await open('super',360,true);
+ t.after(()=>p.close());
+ const calls=[];
+ p.on('request',r=>{if(r.method()==='POST')calls.push(new URL(r.url()).pathname)});
+ assert.equal(await p.locator('input[name=security_only]').count(),0);
+ await enterStaffCode(p,true);
+ await p.locator('#staff-continue').waitFor();await viewport(p);
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.equal(await p.locator('#setup').textContent(),'');
+ assert.equal(await p.locator('#factor input').inputValue(),'');
+ assert.ok(!calls.includes('/rest/v1/rpc/staff_hub'));
+ await click(p,'Open admin panel');await visible(p,'Export metrics');
+ assert.equal(calls.filter(x=>x.endsWith('/token')).length,1);
+ assert.equal(calls.filter(x=>x.endsWith('/verify')).length,1);
+ assert.equal(calls.filter(x=>x.endsWith('/practice_staff_eligible')).length,2);
+ assert.equal(calls.filter(x=>x.endsWith('/staff_hub')).length,1);
+ assert.ok(!calls.includes('/auth/v1/logout'));
+ await p.locator('#exit').click();await p.locator('#login').waitFor();
+ assert.equal(await p.locator('#staff-continue').isVisible(),false);
+ assert.equal(await p.locator('#security-tools').getAttribute('open'),null);
+ await enterStaffCode(p);await visible(p,'Export metrics');
+ assert.equal(calls.filter(x=>x.endsWith('/token')).length,2);
+ assert.equal(calls.filter(x=>x.endsWith('/verify')).length,2);
+ assert.equal(calls.filter(x=>x.endsWith('/logout')).length,1);
+});
+
+test('staff retries only verified reads after a temporary access or panel failure',async t=>{
+ const p=await open('super',390,true);
+ t.after(()=>p.close());
+ let verified=0,checked=0,hubs=0;
+ await p.route('**/factors/*/verify',r=>{
+   verified++;
+   return r.fulfill({json:{access_token:'verified-fixture',expires_in:3600},headers:{'Access-Control-Allow-Origin':staff}});
+ });
+ const postTokens=[];
+ await p.route('**/rest/v1/rpc/*',r=>{
+   if(r.request().method()!=='POST')return r.fallback();
+   postTokens.push(r.request().headers().authorization);
+   const path=new URL(r.request().url()).pathname;
+   if(path.endsWith('/practice_staff_eligible')&&++checked===1||path.endsWith('/staff_hub')&&++hubs===1)
+     return r.fulfill({status:503,json:{},headers:{'Access-Control-Allow-Origin':staff}});
+   return r.fallback();
+ });
+ await enterStaffCode(p);
+ for(const n of [1,2]){
+   await p.locator('#staff-continue').waitFor();
+   await p.waitForFunction(()=>!document.querySelector('main').inert);
+   assert.equal(await p.locator('#workspace').isVisible(),false);
+   assert.equal(await p.locator('#content').innerText(),'');
+   assert.equal(checked,n);
+   await click(p,'Retry access check');
+ }
+ await visible(p,'Export metrics');
+ assert.deepEqual([verified,checked,hubs],[1,3,2]);
+ assert.ok(postTokens.every(v=>v==='Bearer verified-fixture'));
+});
+
+test('staff access revoked between setup and continue cannot open the console',async t=>{
+ const p=await open('super',320,true);
+ t.after(()=>p.close());
+ let hubs=0;
+ p.on('request',r=>{if(r.url().endsWith('/staff_hub'))hubs++});
+ await enterStaffCode(p,true);
+ await p.locator('#staff-continue').waitFor();await viewport(p);
+ await p.route('**/practice_staff_eligible',r=>r.fulfill({json:false,headers:{'Access-Control-Allow-Origin':staff}}));
+ await click(p,'Open admin panel');
+ await visible(p,'Access unavailable');
+ assert.equal(hubs,0);
+ assert.equal(await p.locator('#login').isVisible(),true);
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.equal(await p.locator('#staff-continue').isVisible(),false);
+ assert.equal(await p.locator('#content').innerText(),'');
+});
+
+test('staff hub permission denial never offers a retry or exposes records',async t=>{
+ const p=await open('super',375,true);
+ t.after(()=>p.close());
+ await p.route('**/staff_hub',r=>r.fulfill({status:403,json:{},headers:{'Access-Control-Allow-Origin':staff}}));
+ await enterStaffCode(p);await visible(p,'Access unavailable');
+ assert.equal(await p.locator('#login').isVisible(),true);
+ assert.equal(await p.locator('#staff-continue').isVisible(),false);
+ assert.equal(await p.locator('#workspace').isVisible(),false);
+ assert.equal(await p.locator('#content').innerText(),'');
+});
