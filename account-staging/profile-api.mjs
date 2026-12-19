@@ -32,7 +32,7 @@ export function createProfileApi({origin=STAGING_ORIGIN, publishableKey, fetcher
     if(body!==undefined)headers['Content-Type']='application/json';
     if(prefer)headers.Prefer=prefer;
     let response;
-    try{response=await fetcher(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});}catch{throw new Error('Account service unavailable. Please retry.');}
+    try{response=await fetcher(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});}catch{throw Object.assign(new Error('Account service unavailable. Please retry.'),{transient:true});}
     const serverTime=Date.parse(response.headers?.get?.('date'));
     if(Number.isFinite(serverTime))offset=serverTime+500-clock();
     if(response.status===401){throw Object.assign(new Error('Authentication failed or session expired.'),{status:401});}

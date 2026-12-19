@@ -44,3 +44,8 @@ body[data-staff=true] #workspace>section{grid-column:2}body[data-staff=true] :fo
 .statement summary{font-weight:700;cursor:pointer;padding-block:10px}
 .statement input{max-width:100%;min-width:0}
 #setup{overflow-wrap:anywhere;user-select:text}
+body[data-staff=true] #security-tools{margin:16px 0;padding:12px 0;border-top:1px solid #dce3ef;color:#475a73}
+body[data-staff=true] #security-tools summary{font-weight:600;cursor:pointer;padding:10px 0}
+body[data-staff=true] #staff-continue{max-width:570px;margin:20px auto;padding:24px}
+body[data-staff=true] :is(#staff-note,#factor-purpose){color:#344d69;line-height:1.5}
+body[data-staff=true] #open-staff{width:100%}

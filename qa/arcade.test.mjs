@@ -93,9 +93,12 @@ test('catalog, all local launchers, input, restart, return and responsive widths
           assert.equal(await p.locator('.matrix .ebony').count(),16);
           assert.equal(await p.locator('.matrix .ivory').count(),16);
         }
-        if (await p.locator('canvas').count()) {
+        // Score bursts add a temporary canvas to the body, even in card games.
+        const playfield = p.locator('#stage canvas');
+        if (await playfield.count()) {
+          assert.equal(await playfield.count(), 1, id);
           await p.getByRole('button', { name: 'Start', exact: true }).tap();
-          await p.locator('canvas').tap({ position: { x: 83, y: 75 } });
+          await playfield.tap({ position: { x: 83, y: 75 } });
           const b = p.locator('#controls button').nth(2);
           if (await b.count()) await b.tap();
           if ((await p.locator('.result').count()) === 0)
