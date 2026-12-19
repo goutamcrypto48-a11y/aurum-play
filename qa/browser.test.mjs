@@ -160,6 +160,21 @@ test('mobile customer all games, desktop staff review and two signed-in browsers
    await a.locator('.orb').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
    await a.screenshot({path:'/tmp/trx-result.png'});
  }
+ await a.locator('[data-pace="60"]').click();
+ await a.locator('[data-quick][data-tone="Green"]').click();
+ assert.equal(await a.locator('.arena input[name=variant]').inputValue(),'color');
+ assert.equal(await a.locator('.arena input[name=pick]:checked').inputValue(),'1');
+ assert.equal(await a.locator('.arena select[name=seconds]').inputValue(),'60');
+ await a.locator('[data-quick][data-tone="Big"]').click();
+ assert.equal(await a.locator('.arena input[name=variant]').inputValue(),'size');
+ assert.equal(await a.locator('.arena input[name=pick]:checked').inputValue(),'1');
+ await a.locator('[data-quick="5"]').click();
+ assert.equal(await a.locator('.arena input[name=variant]').inputValue(),'exact');
+ assert.equal(await a.locator('.arena input[name=pick]:checked').inputValue(),'5');
+ await click(a,'Random pick');
+ assert.equal(await a.locator('.arena input[name=pick]:checked').count(),1);
+ assert.equal(await a.locator('.latest-picks b').count(),1);
+ await a.locator('[data-pace="0"]').click();
  await click(a,'Colour');await a.locator('.pick-grid input[value="2"]').check();
  await click(a,'Play round');await visible(a,'Your pick · Violet');await click(a,'My chart');await visible(a,'correct out of');await click(a,'Game history');await visible(a,'Violet');
  await a.locator('[data-game=fived]').click();await click(a,'Σ');await click(a,'Odd / Even');

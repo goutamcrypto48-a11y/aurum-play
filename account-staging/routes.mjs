@@ -15,11 +15,11 @@ export function routes(staff){
  if(!staff){
    add('/upi.mjs');add('/upi-qr.mjs');
    add('/guide/','guide.html');add('/practice.mjs');add('/daily.mjs');add('/progression.mjs');add('/feedback.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
-   for(const name of ['emblem','hero-small','hero-wide',...catalog.map(g=>g.cover)])add('/art/'+name+'.webp');
+   for(const name of ['emblem','hero-small','hero-wide','arcade-icons','scene-horizon','scene-felt','scene-temple','scene-reef',...catalog.map(g=>g.cover)])add('/art/'+name+'.webp');
    add('/art/neo-skill.webp');
    for(const file of ['club','engine','table','logic','motion','chess','sports','neo-motion'])add('/arcade/'+file+'.mjs');
    add('/arcade/','arcade/index.html');
-   for(const name of ['style.css','app.mjs','rules.mjs'])add('/arcade/'+name);
+   for(const name of ['style.css','tables.css','app.mjs','rules.mjs'])add('/arcade/'+name);
    for(const name of ['fived','hero','k3','motorace','rewards','trx','wingo','sum','tictactoe'])add('/assets/'+name+'.webp','../source-import/dist/assets/'+name+'.webp');
    add('/manifest.webmanifest');add('/sw.js');
  }

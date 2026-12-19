@@ -879,3 +879,54 @@ body:not(.light) #workspace .projection-plot,body:not(.light) #workspace .projec
 #workspace .pack-picker button[aria-pressed=true]{color:#291d0c;background:#ffdc8c;border-color:#fbcc65}
 @media(max-width:660px){#workspace .run-history ol{grid-template-columns:repeat(7,minmax(0,1fr))}}
 #workspace .point-history article{overflow-wrap:anywhere}
+
+/* Solo boards share the same server-backed selection and reveal. */
+#workspace .arena .round-strip{background:linear-gradient(115deg,#191827,#2c2133);border:1px solid var(--edge);padding:9px}
+#workspace .arena .round-strip small{color:#f4d492}
+#workspace .arena .latest-picks{display:flex;align-items:center;gap:6px;margin:8px 0;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#workspace .latest-picks b{display:grid;place-items:center;min-width:31px;padding:6px;min-height:31px;font-size:13px;color:white;border-radius:30px;background:var(--tile,#35345b);box-shadow:inset 0 2px 1px #fff4,inset 0 -2px #0003}
+#workspace .arena .pick-grid [data-quick]{background:none;padding:0;margin:0;border:0;box-shadow:none;min-width:0;min-height:0}
+#workspace .arena .pick-grid+.pick-grid{margin-top:11px}
+#workspace .arena [data-random-pick]{width:100%;font-size:13px;color:#ebd2a2;background:#252332;border:1px solid #a78d60;border-radius:12px;box-shadow:none;min-height:42px;margin-top:10px;padding:4px}
+#workspace .arena :is([data-quick],.pick-grid label,[data-random-pick]){touch-action:manipulation}
+#workspace .arena :is(.choice-tabs,.place-tabs,.pace) button{min-height:44px}
+#workspace .arena .pace button[aria-pressed=true]{background:linear-gradient(#ffe8ad,#e0ae5a);color:#261c14}
+#workspace :is(.arena-wingo,.arena-trx,.arena-fived) .pick-grid:not(.group-grid) span{
+ background:radial-gradient(circle at 30% 15%,#ffffffe0 0 4%,transparent 14%),
+ radial-gradient(circle,#fff 0 41%,#ffffff7a 42%,transparent 48%,#0c082022 64%,#0c082088 73%),var(--tile,#3e78b0);
+ color:#292241;box-shadow:inset 0 3px 2px #fff6,inset 0 -3px #05041430,0 4px 6px #0004;min-height:0;font:900 clamp(18px,5vw,24px)/1 system-ui
+}
+#workspace :is(.arena-wingo,.arena-trx) .group-grid{grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;grid-template-columns:none}
+#workspace .arena .group-grid span{border-radius:9px;font-size:14px;min-height:44px}
+#workspace .pick-grid input:checked+span{outline:3px solid #ffcb61;outline-offset:1px}
+#workspace .arena-fived .place-tabs button{font-weight:800;font-size:16px}
+#workspace .arena-fived .place-tabs button[aria-pressed=true]{color:#012938;background:linear-gradient(#c2f5ff,#7ad8ff)}
+#workspace .arena-fived .orb.focus{outline:3px solid #62d7fa}
+#workspace .arena-k3 .dice-grid span{border-radius:9px;background:linear-gradient(150deg,#634ea3,#38275a);border:1px solid #ad88d3}
+#workspace .arena-k3 .dice-grid label:nth-child(n+9) span{background:linear-gradient(150deg,#237a89,#124561);border-color:#5da4ba}
+#workspace .arena-k3 .die{background:linear-gradient(135deg,#fffbe0,#e3bd86);border-radius:13px;color:#37183d;box-shadow:0 4px #8c5736,0 8px 13px #0003;padding:3px}
+#workspace .arena-motorace .pick-grid span{height:auto;min-height:72px;padding:4px 0;align-content:center;background:linear-gradient(#46354a,#241622);color:#fff;border:1px solid #946952;font-size:14px}
+#workspace .arena-motorace .pick-grid span:before,#workspace .lane span:before{
+ content:"";display:block;width:min(100%,60px);aspect-ratio:9/8;background:url(/art/arcade-icons.webp) 66.667% 100%/400% 300% no-repeat
+}
+#workspace .lane span{position:relative;display:flex;align-items:center;justify-content:center;font-size:12px}
+#workspace .lane span:before{position:absolute;right:100%;width:45px}
+#workspace .track{overflow:hidden;background:repeating-conic-gradient(#fff 0 25%,#412f3a 0 50%) right/12px 12px repeat-y,linear-gradient(105deg,#2a2034,#41364a)}
+#workspace .lane{padding:10px 4px}
+#workspace .arena-motorace :is(label,.lane):nth-child(2) span:before{filter:hue-rotate(190deg)}
+#workspace .arena-motorace :is(label,.lane):nth-child(3) span:before{filter:hue-rotate(48deg)}
+#workspace .arena-motorace :is(label,.lane):nth-child(4) span:before{filter:hue-rotate(110deg)}
+#workspace .arena-motorace :is(label,.lane):nth-child(5) span:before{filter:hue-rotate(273deg)}
+#workspace .sum-deck{background:linear-gradient(#05182599,#041d27de),url(/art/scene-felt.webp) center/cover;border-color:#439c8c}
+#workspace .sum-pad button{background:linear-gradient(#1f555c,#143740);border-color:#437982}
+#workspace .sum-pad button:active{background:#276875}
+#workspace :is(#sum-clock,#round-time){background:#151424;color:#ffd374;font:800 18px/1.3 system-ui;letter-spacing:.02em;font-variant-numeric:tabular-nums;border:1px solid #887144;border-radius:10px;justify-self:center;margin:0}
+#workspace :is(#sum-clock,#round-time)[data-urgent=true]{color:#ffacac;border-color:#c95363}
+#workspace #round-meter{display:block;margin:12px 0;height:9px;accent-color:#eabd56;width:100%}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.reduced) #workspace .arena-motorace .pick-grid input:checked+span:before{animation:rider-ready .24s ease-out}
+ @keyframes rider-ready{from{transform:translateX(-15%) rotate(-8deg)}to{transform:none}}
+}
+@media(max-width:900px){
+ #workspace :is(.arena .round-end,.timer-panel,.sum-deck){scroll-margin-block:80px calc(94px + env(safe-area-inset-bottom))}
+}

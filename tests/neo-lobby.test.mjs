@@ -41,3 +41,10 @@ test('Root defaults to the dark Neo lobby with a direct free memory link and int
  const manifest=JSON.parse(await readFile(new URL('../account-staging/manifest.webmanifest',import.meta.url),'utf8'));
  assert.equal(manifest.theme_color,'#0c0a12');assert.equal(manifest.start_url,'/');
 });
+test('Spotlight lists 14 free boards and 6 solo titles without changing category counts',()=>{
+ const all=lobbyQuery(catalog,'Spotlight');
+ assert.equal(new Set(all.map(g=>g.id)).size,20);
+ assert.equal(lobbyQuery(catalog,'Spotlight','',true).length,14);
+ assert.deepEqual(lobbyQuery(catalog,'Spotlight','moto').map(g=>g.id),['motorace']);
+ assert.equal(lobbyQuery(catalog,'Spotlight','moto',true).length,0);
+});

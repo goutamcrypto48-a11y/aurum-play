@@ -256,7 +256,7 @@ function lazyArt(grid,member){
 const memberLibraryState={category:'All',query:''};
 function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:'All',query:''},member=false}){
   const items=guestCatalog.filter(g=>!arcadeOnly||g.number>7);
-  const categories=lobbyPresentation.lobbyCategories(items);
+  const categories=lobbyPresentation.filterOptions(items);
   if(!categories.includes(state.category))state.category='All';
   const buttons=categories.map(category=>{
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=category;b.dataset.category=category;
@@ -628,15 +628,21 @@ function draw(){
   }
   if(duration)duration.onchange=()=>setPace(duration.value);
   el.querySelectorAll('[data-pace]').forEach(b=>b.onclick=()=>setPace(b.dataset.pace));
-  function switchStyle(value){
+  function switchStyle(value,quick){
     const seconds=duration?.value;
-    style=Number(value);pick=undefined;draw();
+    style=Number(value);pick=quick===undefined?undefined:Number(quick);draw();
     const current=el.querySelector('select[name=seconds]');
     if(current&&seconds){current.value=seconds;current.onchange()}
-    el.querySelector('.choice-tabs [aria-pressed=true]')?.focus({preventScroll:true});
+    el.querySelector(quick===undefined?'.choice-tabs [aria-pressed=true]':'.pick-grid input:checked')?.focus({preventScroll:true});
   }
   if($('play-style'))$('play-style').onchange=e=>switchStyle(e.target.value);
-  el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>switchStyle(b.dataset.mode));
+  el.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>switchStyle(b.dataset.mode,b.dataset.quick));
+  const random=el.querySelector('[data-random-pick]');
+  if(random)random.onclick=()=>{
+    const picks=el.querySelectorAll('.pick-grid input');
+    const input=picks[Math.floor(Math.random()*picks.length)];
+    input?.click();input?.focus({preventScroll:true});
+  };
   el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{
     el.querySelectorAll('[data-recap]').forEach(t=>t.setAttribute('aria-pressed',t===b));
     el.querySelectorAll('[data-view]').forEach(t=>t.hidden=t.dataset.view!==b.dataset.recap);
@@ -835,8 +841,14 @@ function clock(el,expires,buttons){
   if(!seconds)document.querySelectorAll(buttons).forEach(b=>b.disabled=true);
 }
 function countdown(){
+  if(tab==='Games'&&data?.puzzle?.expires&&$('sum-clock')){
+    clock($('sum-clock'),data.puzzle.expires,'.arena-sum [data-act=play] button');
+    if(Date.parse(data.puzzle.expires)<=api.serverTime())$('sum-clock').textContent=playerLocale==='hi'?'समय खत्म · नया सवाल चुनें':'Time’s up · start a new puzzle';
+  }
   if(tab==='Games'&&data?.timer&&$('round-time')){
     const left=Math.ceil((Date.parse(data.timer.ready_at)-api.serverTime())/1000);
+    $('round-time').dataset.urgent=String(left>0&&left<=10);
+    if($('round-meter')&&data.timer.seconds)$('round-meter').value=Math.max(0,data.timer.seconds-left);
     $('round-time').textContent=left>0?Math.floor(left/60)+'∶'+String(left%60).padStart(2,'0')+' remaining':'Ready to reveal';
     document.querySelector('[data-act=timer_end] button').disabled=left>0;
   }
