@@ -24,12 +24,62 @@ test('club games complete, record one result and restart on a phone',async t=>{
  const p=await browser.newPage({viewport:{width:360,height:780},hasTouch:true});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(5500);
  const base='http://127.0.0.1:'+server.address().port+'/arcade/';
- await p.goto(base);
  const click=name=>p.getByRole('button',{name,exact:true}).first().tap();
+ await p.goto(base+'#spotlight');
+ await p.locator('#cards .game-card').first().waitFor();
+ assert.equal(await p.locator('#cards button.game-card').count(),14);
+ assert.equal(await p.locator('#cards a.game-card').count(),6);
+ assert.equal(await p.locator('#extras button').count(),4);
+ for(const [id,action,count] of [['javelin','Throw',5],['hand-duel','Rock',9],['crown-flip','Star',10]]){
+  await t.test(id,async()=>{
+   await p.locator('#extras [data-open="'+id+'"]').tap();
+   await p.locator('.club-field.'+id).waitFor();
+   if(process.env.QA_CAPTURE)await p.screenshot({path:'/tmp/'+id+'-club.png'});
+   if(id==='javelin'){
+    await p.getByLabel('Angle',{exact:true}).fill('45');
+    await p.getByLabel('Speed',{exact:true}).fill('25');
+   }
+   for(let i=0;i<count;i++)await click(action);
+   await p.locator('#stage .result').waitFor();
+   if(id==='javelin')assert.equal(await p.locator('.turns b').first().textContent(),'64m');
+   assert.equal(await p.locator('.turns b').count(),5);
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await click('Play again');
+   await p.locator('.turns b[aria-hidden=true]').first().waitFor();
+   await p.locator('#back').tap();
+   await p.locator('#extras').waitFor();
+   assert.deepEqual(errors,[]);
+  });
+ }
+ await p.locator('#filters [data-filter=All]').tap();
+ assert.equal(await p.locator('#cards .game-card').count(),72);
  for(const {id,number:n} of catalog.slice(60))await t.test(id,async()=>{
   await p.goto(base+'#game='+id);
   await p.locator('.game-'+n).waitFor();
-  if(process.env.QA_CAPTURE)await p.screenshot({path:'/tmp/'+id+'-club.png'});
+  if(n===65||n===67){
+   const sprite=await p.locator(n===65?'.door':'.prism').first().evaluate((node,part)=>{
+    const css=getComputedStyle(node,part);
+    return [css.backgroundImage,parseFloat(css.height)];
+   },n===65?'::before':'::after');
+   assert.match(sprite[0],/arcade-icons.webp/);
+   assert.ok(sprite[1]>25);
+  }
+  if(process.env.QA_CAPTURE){
+   await p.locator('#stage').evaluate(stage=>Promise.all(stage.getAnimations({subtree:true}).filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))));
+   await p.screenshot({path:'/tmp/'+id+'-club.png'});
+  }
+  if(n===61){
+   await click('Auto');
+   assert.equal(await p.locator('.altitude').innerText(),'100 m');
+   assert.equal(await p.getByRole('button',{name:'Climb',exact:true}).isDisabled(),true);
+   await click('Land');
+   assert.equal(await p.locator('.turns b').first().innerText(),'100m');
+   await click('Next round');
+   await click('Auto');
+   await p.waitForFunction(()=>document.querySelector('.ascent').dataset.step==='2');
+   await p.locator('#restart').tap();
+   assert.equal(await p.locator('.altitude').innerText(),'0 m');
+  }
   const result=p.locator('#stage .result'), tiles=p.locator('.club-field button');
   for(let j=0;j<35&&!await result.count();j++){
    if(await p.getByRole('button',{name:'Next round',exact:true}).count()){await click('Next round');continue}

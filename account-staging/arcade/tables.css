@@ -1,0 +1,119 @@
+/* One transparent sprite sheet, loaded only by boards that use a piece. */
+#game #stage:has(.club-field){padding:5px;background:#0c0c18;min-height:0}
+#game #stage .club-field{min-height:clamp(245px,68vw,315px);border:1px solid #d4ac5e77;overflow:hidden;box-shadow:inset 0 0 20px #04041888}
+#game #stage:has(.club-field)~#controls button{flex:1 1 25%;max-width:420px;min-height:50px;padding-inline:5px;border-radius:13px;font-weight:800}
+#game #stage:has(.club-field)~#message{font-variant-numeric:tabular-nums;margin-block:8px}
+#game .club-field button{touch-action:manipulation}
+#stage :is(.aircraft,.reel-symbol),#stage :is(.game-62 .found,.game-62 .hazard,.game-65 button,.game-66 .star,.game-66 .found,.pegs .ball):before,#stage .prism:after{
+ content:"";display:block;background-image:url(/art/arcade-icons.webp);background-size:400% 300%;background-repeat:no-repeat;aspect-ratio:9/8;pointer-events:none
+}
+#game #stage :is(.game-61,.game-69){padding:0;min-height:0}
+#stage .ascent{height:clamp(235px,68vw,310px);background:linear-gradient(#110f2926,#190a2355),url(/art/scene-horizon.webp) center/cover;padding:0;transition:none}
+#stage .ascent:before,#stage .ascent:after,#stage .reef-scene:before,#stage .reef-plant{display:none}
+#stage .aircraft{position:absolute;width:36%;left:0;bottom:1%;filter:drop-shadow(0 6px 4px #19051b80);transform:translate(calc(var(--flight,0) * 28%),calc(var(--flight,0) * -31%));transition:transform .36s cubic-bezier(.2,.78,.35,1)}
+.ascent[data-step="1"]{--flight:1}.ascent[data-step="2"]{--flight:2}.ascent[data-step="3"]{--flight:3}.ascent[data-step="4"]{--flight:4}.ascent[data-step="5"]{--flight:5}.ascent[data-step="6"]{--flight:6}
+#stage .storm .aircraft{transform:translate(calc(var(--flight) * 28%),15%) rotate(88deg)}
+#stage .storm{background-blend-mode:multiply;background-color:#63577f}
+.altitude{position:absolute;left:12px;top:12px;border-radius:12px;padding:7px 14px;color:white;background:#140f29d9;font:900 clamp(20px,6vw,32px) system-ui;font-variant-numeric:tabular-nums}
+#game #stage .game-62,#game #stage .game-66{background:radial-gradient(ellipse at top,#224469aa,#100a2bee),var(--board-art) center/cover;padding:10px}
+#game #stage :is(.game-62,.game-66) button{position:relative;min-height:44px;aspect-ratio:1;width:100%;font-size:17px;background:linear-gradient(#46567e,#27294e);border:1px solid #7b8eaf;box-shadow:inset 0 -4px #10182d66,inset 0 2px #ffffff22,0 3px 4px #05032288}
+#game #stage .game-62 button{color:#bacded}
+#game #stage .game-62 .found{background:#0b403a;border-color:#30cb9d;color:#fff;font-size:13px;place-items:end;text-shadow:0 1px 3px black;padding:0 4px 2px}
+#stage .game-62 :is(.hazard,.found):before{position:absolute;width:78%;top:5%;left:9%;background-position:33.333% 0}
+#game #stage .game-62 .hazard{background:#8a213f;border-color:#ff708b;font-size:0}
+#stage .game-62 .hazard:before{background-position:66.667% 0;top:13%}
+#game #stage .game-66 button{border-radius:50%;background:radial-gradient(circle at 35% 20%,#6655ad,#32245d 70%);border-color:#947fde}
+#game #stage .game-66 [aria-pressed=true]{background:#9e4f0e}
+#game #stage .game-66 :is(.star,.found){font-size:12px;display:flex;flex-direction:column;justify-content:center;padding:0;gap:0;background:#4e314e}
+#game #stage .game-66 .found{background:#176450}
+#stage .game-66 :is(.star,.found):before{width:54%;background-position:100% 0}
+#game #stage .game-63{background:radial-gradient(ellipse at bottom,#541d75,#111139 80%)}
+#stage .pegs span{height:30px;font-size:0;display:grid;place-items:center}
+#stage .pegs span:not(:empty):after{content:"";width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 28%,white,#afadf6 48%,#7353a7);box-shadow:0 0 8px #796bff}
+#stage .pegs .ball:before{width:26px;height:auto;background-position:100% 100%;margin:auto;filter:drop-shadow(0 0 6px gold)}
+#stage .pegs b{background:#742873;color:white;padding-block:10px;border-radius:7px;box-shadow:inset 0 -3px #0003}
+#stage .pegs b:is(:first-of-type,:last-of-type){background:#fa525e}
+#stage .pegs b.lit{background:#ffdb76;color:#311701}
+#game #stage :is(.game-64,.game-68,.game-71,.game-72),#game #stage.stage-memory{background:#134435 url(/art/scene-felt.webp) center/100% 100%}
+#game #stage .playing-card{color:#16283d;height:clamp(80px,24vw,126px);font:800 clamp(17px,4vw,24px) Georgia;justify-items:start;align-content:space-between;padding:6px;border:1px solid white;background:linear-gradient(145deg,#fff,#fff8da);box-shadow:0 3px #c1af96,0 6px 11px #00180daa;border-radius:8px}
+#game #stage .rose{color:#d52249}
+#stage .playing-card[data-suit]:after{content:attr(data-suit);font:clamp(30px,10vw,52px)/1 Georgia;justify-self:center;align-self:center}
+#stage .game-64 .playing-card{width:33%}
+#game #stage .game-64 .playing-card{height:clamp(118px,39vw,158px)}
+#stage .game-64 .playing-card:first-child:not(:only-child){opacity:.7;rotate:-8deg}
+#game #stage .playing-card.reverse{background:repeating-linear-gradient(45deg,#78264a 0 4px,#a23559 4px 6px);place-items:center;align-content:center;color:#ffdc7f;box-shadow:inset 0 0 0 4px ivory}
+#stage .game-72 .hand{color:#fff4c2;text-shadow:0 2px #052120;padding:1px}
+#stage .game-71{padding:18px;gap:12px}
+#game #stage .game-65{background:linear-gradient(transparent 40%,#1205199e),url(/art/scene-temple.webp) center/cover;align-content:end;padding-bottom:18px}
+#game #stage .game-65 button{background:#190c25ab;width:30%;border:1px solid #e8b25a;border-radius:48% 48% 10px 10px;font-size:20px;height:auto;padding:6px 0;display:flex;flex-direction:column;color:#ffe6a0}
+#stage .game-65 button:before{width:100%;background-position:33.333% 100%}
+#game #stage .game-65 .found{background:#056d53}
+#game #stage .game-65 .hazard{background:#802645}
+#stage .game-65 .hazard:before{background-position:66.667% 0}
+#stage .game-65 .found:before{background-position:0 100%}
+#game #stage .game-67{background:radial-gradient(circle,#59488a,#100e24 70%);min-height:0}
+#stage .game-67:after{top:11px;line-height:1;color:#fff3c7;-webkit-text-stroke:2px #673119}
+#stage .prism{background:radial-gradient(circle,transparent 63%,#210b3544 65%,#fff5 69%),repeating-conic-gradient(from -15deg,#ffe3a8 0 1deg,#e34b6b 1deg 30deg,#ffe3a8 30deg 31deg,#129786 31deg 60deg,#ffe3a8 60deg 61deg,#e39b22 61deg 90deg);outline:4px dotted #945a28;outline-offset:-6px}
+#stage .prism:before{inset:29%;border:3px solid #ffeda7;box-shadow:0 4px 10px #27103988}
+#stage .prism:after{background-position:0 100%;width:35%}
+#stage .duel{background:#0c142257;border-color:#f8cb78}
+#stage .die-face{font-size:0;grid-template:repeat(3,1fr)/repeat(3,1fr);background:linear-gradient(145deg,#fff,#ffd985);padding:9px;rotate:-9deg}
+#stage .die-face:last-child{rotate:11deg}
+#stage .pip{width:72%;aspect-ratio:1;border-radius:50%}
+#stage .die-face:is([data-value="1"],[data-value="3"],[data-value="5"]) i:nth-child(5),
+#stage .die-face:not([data-value="1"]) i:is(:nth-child(1),:nth-child(9)),
+#stage .die-face:is([data-value="4"],[data-value="5"],[data-value="6"]) i:is(:nth-child(3),:nth-child(7)),
+#stage [data-value="6"] i:is(:nth-child(4),:nth-child(6)){background:#301938;box-shadow:inset 0 2px 2px #0009}
+#stage .die-face[data-value="1"] i:nth-child(5){background:#cb2040;width:130%}
+#game #stage .water.reef-scene{background:linear-gradient(#0c44561a,#082d5544),url(/art/scene-reef.webp) center/cover}
+#stage .reef-swimmer{filter:drop-shadow(0 3px 6px #00273c)}
+#game #stage .game-70{background:linear-gradient(0deg,#130620cc,#4f1b43a8),url(/art/reel-match.webp) center/cover}
+#game #stage .reel{height:clamp(120px,39vw,178px);gap:5px;background:linear-gradient(#2d143e,#471952,#1a102f);border:2px solid #efbd64;color:#fae1b2;box-shadow:inset 0 0 0 3px #6a411e,0 6px 12px #140519ba;grid-template-rows:1fr auto;padding:7px 1px 10px}
+#stage .reel:after{content:"HOLD";font:800 11px system-ui;letter-spacing:1px}
+#stage .reel[aria-pressed=true]:after{content:"HELD";color:#93ffe2}
+#game #stage .reel[aria-pressed=true]{background:#0a5848}
+#game #stage .reel-symbol{height:auto;background-position:0 50%}
+#game #stage [data-symbol="1"]{background-position:33.333% 50%}
+#game #stage [data-symbol="2"]{background-position:66.667% 50%}
+#game #stage [data-symbol="3"]{background-position:100% 50%}
+#game .memory-card .card-back{background:repeating-linear-gradient(45deg,#ffffff06 0 2px,transparent 2px 7px),linear-gradient(145deg,#314779,#191335);border-color:#e6c888;box-shadow:inset 0 0 0 3px #131c39,0 4px 6px #04160d99}
+#game #stage.stage-target{background:linear-gradient(#15093166,#10081aac),url(/art/scene-horizon.webp) center/cover}
+#stage .target-board .target-cell{border-radius:50%;background:#211331b3;border:1px solid #fff5;color:#ffffff55}
+#stage .target-board .target-on{background:radial-gradient(circle,#fff4ce 9%,#df2c47 10% 27%,white 28% 41%,#db1849 42% 58%,#ffdc73 59%);border-color:#ffe287;box-shadow:0 0 18px #ffb04b;font-size:0}
+@media(prefers-reduced-motion:no-preference){
+ #stage :is(.playing-card:last-child,.target-on,.game-65 .door,.game-66 .star:before,.game-66 .found:before){animation:piece-arrive .18s ease-out}
+ @keyframes piece-arrive{from{scale:.82;opacity:.55}to{scale:1;opacity:1}}
+}
+#stage .turns{order:-1;display:flex;justify-content:center;align-items:center;width:100%;gap:5px;padding:2px 0 7px;font-size:11px;font-weight:800;letter-spacing:.03em;color:#ded7c7;font-variant-numeric:tabular-nums}
+#stage .turns b{display:grid;place-items:center;min-width:34px;padding:3px 5px;border:1px solid #494455;border-radius:15px;background:#252439;color:#ccc5d9}
+#stage .turns b[data-hit=true]{color:#97fed5;border-color:#31856c;background:#10372d}
+#stage .turns b[data-hit=false]{color:#ffb1b3;border-color:#a3445a;background:#481831}
+#stage .turns b:first-of-type:not([aria-hidden]){outline:1px solid #f9ce76;outline-offset:1px}
+@media(max-width:375px){#stage .turns{font-size:10px;gap:4px}#stage .turns b{padding:4px 3px;min-width:29px}}
+
+/* Bonus rounds in Spotlight */
+#extras:not([hidden]){display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 14px}
+#extras button,#alternative{min-height:48px;padding:8px 4px;font-size:13px;color:#ffdf9a;border:1px solid #977440;background:linear-gradient(120deg,#46345e,#22172c)}
+#extras button:nth-child(2n){background:linear-gradient(120deg,#104a4b,#17232e)}
+#alternative{width:100%;margin-top:8px}
+@media(max-width:540px){#extras:not([hidden]){grid-template-columns:1fr 1fr}}
+#stage .club-field.javelin{display:block;padding:0;background:#171725}
+#stage .throw-field{position:relative;height:190px;background:linear-gradient(transparent 50%,#40213988),url(/art/scene-horizon.webp) center/cover;border-bottom:4px solid #e4a655;overflow:hidden}
+#stage .distance-goal{position:absolute;left:12px;top:12px;color:white;background:#171325d6;border-radius:12px;padding:7px 13px;font:800 17px system-ui}
+#stage .spear{display:block;position:absolute;bottom:18px;left:1%;width:17%;height:6px;background:linear-gradient(90deg,#f44728 0 16%,#fff 16% 46%,#cf492a 46% 68%,#fff 68%);border-radius:4px;rotate:none;transform:rotate(-30deg);box-shadow:0 2px 3px #130a2b88}
+#stage .spear:after{content:"";position:absolute;right:-6px;top:-4px;border-left:13px solid gold;border-block:7px solid transparent}
+#stage .throw-panel{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:12px;color:#fffaee;font-size:13px}
+#stage .throw-panel strong{float:right;color:#f8d186}
+#stage .throw-panel input{display:block;width:100%;height:44px;min-width:0;margin:0;padding:0;accent-color:#ffd069}
+#game #stage .hand-duel{background:radial-gradient(circle at 12% 45%,#055970,transparent 60%),radial-gradient(circle at 91% 45%,#782850,#200d31)}
+#stage .hands{display:flex;gap:12px;align-items:center;justify-content:center;width:100%}
+#stage .hands small{font:900 italic 24px Georgia;color:#ffda84}
+#stage .hands div{display:grid;place-items:center;width:35%;aspect-ratio:1;border:2px solid #ffc65f;border-radius:50%;color:#fffce7;font:900 clamp(40px,14vw,72px) system-ui;background:#090d2a77;box-shadow:inset 0 0 14px #fcba4133}
+#game #stage .crown-flip{background:linear-gradient(#150e2c55,#150e2ca6),url(/art/scene-temple.webp) center/cover;perspective:660px}
+#stage .flip-disc{width:50%;aspect-ratio:1;max-width:156px;background:radial-gradient(#712d0b,#c37017);box-shadow:0 0 0 6px #d99027,0 0 0 8px #6f3b11,0 12px 20px #31140b;display:grid;place-items:center;border:5px dashed #ffe490;border-radius:50%}
+#stage .flip-disc:before{content:"";width:85%;aspect-ratio:9/8;background:url(/art/arcade-icons.webp) 0 100%/400% 300% no-repeat}
+#stage .flip-disc[data-face=Star]:before{background-position:100% 0}
+#stage .ascent.automatic .altitude{font-size:clamp(26px,7vw,39px);color:#ffdf80;box-shadow:0 3px 18px #18081866}
+#stage .ascent.automatic .aircraft{transition:transform 1.35s linear}
+#stage .ascent.automatic .altitude:after{content:"AUTO";font:800 10px system-ui;display:block;color:#fff;letter-spacing:.15em}
+#stage .ascent.automatic[data-step="4"] .altitude,#stage .ascent.automatic[data-step="5"] .altitude{background:#6c1925e6}

@@ -1,5 +1,5 @@
 import {makeCues} from '../feedback.mjs';
-import { catalog,lobbyCategory,lobbyCategories,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
+import { catalog,lobbyCategory,filterOptions,spotlight,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
 import { gamePack, mount } from './engine.mjs';
 import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
 let dispose;
@@ -113,6 +113,13 @@ const games = catalog.map((g) => ({
   ...g,
   ...originals.find((x) => x.id === g.id),
 }));
+// These side rounds share their host's pack and lifecycle, but keep separate scores.
+const sideRounds=[
+  ['javelin','Javelin Flight','sky-climb'],
+  ['hand-duel','Hand Duel','dice-duel'],
+  ['crown-flip','Crown Flip','prism-wheel']
+].map(([id,name,host])=>({...games.find(g=>g.id===host),id,name,host}));
+const playable=[...games,...sideRounds];
 const dirs = [
   ['up', '↑'],
   ['left', '←'],
@@ -323,7 +330,7 @@ function cards() {
   lastFilter = filter;
   lastQuery = q;
   covers?.disconnect();
-  const categories = lobbyCategories(games);
+  const categories = filterOptions(games);
   $('filters').innerHTML = categories
     .map(
       (c) =>
@@ -337,6 +344,15 @@ function cards() {
     )
     .join('');
   const visible = lobbyQuery(games,filter,q);
+  const extras=$('extras');
+  extras.hidden=filter!==spotlight||!!q;
+  if(!extras.hidden&&!extras.childElementCount){
+    for(const game of [...sideRounds,games.find(g=>g.id==='cricket-batting')]){
+      const b=document.createElement('button');
+      b.dataset.open=game.id;b.textContent=game.name;
+      extras.append(b);
+    }
+  }
   $('cards').innerHTML =
     visible
       .map((g) => {
@@ -370,7 +386,7 @@ function cards() {
 }
 // Round summaries are local to this tab. Never publish unverified scores.
 const historyKey='aurum-local-round-history-v1';
-const logs=(()=>{try{return readRoundHistory(sessionStorage.getItem(historyKey),games.map(g=>g.id))}catch{return new Map()}})();
+const logs=(()=>{try{return readRoundHistory(sessionStorage.getItem(historyKey),playable.map(g=>g.id))}catch{return new Map()}})();
 function logRound(text){
  if(!active)return;
  beep('round');
@@ -412,7 +428,7 @@ $('recent').onclick=()=>dock('recent');
 $('related').onclick=()=>dock('related');
 const artPath=neoArtPath;
 function start(id) {
-  const next=games.find(g=>g.id===id);
+  const next=playable.find(g=>g.id===id);
   if(!next){lobby();return;}
   if(next.number<=7){location.assign('/#play='+next.id);return;}
   dock(null);
@@ -427,6 +443,12 @@ function start(id) {
   $('lobby').hidden = true;
   $('game').hidden = false;
   stage.className = 'stage stage-' + id;
+  const alternative=active.host?games.find(g=>g.id===active.host):sideRounds.find(g=>g.host===active.id);
+  $('alternative').hidden=!alternative;
+  if(alternative){
+    $('alternative').textContent='Play '+alternative.name+' →';
+    $('alternative').dataset.open=alternative.id;
+  }
   $('game-title').textContent = active.name;
   document.title=active.name+' · Aurum Play';
   $('game-kicker').textContent = active.cat.toUpperCase();
@@ -444,6 +466,7 @@ function start(id) {
   $('game-help').textContent = active.help || '';
   if (active.number > 15) {
     dispose = mount(active, {
+      sideRound:active.host?active.id:null,
       logRound,
       artwork: $('detail-cover'),
       stage,
@@ -481,8 +504,13 @@ function lobby() {
   }
 }
 function route() {
+  if(location.hash==='#spotlight'){
+    filter=spotlight;
+    $('search').value='';
+    scroll=true;
+  }
   const id = location.hash.match(/^#game=([a-z0-9-]+)$/)?.[1];
-  if (games.some((g) => g.id === id)) {
+  if (playable.some((g) => g.id === id)) {
     if (active?.id !== id) start(id);
   } else lobby();
 }
@@ -1023,7 +1051,7 @@ function prepareGame(e) {
   if (!navigator.onLine || navigator.connection?.saveData || e.button > 0) return;
   const tile = e.target.closest?.('button[data-open]');
   if (!tile || tile.disabled || (e.type === 'focusin' && !tile.matches(':focus-visible'))) return;
-  const game = games.find(g => g.id === tile.dataset.open);
+  const game = playable.find(g => g.id === tile.dataset.open);
   if (game?.number > 15) gamePack(game.number).catch(() => {});
 }
 document.addEventListener('pointerdown', prepareGame, {passive:true});
@@ -1037,6 +1065,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.filter) {
     filter = b.dataset.filter;
+    if(filter===spotlight||location.hash==='#spotlight')history.replaceState(null,'',location.pathname+location.search+(filter===spotlight?'#spotlight':''));
     cards();
     [...$('filters').querySelectorAll('button')]
       .find((x) => x.dataset.filter === filter)
@@ -1144,7 +1173,7 @@ window.addEventListener('pageshow',event=>{
   paintSoundPreference();
   if(!event.persisted)return;
   const id=location.hash.match(/^#game=([a-z0-9-]+)$/)?.[1];
-  if(games.some(g=>g.id===id))start(id);
+  if(playable.some(g=>g.id===id))start(id);
   else lobby();
 });
 paintSoundPreference();

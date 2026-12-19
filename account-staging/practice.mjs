@@ -46,7 +46,7 @@ export function timedPanel(t){
  const game=games.find(g=>g[0]===t.selection.game);
  const id=hidden('id',t.id);
  return '<section class="panel timer-panel"><small>TIMED PRACTICE</small><h2>'+esc(game?.[1])+' · '+esc(choiceLabel(t.selection))+'</h2>'+
-   '<strong id="round-time" class="clock"></strong><p>One timed round at a time. Reveal after the countdown to record a round. Cancelling discards this pick.</p>'+
+   '<strong id="round-time" class="clock"></strong><progress id="round-meter" max="'+Number(t.seconds)+'" value="0" aria-label="Round progress"></progress><p>One timed round at a time. Reveal after the countdown to record a round. Cancelling discards this pick.</p>'+
    '<div class="row">'+form('timer_end',id+'<button disabled>Reveal result</button>')+form('timer_cancel',id,'Cancel timed round')+'</div></section>';
 }
 const choices={color:['Red','Green','Violet'],size:['Small','Big'],parity:['Even','Odd']};
@@ -72,6 +72,35 @@ function outcome(r,hi=false){
  return `<div class="round-end ${r.won?'win':''}" role="status"><div aria-hidden="true">${art}</div>
  <b>${r.won?(hi?'सही जवाब':'Correct'):(hi?'फिर कोशिश करें':'Try again')} · ${esc(r.outcome)}</b><small>${hi?"आपका जवाब":"Your pick"} · ${esc(choiceLabel(r))} · ${when(r.at)}</small></div>`;
 }
+// Alternate controls switch the active variant. Only the active group submits a pick.
+function pickBoard(id,modes,kind,choice,min,max){
+ const layered=id==='wingo'||id==='trx';
+ const groups=layered?['color','exact','size']:[kind];
+ return groups.map(group=>{
+  const low=group==='exact'?min:0;
+  const values=choices[group]||Array.from({length:max-min+1},(_,i)=>i+min);
+  const layout=group!=='exact'?'group-grid':id==='k3'?'dice-grid':'';
+  const mode=modes.findIndex(m=>m.kind===group);
+  const options=values.map((value,i)=>{
+   const tone=group!=='exact'?value:!layered?'tile':[0,5].includes(i)?'dual'+i:i%2?'green':'red';
+   if(group!==kind)return '<button type="button" data-mode="'+mode+'" data-quick="'+(i+low)+'" data-tone="'+tone+'"><span>'+value+'</span></button>';
+   return '<label data-tone="'+tone+'"><input type="radio" name="pick" value="'+(i+low)+'" '+(choice===i+low?'checked':'')+'><span>'+value+'</span></label>';
+  }).join('');
+  return '<div class="pick-grid '+layout+'">'+options+'</div>';
+ }).join('');
+}
+function recentResults(games,id){
+ if(!['wingo','trx','fived','motorace','k3'].includes(id))return '';
+ const rounds=(games||[]).filter(g=>g.game===id).slice(0,5);
+ if(!rounds.length)return '';
+ const cells=rounds.map(g=>{
+  const digits=String(g.outcome).match(/\d/g)||[];
+  const value=id==='k3'?digits.slice(0,3).reduce((total,n)=>total+Number(n),0):id==='fived'?digits.slice(0,5).join(''):digits[0];
+  const tone=['wingo','trx'].includes(id)?['0','5'].includes(value)?'dual'+value:Number(value)%2?'green':'red':'tile';
+  return '<b data-tone="'+tone+'">'+esc(value??'–')+'</b>';
+ }).join('');
+ return '<div class="latest-picks" aria-label="My results, newest first"><small>Latest first</small>'+cells+'</div>';
+}
 export function play(d,id,level='easy',pick,mode=0,locale='en'){
  const game=games.find(g=>g[0]===id);
  if(!game)return '';
@@ -89,26 +118,25 @@ export function play(d,id,level='easy',pick,mode=0,locale='en'){
    const low=kind==='exact'?min:0;
    const values=choices[kind]||Array.from({length:max-min+1},(_,i)=>i+min);
    const choice=Number.isInteger(pick)&&pick>=low&&pick<low+values.length?pick:low;
-   const options=values.map((value,i)=>`<label data-tone="${kind==='exact'&&['wingo','trx'].includes(id)?(['0','5'].includes(String(value))?'dual'+value:i%2?'green':'red'):kind==='exact'?'tile':value}"><input type="radio" name="pick" value="${i+low}" ${choice===i+low?'checked':''}><span>${value}</span></label>`).join('');
+   const options=pickBoard(id,modes,kind,choice,min,max);
    const selector=modes.length>1?'<label>Play style<select id="play-style">'+modes.map((m,i)=>'<option value="'+i+'" '+(i===mode?'selected':'')+'>'+m.label+'</option>').join('')+'</select></label>':'';
    const target=id==='fived'?(position?'digit '+position:'the sum of all five digits'):id==='k3'?'the dice total':'the drawn digit';
    if(kind==='size')guide='Predict the size of '+target+'. Big starts at '+(id==='k3'?11:position?5:23)+'.';
    if(kind==='parity')guide='Will '+target+' be even or odd? Zero counts as even.';
    if(kind==='color')guide='Even digits are red and odd digits are green. Zero and five also count as violet.';
    if(kind==='exact'&&id==='fived')guide='Choose a number for '+target+', counting from the left. The server reveals all five together.';
-   const layout=kind!=='exact'?'group-grid':id==='k3'?'dice-grid':'';
    const tabs=modes.length===1?'':'<div class="choice-tabs" role="group" aria-label="Pick type">'+modes.map((m,i)=>m.position===position?
     '<button type="button" data-mode="'+i+'" aria-pressed="'+(i===mode)+'">'+({exact:id==='k3'?'Total':'Number',size:'Big / Small',color:'Colour',parity:'Odd / Even'})[m.kind]+'</button>':'').join('')+'</div>';
    const digits=id==='fived'?'<div class="place-tabs" role="group" aria-label="Digit position">'+[1,2,3,4,5,0].map(n=>{
     const index=modes.findIndex(m=>m.position===n&&m.kind===(!n&&kind==='exact'?'size':kind));
     return '<button type="button" data-mode="'+index+'" aria-pressed="'+(n===position)+'">'+(n?'ABCDE'[n-1]:'Σ')+'</button>';
    }).join('')+'</div>':'';
-   controls='<div class="native-mode">'+selector+'</div>'+form('play',(d.timer?'':timeOptions(id))+digits+tabs+hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend><div class="pick-grid ${layout}">${options}</div></fieldset>`,'Play round');
+   controls='<div class="native-mode">'+selector+'</div>'+form('play',(d.timer?'':timeOptions(id))+digits+tabs+hidden('game',id)+hidden('variant',kind)+hidden('position',position)+`<fieldset><legend>${kind==='exact'&&id!=='fived'?help:label}</legend>${options}<button type="button" data-random-pick>Random pick</button></fieldset>`,'Play round');
  }
  return `<section class="panel arena arena-${id}"><div class="game-title">${face}<div><small>${hi?'मुफ़्त अभ्यास':'FREE PRACTICE'}</small><h2>${title}</h2></div><button class="secondary" data-tab="Games">${hi?"सभी गेम":"All games"}</button></div>
  <div class="round-strip"><div class="arena-image"><img src="/art/${cover}.webp" width="640" height="400" decoding="async" alt=""></div>
  <div><small>${last?(hi?'पिछला नतीजा':'LAST RESULT'):(hi?'कैसे खेलें':'HOW TO PLAY')}</small>${last?'<b>'+esc(last.outcome)+'</b>':''}<p>${guide}</p></div></div>
- <div class="arena-controls">${controls}</div>${last?outcome(last,hi):''}${recap(d.games,id)}</section>`;
+ ${recentResults(d.games,id)}<div class="arena-controls">${controls}</div>${last?outcome(last,hi):''}${recap(d.games,id)}</section>`;
 }
 export {rewardPreview} from './progression.mjs';
 import {nextCredit,progression,wireProgression} from './progression.mjs';
@@ -198,7 +226,7 @@ function sprintBoard(q,hi){
  const keys=['1','2','3','4','5','6','7','8','9','clear','0','erase'];
  const clear=hi?'साफ़ करें':'Clear',erase=hi?'एक अंक हटाएँ':'Backspace';
  const answer=hi?'जवाब':'Answer';
- return '<div class="sum-deck"><label for="sum-entry"><span class="sum-equation"><strong>'+Number(q.a)+'</strong> + <strong>'+Number(q.b)+'</strong> = ?</span><span>'+answer+'</span></label>'+
+ return '<div class="sum-deck"><time id="sum-clock" class="clock"></time><label for="sum-entry"><span class="sum-equation"><strong>'+Number(q.a)+'</strong> + <strong>'+Number(q.b)+'</strong> = ?</span><span>'+answer+'</span></label>'+
  '<input id="sum-entry" name="pick" type="number" inputmode="numeric" autocomplete="off" required min="2" max="400" step="1" placeholder="?">'+
  '<div class="sum-pad">'+keys.map(key=>'<button type="button" class="secondary" data-sprint="'+key+'" aria-label="'+(key==='erase'?erase:key==='clear'?clear:key)+'">'+(key==='erase'?'⌫':key==='clear'?clear:key)+'</button>').join('')+'</div></div>';
 }

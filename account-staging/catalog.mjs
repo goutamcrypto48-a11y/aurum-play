@@ -450,8 +450,19 @@ export function lobbyCategories(games){
   const available=new Set(games.map(lobbyCategory));
   return [...lobbyOrder.filter(c=>c==='All'||available.has(c)),...Array.from(available).filter(c=>!lobbyOrder.includes(c))];
 }
+export const spotlight='Spotlight';
+const featured=['sky-climb','gem-trail','peg-drop','reef-catch','reel-match','dice-duel','prism-wheel','tower-steps','star-grid','high-low','meld-sprint','twenty-one','memory','target','wingo','k3','fived','trx','motorace','sum'];
+export function filterOptions(games){
+  const categories=lobbyCategories(games);
+  categories.splice(1,0,spotlight);
+  return categories;
+}
 export function lobbyQuery(games,category='All',query='',arcadeOnly=false){
   const needle=typeof query==='string'?query.trim().slice(0,80).toLowerCase():'';
+  if(category===spotlight){
+    const available=new Map(lobbyQuery(games,'All',needle,arcadeOnly).map(g=>[g.id,g]));
+    return featured.map(id=>available.get(id)).filter(Boolean);
+  }
   return games.filter(g=>(!arcadeOnly||g.number>7)&&(category==='All'||lobbyCategory(g)===category)&&[g.name,g.cat,lobbyCategory(g),g.desc||''].join(' ').toLowerCase().includes(needle));
 }
 export const arcadeSoundKey='aurum-free-arcade-sound-v1';
