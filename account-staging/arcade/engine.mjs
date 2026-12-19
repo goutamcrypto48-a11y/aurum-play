@@ -10,8 +10,9 @@ export function shuffle(a) {
 }
 // Load only the selected game's dependencies. The browser shares module
 // requests between the initial press and mount, including a cold Chess start.
-export function gamePack(n) {
+export function gamePack(n,premiere=false) {
   if (!Number.isInteger(n) || n <= 15 || n > 72) return Promise.resolve(null);
+  if(premiere)return import('./premieres.mjs');
   if (n > 60) return import('./club.mjs');
   if (n === 16)
     return Promise.all([import('./table.mjs'), import('./chess.mjs')]).then(([table]) => table);
@@ -92,7 +93,7 @@ export function mount(g, ctx) {
     msg(h);
   }
   const n = g.number;
-  gamePack(n)
+  gamePack(n,g.premiere)
     .then((m) => {
       if (!signal.aborted)
         return m.play(n, {

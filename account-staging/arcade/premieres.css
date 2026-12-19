@@ -1,0 +1,90 @@
+/* Local arcade bonus boards */
+#game #stage:has(.showcase){position:relative;padding:4px;min-height:0;grid-template-columns:minmax(0,1fr);background:linear-gradient(155deg,#272338,#080d18);border:1px solid #776043;border-radius:18px}
+#game #stage:has(.showcase) .result{position:absolute;inset:auto 6px 5px;margin:0;padding:7px 9px;background:#111421;color:#ffda82;z-index:4;border-radius:10px;font:800 16px Outfit,system-ui}
+.showcase{width:100%;max-width:600px;isolation:isolate;color:#f8f4e9;--ice:#70fce0}
+.showcase .scene{position:relative;overflow:hidden;isolation:isolate;background:#171627;border-radius:13px;height:clamp(180px,min(72vw,100dvh - 425px),380px);container-type:size}
+.showcase .scene>div{position:absolute;inset:0}
+.showcase .piece{display:block;position:absolute;width:25%;aspect-ratio:1;background:url(/art/play-pieces.webp) var(--x,0%) var(--y,0%)/400% 200% no-repeat;pointer-events:none;filter:drop-shadow(0 4px 4px #0006);translate:-50% -50%;transform-origin:center}
+.showcase .piece[hidden]{display:none}
+.showcase .bird,.showcase .medal{--x:33.33333%}
+.showcase .coupe,.showcase .thunder{--x:66.66667%}
+.showcase .pickup,.showcase .crown{--x:100%}
+.showcase :is(.lift,.medal,.thunder,.crown){--y:100%}
+.showcase .flight-strip,.showcase .instrument{display:flex;align-items:center;justify-content:center;width:100%;gap:5px;padding:4px}
+.showcase .flight-strip b{flex:1;min-width:0;border-radius:8px;background:#343348;color:#c1bfd2;text-align:center;font:750 12px/23px Outfit,system-ui;font-variant-numeric:tabular-nums}
+.showcase .flight-strip .passed{background:#143d39;color:#86ffe2}
+.showcase .flight-strip .missed{background:#501d33;color:#ffadc4}
+.showcase .instrument{justify-content:space-around;min-height:43px;font:600 13px Outfit,system-ui;color:#d8d5eb;font-variant-numeric:tabular-nums}
+.showcase .instrument strong{font-size:16px;color:var(--ice)}
+#game .showcase button.factor{min-width:0;min-height:40px;border:1px solid #655973;background:#2c2a42;color:#fff7eb;font:700 13px Outfit,system-ui;padding:4px 7px;border-radius:10px;touch-action:manipulation}
+#game .showcase .factor[aria-pressed=true]{color:#261c0a;background:linear-gradient(#fff2b8,#efb251);border-color:#ffe8ac;opacity:1}
+#game .showcase button:enabled:hover{filter:brightness(1.14)}
+#game .showcase~.result{width:auto}
+#game #stage:has(.showcase)~#controls button{flex:1;min-width:0;max-width:230px;padding:6px;font:750 15px Outfit,system-ui;touch-action:manipulation}
+#game #stage:has(.showcase)~#controls button.primary{color:#261400;background:linear-gradient(#fff0a2,#ffc052);border-color:#ecd393;box-shadow:inset 0 -3px #97540040,0 2px 15px #ffbf381f}
+#game #stage:has(.showcase)~#controls button.save-run:enabled{color:#092821;background:linear-gradient(#98ffe0,#59d1ab);border-color:#7ae3cf}
+#game #stage:has(.showcase)~#controls button:active{transform:translateY(1px)}
+.showcase.frozen .scene:after{content:"Paused";position:absolute;inset:0;display:grid;place-items:center;color:white;background:#050818ba;backdrop-filter:blur(5px);font:800 28px Outfit,system-ui;z-index:7}
+.showcase .airspace{background:radial-gradient(ellipse at bottom left,#3e3671,transparent 75%),linear-gradient(160deg,#070a22,#102451 60%,#255673);isolation:isolate}
+.airspace:before,.airspace:after{content:"";position:absolute;inset:0;pointer-events:none}
+.airspace:before{background:radial-gradient(circle at 28% 26%,#fff9 1px,transparent 1.5px) 0 0/47px 79px,radial-gradient(circle at 67% 79%,#fff8 .8px,transparent 1px) 0 0/71px 57px}
+.airspace:after{background:linear-gradient(#98e7ff12 1px,transparent 1px) 0 0/100% 20%,linear-gradient(90deg,#98e7ff12 1px,transparent 1px) 0 0/12.5% 100%;mask-image:linear-gradient(transparent,#111 80%)}
+.trace-map,.trace-map svg{position:absolute;inset:0;width:100%;height:100%}
+.trace-map path:last-child{filter:drop-shadow(0 0 6px #ff8c14)}
+.air-readout{position:absolute;top:9%;left:7%;display:grid;line-height:1;pointer-events:none}
+.air-readout small{color:#ffdd9a;font:800 11px Outfit,system-ui;letter-spacing:2px}
+.air-readout strong{font:850 clamp(32px,14cqw,76px)/1.05 Outfit,system-ui;letter-spacing:-1.5px;font-variant-numeric:tabular-nums;text-shadow:0 3px 10px #13355e}
+.showcase[data-phase=miss] .air-readout strong{color:#ff8299}
+.showcase[data-phase=clear] .air-readout strong{color:var(--ice)}
+.showcase .thunder{left:75%;top:49%;width:33%}
+.showcase .airliner{width:26%;filter:drop-shadow(-3px 5px 9px #ee8d3066)}
+.showcase .scene .highway{width:250%;display:flex;position:absolute;background:#353742}
+.showcase .lane{position:relative;flex:0 0 10%;background:linear-gradient(90deg,#181a26,#393d50 25% 75%,#1f222f);border-right:2px dashed #9da5b277}
+.lane:after{content:"";position:absolute;inset:41% 0;background:repeating-linear-gradient(90deg,#eee2 0 9%,transparent 9% 17%);pointer-events:none}
+.showcase .lane.verge{background:repeating-linear-gradient(135deg,#237856 0 13px,#2d8863 13px 26px);border-right:5px solid #e4d7a2}
+.showcase .lane.safe:after{content:"✓";display:grid;place-items:center;inset:38% 3%;border-radius:14px;background:#07574f;border:2px solid #69e6b4;color:#95ffda;font-size:18px}
+.lane-no{position:absolute;inset:auto 12% 4%;z-index:2;text-align:center;font:800 13px/22px Outfit,system-ui;background:#0b0e1fdb;border:1px solid #ffffff4f;border-radius:15px;color:#ffdf95}
+.showcase .lane .piece{width:min(87%,37cqh);left:50%;z-index:1}
+.showcase .bird{z-index:3;width:min(24%,33cqh);left:12.5%;top:50%}
+.showcase .shaft{background:linear-gradient(90deg,#1c173dc9,#140c29a8,#211343cb),url(/art/lift-off.webp) center/cover;isolation:isolate}
+.shaft:before{content:"";position:absolute;inset:0 33%;background:linear-gradient(90deg,#ffb54d,#332044 5%,#231030da 48%,#433061 95%,#ffb54d);border-inline:2px solid #ffdd96;box-shadow:0 0 28px #000}
+.shaft:after{content:"";position:absolute;inset:0 9%;background:repeating-linear-gradient(#b3aee955 0 1px,transparent 1px 10%);z-index:-1}
+.showcase .lift{width:min(33%,28cqh);left:50%}
+.landing-zone{position:absolute;height:16%;left:5%;right:5%;translate:0 -50%;display:flex;align-items:center;color:#ffe19f;background:#ffca4230;border-block:2px dashed currentColor}
+.landing-zone b{font:850 clamp(14px,5cqw,25px) Outfit,system-ui}
+.landing-zone.aligned{color:#6bfec7;background:#51f8c963;box-shadow:0 0 25px #5df6cd44}
+.showcase .green-table{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;padding:3.6cqh 0;background:radial-gradient(ellipse,#0c685683,#051c20c7),url(/art/scene-felt.webp) center/100% 100%}
+.card-row{height:100%;display:flex;justify-content:center;align-items:center;gap:4%}
+.showcase .rank-band{text-align:center;color:#ffe3a6;font:800 clamp(12px,4cqw,17px) Outfit,system-ui}
+#game .showcase .royal-card{position:relative;display:block;flex:none;margin:0;height:100%;aspect-ratio:5/7;width:auto;min-width:0;min-height:0;max-width:26%;border-radius:9px;color:#172245;background:linear-gradient(135deg,#fff,#efebde);border:2px solid #ffeeca;box-shadow:0 4px 5px #0006;padding:0;opacity:1;touch-action:manipulation}
+#game .showcase .royal-card.red{color:#cf203c}
+#game .showcase .royal-card.back{background:repeating-linear-gradient(45deg,#451465 0 4px,#592477 4px 6px);box-shadow:0 4px 8px #0006,inset 0 0 0 3px #451465,inset 0 0 0 4px #deae4d;border-color:#ffda85}
+#game .royal-card b{position:absolute;top:2%;left:9%;font:850 clamp(14px,8cqh,27px) Outfit,system-ui}
+#game .royal-card span{position:absolute;inset:22% 0 0;display:grid;place-items:center;font:clamp(22px,18cqh,58px)/1 Georgia,serif}
+#game .showcase .royal-card[aria-pressed=true]{outline:3px solid #ffd575;outline-offset:1px;translate:0 -4px;box-shadow:0 2px 15px #ffed9166}
+#game .showcase .crown{left:50%;top:50%;width:72%}
+@media(orientation:landscape) and (max-height:860px) and (min-width:520px){
+ #game .showcase .scene{height:clamp(145px,100dvh - 184px,400px)}
+}
+@media(max-width:370px),(orientation:landscape) and (max-height:440px){
+ #game .showcase .instrument{gap:2px;font-size:12px}
+ #game .showcase button.factor{padding:2px 4px;font-size:12px}
+ #game .showcase .auto-caption{font-size:0}
+ #game .showcase .auto-caption:after{content:"Auto";font-size:12px}
+ #game #stage:has(.showcase)~#controls button{font-size:13px}
+}
+.showcase .jet-clock{position:absolute;right:6%;top:8%;font:650 13px Outfit,system-ui;color:#d2ebff;font-variant-numeric:tabular-nums}
+.showcase .flight-marks{position:absolute;display:flex;inset:auto 4% 2% 31%;justify-content:space-around;font:700 11px Outfit,system-ui;color:#ffdb90}
+.showcase .flight-marks span:after{display:block;content:"";width:1px;height:5px;margin:0 auto;background:#ffdb90}
+.showcase .cross-signal{position:absolute;top:5%;left:4%;padding:3px 7px;font:850 12px Outfit,system-ui;letter-spacing:1px;color:#ffe693;border-radius:7px;border:1px solid currentColor;background:#131c23}
+.showcase .cross-signal[data-safe=true]{color:#73ffbd;box-shadow:0 0 10px #14dd8c88}
+.showcase .cross-signal[data-safe=false]{color:#ff9e98;box-shadow:0 0 10px #ed574388}
+.showcase[data-phase=active] .scene:has(.airspace,.highway){cursor:pointer;touch-action:manipulation}
+.showcase .distant-ridge{position:absolute;inset:auto 0 0;height:24%;background:linear-gradient(175deg,#5291b567,#111335);clip-path:polygon(0 70%,15% 41%,22% 69%,35% 30%,47% 67%,56% 45%,60% 56%,74% 23%,80% 48%,92% 12%,100% 40%,100% 100%,0 100%)}
+.showcase .flight-marks{z-index:1}
+.showcase .airliner,.showcase .thunder{z-index:2}
+.showcase .scene:has(.highway){background:#184838}
+#game #stage:has(.showcase)~#message{min-height:2.75em;display:grid;place-content:center}
+@media(orientation:landscape) and (max-height:480px){
+ #game #stage:has(.showcase)~#message{min-height:0}
+}

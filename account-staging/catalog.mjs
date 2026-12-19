@@ -591,6 +591,7 @@ export function mountReferenceUI(doc,games,{root=false}={}){
  markNav('home');lobby.append(nav);
  const notice=create('div','reference-notice');notice.append(icon('book'),create('span','','Free arcade · Play for fun'),create('a','reference-notice-link','How to play'));notice.lastChild.href='/guide/';
  if(root)lobby.prepend(notice);else hero.after(notice);
+ notice.after(premiereRow(doc));
  const section=create('section','reference-categories');section.setAttribute('aria-label','Quick game categories');
  const head=create('div','reference-section-head');head.append(create('h2','','Explore by category'),create('button','reference-view-all','View all'));
  const all=head.lastChild;all.type='button';all.onclick=()=>{choose('All');markNav('games');go('games')};
@@ -654,4 +655,40 @@ export function mountReferenceUI(doc,games,{root=false}={}){
  }
  previous.onclick=()=>show(referenceIndex(at,-1,slides.length));next.onclick=()=>show(referenceIndex(at,1,slides.length));
  show(0);
+}
+
+// Free bonus rounds. No account, checkout or reward route is associated with these IDs.
+export const premieres=[
+ ['jet-rush','Jet Rush','sky-climb','Flight','aviator plane fly multiplier'],
+ ['chicken-crossing','Chicken Crossing','traffic-racer','Arcade','chicken road crossing'],
+ ['royal-three','Royal Three','twenty-one','Cards','teen patti poker cards trio'],
+ ['lift-off','Lift Off','tower-steps','Reflex','elevator timing lift']
+].map(([id,name,host,cat,keywords])=>({id,cover:id,name,host,cat,keywords,premiere:true,
+ number:catalog.find(g=>g.id===host).number}));
+
+export function premiereRow(doc){
+ const rail=doc.createElement('section');
+ rail.className='premieres';
+ rail.setAttribute('aria-label','New free games');
+ const title=doc.createElement('h2');
+ title.textContent='New in the arcade';
+ const badge=doc.createElement('small');
+ badge.textContent='FREE PLAY';
+ title.append(badge);
+ rail.append(title);
+ for(const g of premieres){
+  const link=doc.createElement('a'),image=doc.createElement('img'),label=doc.createElement('strong');
+  link.href='/arcade/#game='+g.id;
+  link.dataset.premiere=g.id;
+  image.src=catalogArtPath(g);image.alt='';image.loading='lazy';
+  image.width=720;image.height=450;image.decoding='async';
+  label.textContent=g.name;
+  link.append(image,label);rail.append(link);
+ }
+ return rail;
+}
+export function searchPremieres(query,category){
+ const term=query.trim().toLowerCase();
+ return term ? premieres.filter(g=>(category==='All'||category===spotlight||g.cat===category)&&
+  (g.name+' '+g.keywords).toLowerCase().includes(term)):[];
 }

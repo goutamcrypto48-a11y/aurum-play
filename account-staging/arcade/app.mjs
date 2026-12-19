@@ -1,5 +1,5 @@
 import {makeCues} from '../feedback.mjs';
-import { catalog,lobbyCategory,filterOptions,spotlight,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
+import { catalog,premieres,searchPremieres,lobbyCategory,filterOptions,spotlight,lobbyQuery,readArcadeSound,writeArcadeSound,mountReferenceUI,referenceMemoryLabel,referenceMemorySymbol,referenceMemoryBack } from '../catalog.mjs';
 import { gamePack, mount } from './engine.mjs';
 import { captureMotion,playMotion,neoArtPath } from './neo-motion.mjs';
 let dispose;
@@ -119,7 +119,7 @@ const sideRounds=[
   ['hand-duel','Hand Duel','dice-duel'],
   ['crown-flip','Crown Flip','prism-wheel']
 ].map(([id,name,host])=>({...games.find(g=>g.id===host),id,name,host}));
-const playable=[...games,...sideRounds];
+const playable=[...games,...sideRounds,...premieres];
 const dirs = [
   ['up', '↑'],
   ['left', '←'],
@@ -349,7 +349,7 @@ function cards() {
         '</button>',
     )
     .join('');
-  const visible = lobbyQuery(games,filter,q);
+  const visible = [...searchPremieres(q,filter),...lobbyQuery(games,filter,q)];
   const extras=$('extras');
   extras.hidden=filter!==spotlight||!!q;
   if(!extras.hidden&&!extras.childElementCount){
@@ -372,7 +372,7 @@ function cards() {
           ' class="game-card"><div class="cover"><img loading="lazy" decoding="async" width="640" height="400" alt="" data-src="' +
           artPath(g) +
           '"><span>' +
-          String(g.number).padStart(2, '0') +
+          (g.premiere?'NEW':String(g.number).padStart(2, '0')) +
           '</span><span class="cover-category" aria-hidden="true">'+lobbyCategory(g)+'</span></div><div class="card-info"><div><small>' +
           lobbyCategory(g) +
           ' · ' +
@@ -439,7 +439,9 @@ function dock(panel){
   if(key==='recent')showLog();
   else {
    $(id).replaceChildren();
-   for(const game of games.filter(g=>g.number>7&&g.id!==active.id).sort((a,b)=>Number(b.cat===active.cat)-Number(a.cat===active.cat)).slice(0,6)){
+   const suggestions=active.premiere?[...premieres,...games.filter(g=>['high-low','twenty-one','meld-sprint','sky-climb'].includes(g.id))]:
+     games.filter(g=>g.number>7).sort((a,b)=>Number(b.cat===active.cat)-Number(a.cat===active.cat));
+   for(const game of suggestions.filter(g=>g.id!==active.id).slice(0,6)){
     const b=document.createElement('button'),image=document.createElement('img');
     image.src=artPath(game);image.alt='';b.dataset.open=game.id;
     b.append(image,game.name);$(id).append(b);
@@ -1081,7 +1083,7 @@ function prepareGame(e) {
   const tile = e.target.closest?.('button[data-open]');
   if (!tile || tile.disabled || (e.type === 'focusin' && !tile.matches(':focus-visible'))) return;
   const game = playable.find(g => g.id === tile.dataset.open);
-  if (game?.number > 15) gamePack(game.number).catch(() => {});
+  if (game?.number > 15) gamePack(game.number,game.premiere).catch(() => {});
 }
 document.addEventListener('pointerdown', prepareGame, {passive:true});
 document.addEventListener('focusin', prepareGame);

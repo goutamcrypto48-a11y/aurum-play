@@ -269,7 +269,7 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
     const key=JSON.stringify([state.category,state.query]);
     if(previous===key)return;
     previous=key;
-    const visible=lobbyPresentation.lobbyQuery(guestCatalog,state.category,state.query,arcadeOnly);
+    const visible=[...lobbyPresentation.searchPremieres(state.query,state.category),...lobbyPresentation.lobbyQuery(guestCatalog,state.category,state.query,arcadeOnly)];
     for(const b of buttons)b.setAttribute('aria-pressed',String(b.textContent===state.category));
     count.textContent=visible.length+' games';
     const watcher=lazyArt(grid,member);
@@ -282,7 +282,7 @@ function gameLibrary({filter,grid,count,search,arcadeOnly=false,state={category:
       image.dataset.src=lobbyPresentation.catalogArtPath(g);image.alt='';image.loading='lazy';image.decoding='async';image.width=640;image.height=400;
       image.addEventListener('error',()=>{image.src='/art/emblem.webp';image.classList.add('art-fallback');},{once:true});
       const cover=document.createElement('span'),number=document.createElement('span'),meta=document.createElement('span'),copy=document.createElement('span'),play=document.createElement('span'),category=document.createElement('span');
-      cover.className='neo-cover';number.className='neo-number';number.textContent=String(g.number).padStart(2,'0');number.setAttribute('aria-hidden','true');
+      cover.className='neo-cover';number.className='neo-number';number.textContent=g.premiere?'NEW':String(g.number).padStart(2,'0');number.setAttribute('aria-hidden','true');
       category.className='neo-category';category.textContent=lobbyPresentation.lobbyCategory(g);
       meta.className='neo-card-meta';copy.className='neo-card-copy';
       play.className='neo-play';play.textContent='▶';play.setAttribute('aria-hidden','true');
@@ -314,7 +314,7 @@ function mountMemberLibrary(el){
     globalThis.aurumFX?.panel(el.querySelector('.arena .game-title'));
     el.querySelector('.arena')?.scrollIntoView({block:'start'});
   });
-  el.querySelector('.gallery')?.before(picker);
+  el.querySelector('.gallery')?.before(lobbyPresentation.premiereRow(document),picker);
   const before=el.querySelector('.arcade-promo');if(before)before.before(section);else el.append(section);
   gameLibrary({filter:filters,grid,count,search,arcadeOnly:true,member:true,state:memberLibraryState});
 }
