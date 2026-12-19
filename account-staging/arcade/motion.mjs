@@ -24,6 +24,25 @@ export function arena(c, title, help, setup) {
   } = c;
   intro(title, help);
   let canvas = el('canvas', stage);
+  const fx=globalThis.aurumFX;
+  const splash=stage?.classList?el('div',stage,'','arcade-splash pointer-events-none'):null;
+  let bestKey,personalBest;
+  function state(name){
+    if(!splash)return;
+    stage.dataset.transport=name;
+    splash.hidden=name==='playing'||name==='finished';
+    if(splash.hidden)return;
+    const paused=name==='paused';
+    splash.replaceChildren();
+    const eyebrow=el('small',splash,paused?'PAUSED':'READY');
+    fx?.decorate(eyebrow,paused?'Pause':'Play');
+    el('strong',splash,title);
+    el('span',splash,paused?'Resume when ready':'Choose speed, then press Start');
+    fx?.enter(splash);
+  }
+  function impact(){
+    fx?.impact(canvas);beep('impact');
+  }
   canvas.width = 720;
   canvas.height = 720;
   canvas.setAttribute('aria-label', title + ' playfield');
@@ -95,7 +114,19 @@ export function arena(c, title, help, setup) {
     clearInput();
     canvas.setAttribute('aria-label',title+' · finished');
     hud(s, 'Finished');
+    state('finished');
     end(text + ' · ' + s);
+    // A tab-local best is cosmetic and never submitted to account services.
+    if(!splash||!Number.isFinite(s)||/stroke|golf/i.test(title+' '+text))return;
+    const result=stage.querySelector('.result');
+    if(!result)return;
+    const improved=s>0&&(personalBest===null||s>personalBest);
+    const record=Math.max(personalBest??0,s);
+    result.dataset.best=(improved?'New best':'Tab best')+' · '+record;
+    if(improved){
+      try{sessionStorage.setItem(bestKey,String(s))}catch{}
+      fx?.score(stage,true);
+    }
   };
   function control(name, fn = () => {}, key = name) {
     let b = button(name, () => {
@@ -122,6 +153,7 @@ export function arena(c, title, help, setup) {
     control,
     held,
     beep,
+    impact,
     clamp,
     colors: [gold, mint, red, sky, white],
     aim: (fn, drag, up) => {
@@ -138,7 +170,12 @@ export function arena(c, title, help, setup) {
     () => {
       playing = !playing;
       beep(playing?'start':'pause');
+      if(!started&&splash){
+        bestKey='aurum-best-v1:'+title+':'+rate;
+        try{personalBest=Number(sessionStorage.getItem(bestKey))||null}catch{personalBest=null}
+      }
       started = true;
+      state(playing?'playing':'paused');
       go.textContent = playing ? 'Pause' : 'Resume';
       clearInput();
       aiming=null;
@@ -156,7 +193,13 @@ export function arena(c, title, help, setup) {
     rate = rate === normalRate ? 0.75 : rate === 0.75 ? 1.25 : normalRate;
     b.textContent = rate === normalRate ? 'Normal' : rate === 0.75 ? 'Relaxed' : 'Fast';
   });
-  let game = setup(api);
+  const game = setup(api);
+  const keyboardAim=tap&&!press.action;
+  const cursor={x:180,y:180,shown:false};
+  if(keyboardAim&&splash){
+    const rules=document.getElementById('game-help');
+    if(rules)rules.textContent+=' Aim with W, A, S, D and press Space to tap.';
+  }
   function point(e) {
     const b = canvas.getBoundingClientRect();
     return [
@@ -167,6 +210,7 @@ export function arena(c, title, help, setup) {
   let aiming=null;
   on(canvas, 'pointerdown', (e) => {
     if (!playing || aiming!==null) return;
+    cursor.shown=false;
     aiming=e.pointerId;
     canvas.setPointerCapture(e.pointerId);
     tap?.(...point(e));
@@ -183,6 +227,25 @@ export function arena(c, title, help, setup) {
     if(aiming===e.pointerId)aiming=null;
   });
   on(document, 'keydown', (e) => {
+    if(document.getElementById('guide-button')?.getAttribute?.('aria-expanded')==='true'||
+       (document.getElementById('round-tools')?.hasAttribute?.('popover')&&document.getElementById('round-tools').matches(':popover-open')))return;
+    if(!stopped()&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.target.matches?.('input,textarea,select,[contenteditable]')&&
+       (e.code==='KeyP'||(e.key==='Enter'&&!playing&&!e.target.closest?.('button,a')))){
+      e.preventDefault();go.click();return;
+    }
+    if(playing&&!stopped()&&keyboardAim&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&
+       !e.target.matches?.('input,textarea,select,[contenteditable]')&&
+       ['KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){
+      e.preventDefault();
+      cursor.shown=true;
+      const step=e.shiftKey?3:15;
+      cursor.x=clamp(cursor.x+step*((e.code==='KeyD')-(e.code==='KeyA')),3,357);
+      cursor.y=clamp(cursor.y+step*((e.code==='KeyS')-(e.code==='KeyW')),3,357);
+      if(e.code==='Space'&&!e.repeat){tap(cursor.x,cursor.y);release?.(cursor.x,cursor.y)}
+      else if(held.has('aim'))move?.(cursor.x,cursor.y);
+      if(e.code==='Space'){held.add('aim');sources.set(e.key,'aim')}
+      return;
+    }
     if (!playing || stopped() || !Object.hasOwn(keys,e.key) || !press[keys[e.key]] ||
         e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,textarea,select,[contenteditable]')) return;
     e.preventDefault();
@@ -191,7 +254,11 @@ export function arena(c, title, help, setup) {
     held.add(k);
     if (!e.repeat) press[k]();
   });
-  on(document, 'keyup', (e) => releaseInput(e.key));
+  on(document, 'keyup', (e) => {
+    // Space can otherwise click a still-focused Pause button after an aim or shot.
+    if(e.code==='Space'&&sources.has(e.key))e.preventDefault();
+    releaseInput(e.key);
+  });
   const pauseForGuide=()=>{if(playing&&!stopped())go.click();};
   on(document.getElementById('guide-button'),'click',pauseForGuide);
   on(document,'visibilitychange',()=>{if(document.hidden)pauseForGuide()});
@@ -210,6 +277,22 @@ export function arena(c, title, help, setup) {
   function paint() {
     g.drawImage(backdrop,0,0,360,360);
     game.draw();
+    if(playing&&cursor.shown){
+      const {x,y}=cursor;
+      g.save();
+      g.shadowBlur=4;g.shadowColor='#08061b';
+      g.strokeStyle='#fff8cb';g.lineWidth=2;
+      g.beginPath();g.arc(x,y,10,0,Math.PI*2);g.stroke();
+      circle(x,y,2,white);g.restore();
+    }
+    if(splash){
+      if(!started&&c.artwork?.naturalWidth){
+        const w=c.artwork.naturalWidth,h=c.artwork.naturalHeight;
+        g.drawImage(c.artwork,(w-h)/2,0,h,h,0,0,360,360);
+      }
+      if(!playing)rect(0,0,360,360,started?'#070616a6':'#09062033');
+      return;
+    }
     if (!started) {
       if(c.artwork?.naturalWidth){
         rect(0,0,360,360,'#141120');
@@ -247,6 +330,7 @@ export function arena(c, title, help, setup) {
   }
   on(signal, 'abort', () => cancelAnimationFrame(raf));
   if(c.artwork)on(c.artwork,'load',()=>{if(!started&&!stopped())paint()});
+  state('ready');
   stats(['Score', 0], ['Status', 'Ready']);
   paint();
 }
@@ -325,6 +409,7 @@ export function play(n, c) {
       control,
       held,
       aim,
+      impact,
       beep,
     } = a;
     const lr = () => Number(held.has('→')) - Number(held.has('←')),
@@ -340,10 +425,10 @@ export function play(n, c) {
       lives = 3,
       items = [];
     if (n === 36) {
-      let body = [85, 84, 83],
+      let body = [149, 148, 147],
         dir = 1,
         next = 1,
-        fruit = 91;
+        fruit = 155;
       [-18, -1, 18, 1].forEach((d, i) =>
         control(['↑', '←', '↓', '→'][i], () => {
           if (dir !== -d) next = d;
@@ -359,12 +444,11 @@ export function play(n, c) {
             h >= 324 ||
             Math.abs((h % 18) - (body[0] % 18)) > 1 ||
             body.slice(0, -1).includes(h)
-          )
-            return finish(s);
+          ){impact();return finish(s)}
           body.unshift(h);
           if (h === fruit) {
             s++;
-            beep();
+            beep('score');
             if (body.length === 324) return finish(s, 'Board full');
             do {
               fruit = rand(324);
@@ -373,21 +457,20 @@ export function play(n, c) {
           hud(s, 'Growing');
         },
         draw() {
-          body.forEach((v, i) =>
-            rect(
-              (v % 18) * 20 + 1,
-              Math.floor(v / 18) * 20 + 1,
-              18,
-              18,
-              i ? mint : gold,
-            ),
-          );
-          circle(
-            (fruit % 18) * 20 + 10,
-            Math.floor(fruit / 18) * 20 + 10,
-            8,
-            red,
-          );
+          for(let i=body.length-1;i>=0;i--){
+            const u=body[i]%18*20+10,v=Math.floor(body[i]/18)*20+10;
+            const shade=i?'#36ddb5':gold;
+            const prev=body[i+1];
+            if(prev!==undefined)line(u,v,prev%18*20+10,Math.floor(prev/18)*20+10,14,shade);
+            circle(u,v,9,shade);
+            if(i===0){
+              const dx=Math.abs(dir)===1?dir:0,dy=dir===18?1:dir===-18?-1:0;
+              for(const sign of [-1,1])circle(u+dx*4+dy*4*sign,v+dy*4+dx*4*sign,2,'#1e1728');
+            }else circle(u-2,v-3,2,'#e5ffff85');
+          }
+          const u=fruit%18*20+10,v=Math.floor(fruit/18)*20+10;
+          circle(u,v,10,'#ff497244');circle(u,v,7,red);circle(u-2,v-2,2,'#fff2cc');
+          line(u+1,v-5,u+5,v-9,3,mint);
         },
       };
     }
@@ -403,6 +486,7 @@ export function play(n, c) {
       const ballGlow=g.createRadialGradient(-2,-3,0,0,0,9);
       ballGlow.addColorStop(0,'#ffffff');ballGlow.addColorStop(.57,'#fff1c4');ballGlow.addColorStop(1,'#efba65');
       const burst=(u,v,color)=>{
+        a.impact();
         if(calm())return;
         impacts.push({x:u,y:v,t:a.t,color});
         if(impacts.length>8)impacts.shift();
@@ -473,6 +557,7 @@ export function play(n, c) {
               if (!items.length) return finish(s, 'Board clear');
             }
             if (y > 365) {
+              impact();
               if (!--lives) return finish(s);
               serve();
             }
@@ -527,7 +612,7 @@ export function play(n, c) {
               s++;
               beep();
             } else if (o.y > 332) {
-              lives--;
+              impact();lives--;
               o.gone = true;
             }
           }
@@ -539,12 +624,15 @@ export function play(n, c) {
         },
         draw() {
           items.forEach((o) => {
-            circle(o.x, o.y, 14, red);
-            circle(o.x - 4, o.y - 4, 4, gold);
+            g.save();g.translate(o.x,o.y);g.rotate(Math.sin(o.y/44)*.26);
+            g.fillStyle=red;g.beginPath();g.moveTo(0,-15);g.lineTo(13,0);g.lineTo(0,15);g.lineTo(-13,0);g.closePath();g.fill();
+            line(-12,0,0,-14,2,'#ffd6b9');line(0,14,5,-4,3,'#a71c5d');
+            circle(0,-3,4,'#fff6bc');g.restore();
           });
           shots.forEach((o) => rect(o.x - 2, o.y, 4, 12, mint));
-          rect(x - 15, 323, 30, 9, sky);
-          rect(x - 4, 310, 8, 14, white);
+          line(x,328,x,341+a.t%4,5,'#ff8753');
+          g.beginPath();g.moveTo(x,307);g.lineTo(x+17,334);g.lineTo(x,328);g.lineTo(x-17,334);g.closePath();
+          g.fillStyle=sky;g.fill();line(x,311,x,326,5,white);circle(x,321,3,ink);
         },
       };
     }
@@ -977,12 +1065,11 @@ export function play(n, c) {
           if (a.t % 62 === 1) items.push({ x: 120 + rand(3) * 60, y: -20 });
           for (let o of items) {
             o.y += 3 + Math.min(3, s * 0.12);
-            if (Math.abs(x - o.x) < 26 && Math.abs(y - o.y) < 39)
-              return finish(s);
+            if (Math.abs(x - o.x) < 26 && Math.abs(y - o.y) < 39){impact();return finish(s)}
             if (o.y > 385) s++;
           }
           items = items.filter((o) => o.y <= 385);
-          if (off) return finish(s, 'Off road');
+          if (off){impact();return finish(s, 'Off road')}
         }
         if (n === 50) {
           s = Math.floor(distance / 10);

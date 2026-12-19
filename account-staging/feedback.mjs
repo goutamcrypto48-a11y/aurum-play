@@ -1,6 +1,7 @@
 // Original, locally synthesized game cues. No asset requests or background audio.
 // Each voice is [frequency, start, duration] in hertz and seconds.
 const voices=Object.freeze({
+ impact:[[225,0,.075],[280,.022,.05]], score:[[587,0,.054],[880,.045,.082]],
  tap:[[490,0,.054]], tile:[[392,0,.06],[587,.038,.085]],
  start:[[392,0,.06],[523,.058,.10]], pause:[[440,0,.07],[330,.055,.08]],
  match:[[659,0,.08],[988,.065,.13]], finish:[[523,0,.10],[659,.072,.11],[784,.15,.18]],
@@ -12,7 +13,15 @@ export function cueNotes(name,category){
    ['Sports','Racing','Action'].includes(category)?1.125:1;
  return base.map(([hz,at,duration])=>[Math.round(hz*shift),at,duration]);
 }
-export function makeCues(create=()=>new (window.AudioContext||window.webkitAudioContext)()){
+function audioBus(){
+ const bus=globalThis.aurumKit?.Howler;
+ if(bus?.usingWebAudio){
+   bus.volume();
+   if(bus.ctx)return bus.ctx;
+ }
+ return new (window.AudioContext||window.webkitAudioContext)();
+}
+export function makeCues(create=audioBus){
  let ctx,last=-Infinity;
  const active=new Set();
  function unlock(){
@@ -42,7 +51,9 @@ export function makeCues(create=()=>new (window.AudioContext||window.webkitAudio
        env.gain.setValueAtTime(.0001,start);
        env.gain.exponentialRampToValueAtTime(.038,start+.006);
        env.gain.exponentialRampToValueAtTime(.0001,start+duration);
-       osc.connect(env);env.connect(audio.destination);
+       const bus=globalThis.aurumKit?.Howler;
+       if(name==='impact')osc.frequency.exponentialRampToValueAtTime(70,start+duration);
+       osc.connect(env);env.connect(bus?.ctx===audio&&bus.masterGain?bus.masterGain:audio.destination);
        active.add(osc);
        osc.onended=()=>{active.delete(osc);osc.disconnect();env.disconnect()};
        osc.start(start);osc.stop(start+duration+.005);

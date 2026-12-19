@@ -1,10 +1,10 @@
 import {catalog} from './catalog.mjs';
 import {STAGING_ORIGIN} from './profile-api.mjs';
-export const headers={'Cache-Control':'no-store','Content-Security-Policy':`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' ${STAGING_ORIGIN} ${STAGING_ORIGIN.replace('https:','wss:')}; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
+export const headers={'Cache-Control':'no-store','Content-Security-Policy':`default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; worker-src 'self'; manifest-src 'self'; connect-src 'self' ${STAGING_ORIGIN} ${STAGING_ORIGIN.replace('https:','wss:')}; form-action 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()'};
 export function routes(staff){
  const map=new Map();
  const add=(path,file=path.slice(1))=>{
-   const type={png:'image/png',html:'text/html',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',webmanifest:'application/manifest+json'}[file.split('.').pop()];
+   const type={woff2:'font/woff2',txt:'text/plain',png:'image/png',html:'text/html',mjs:'text/javascript',js:'text/javascript',css:'text/css',svg:'image/svg+xml',webp:'image/webp',webmanifest:'application/manifest+json'}[file.split('.').pop()];
    map.set(path,[new URL(file,import.meta.url),type]);
  };
  const prefix=staff?'../staff/':'';
@@ -13,8 +13,9 @@ export function routes(staff){
  add('/assets/aurum-mark.svg','../source-import/dist/assets/aurum-mark.svg');
  if(staff){add('/auth-qr.mjs','upi-qr.mjs');add('/staff.css','../staff/staff.css');add('/statement.mjs','../staff/statement.mjs');}
  if(!staff){
+   for(const file of ['kit.mjs','effects.mjs','tailwind.css','outfit.woff2','licenses.txt'])add('/ui/'+file);
    add('/upi.mjs');add('/upi-qr.mjs');
-   add('/guide/','guide.html');add('/practice.mjs');add('/daily.mjs');add('/progression.mjs');add('/feedback.mjs');add('/catalog.mjs');add('/gold.css');add('/art/favicon.png');
+   add('/guide/','guide.html');add('/practice.mjs');add('/daily.mjs');add('/progression.mjs');add('/feedback.mjs');add('/catalog.mjs');add('/gold.css');add('/playroom.css');add('/art/category-pieces.webp');add('/art/favicon.png');
    for(const name of ['emblem','hero-small','hero-wide','arcade-icons','scene-horizon','scene-felt','scene-temple','scene-reef',...catalog.map(g=>g.cover)])add('/art/'+name+'.webp');
    add('/art/neo-skill.webp');
    for(const file of ['club','engine','table','logic','motion','chess','sports','neo-motion'])add('/arcade/'+file+'.mjs');

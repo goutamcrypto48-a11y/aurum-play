@@ -16,6 +16,7 @@ let center=null,live=false,signalTimer;
 let duel=null,watchKey=null,polling=false,challengeEpoch=0;
 let style=0,cup=null;
 let level='easy',pick,practice,playerLocale='en';
+let requestedPace=0;
 let retry=null,selected=null,page=0,activity=null,reminder;
 let lastStoreRead=0,foreground=0,refreshing=null;
 function reviewPage(before){
@@ -204,7 +205,7 @@ function message(text,error=false){status.textContent=text;status.dataset.error=
 function showGuestLobby(clear=false){
   if(staff||api?.isSignedIn())return;
   if(clear){
-    requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;guestAuthMode=null;
+    requestedPace=0;requestedWallet=false;requestedGame=requestedSection=requestedArcade=null;guestAuthMode=null;
     for(const id of ['login','signup','reset','confirm','change'])$(id)?.reset();
     document.querySelectorAll('[data-password-toggle]').forEach(b=>{const field=$(b.dataset.passwordToggle);if(field)field.type='password';b.textContent='Show';b.setAttribute('aria-pressed','false');});
   }
@@ -214,13 +215,14 @@ function showGuestLobby(clear=false){
   $('access').hidden=true;
   if(clear){message('');$('guest-title').focus();window.scrollTo({top:0});}
 }
-function openGuestAuth(name='login',destination){
+function openGuestAuth(name='login',destination,seconds=0){
   if(staff||api?.isSignedIn())return;
   if(destination){
     const target=guestDestination(destination,guestCatalog);
     if(!target)return;
     requestedWallet=target.section==='Wallet';
     requestedGame=target.game??null;
+    requestedPace=seconds;
     requestedSection=target.section;
     requestedArcade=target.arcade??null;
   }
@@ -229,7 +231,7 @@ function openGuestAuth(name='login',destination){
   $('intro').hidden=$('guest-lobby').hidden=true;
   $('guest-actions').hidden=false;$('access').hidden=false;
   const game=guestCatalog.find(g=>g.id===(requestedGame||requestedArcade));
-  const label=game?.name||(requestedWallet?'Wallet':requestedSection);
+  const label=game?game.name+(requestedPace?' · '+lobbyPresentation.paceName(requestedPace):''):(requestedWallet?'Wallet':requestedSection);
   const note=$('auth-destination');note.hidden=!label;
   note.textContent=label?'Sign in to continue to '+label+'.':'';
   if(api)mode(name);
@@ -307,6 +309,12 @@ function mountMemberLibrary(el){
   label.className='library-search';label.textContent='Search arcade games';search.type='search';search.maxLength=80;search.placeholder='Find a game…';label.append(search);
   filters.className='guest-filters';filters.setAttribute('role','group');filters.setAttribute('aria-label','Arcade game categories');
   grid.className='guest-grid';section.append(heading,label,filters,grid);
+  const picker=lobbyPresentation.roundPicker(document,(id,seconds)=>{
+    requestedPace=seconds;selected=id;pick=undefined;style=0;draw();
+    globalThis.aurumFX?.panel(el.querySelector('.arena .game-title'));
+    el.querySelector('.arena')?.scrollIntoView({block:'start'});
+  });
+  el.querySelector('.gallery')?.before(picker);
   const before=el.querySelector('.arcade-promo');if(before)before.before(section);else el.append(section);
   gameLibrary({filter:filters,grid,count,search,arcadeOnly:true,member:true,state:memberLibraryState});
 }
@@ -331,6 +339,9 @@ function initGuestLobby(presentation){
     b.textContent=field.type==='password'?'Show':'Hide';b.setAttribute('aria-pressed',String(field.type==='text'));
   });
   presentation.mountReferenceUI(document,catalog,{root:true});
+  $('guest-lobby').querySelector('.reference-categories')?.after(
+    presentation.roundPicker(document,(id,seconds)=>openGuestAuth('login','game:'+id,seconds))
+  );
   window.addEventListener('hashchange',()=>{
     if(busy||api?.isSignedIn()||$('guest-lobby').hidden)return;
     const target=lobbyTarget(location.hash,location.search);
@@ -624,9 +635,15 @@ function draw(){
     const timed=Number(value)>0;
     duration.form.querySelector('button:not([type])').textContent=timed?'Lock timed pick':'Play round';
     $('timer-hint').hidden=!timed;
+    const readout=$('pace-readout');
+    if(readout)readout.textContent=timed?[Math.floor(Number(value)/60),Number(value)%60].map(n=>String(n).padStart(2,'0')).join(':'):'Instant';
     el.querySelectorAll('[data-pace]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pace===value));
   }
   if(duration)duration.onchange=()=>setPace(duration.value);
+  if(!staff&&tab==='Games'&&selected&&!data.needsAcceptance&&requestedPace){
+    if(duration&&practice.durations[selected]?.includes(requestedPace))setPace(String(requestedPace));
+    requestedPace=0;
+  }
   el.querySelectorAll('[data-pace]').forEach(b=>b.onclick=()=>setPace(b.dataset.pace));
   function switchStyle(value,quick){
     const seconds=duration?.value;
@@ -646,6 +663,7 @@ function draw(){
   el.querySelectorAll('[data-recap]').forEach(b=>b.onclick=()=>{
     el.querySelectorAll('[data-recap]').forEach(t=>t.setAttribute('aria-pressed',t===b));
     el.querySelectorAll('[data-view]').forEach(t=>t.hidden=t.dataset.view!==b.dataset.recap);
+    globalThis.aurumFX?.enter(el.querySelector('[data-view]:not([hidden])'));
   });
   if(!staff&&tab==='Compound')practice.wireAllocation(el,data);
   if(!staff&&tab==='Games'&&selected==='sum')practice.wireSprint(el);
@@ -658,6 +676,7 @@ function draw(){
   if(staff)el.querySelectorAll('[data-monitor]').forEach(b=>b.onclick=()=>monitorPlayer(b.dataset.monitor));
   el.querySelectorAll('[data-game]').forEach(b=>b.onclick=()=>{
     style=0;selected=b.dataset.game;pick=undefined;tab='Games';draw();
+    globalThis.aurumFX?.panel(el.querySelector('.arena .game-title'));
     el.querySelector('.arena')?.scrollIntoView({block:'start'});
   });
   el.querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>roomRun(b.dataset.room,{[b.dataset.room==='get'?'roomId':'invite']:b.value}));
@@ -725,7 +744,13 @@ function draw(){
       message(action==='read'?'Updated.':action==='play'||action==='puzzle'||action==='start'?'':'Saved.');
       if(action==='timer_start')el.querySelector('.timer-panel')?.scrollIntoView({block:'nearest'});
       if(tab==='Games'&&['play','timer_end'].includes(action)){
-        el.querySelector('.round-end')?.scrollIntoView({block:'nearest'});
+        const result=el.querySelector('.round-end');
+        result?.scrollIntoView({block:'nearest'});
+        if(result){
+          globalThis.aurumFX?.enter(result);
+          if(data.games?.[0]?.won)globalThis.aurumFX?.score(result,true);
+          else globalThis.aurumFX?.impact(result.firstElementChild);
+        }
         if(profile.elements.sound_enabled.checked)playTone(data.games?.[0]?.won);
       }
     });
